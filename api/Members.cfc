@@ -65,7 +65,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		var response = { "success": false, "message": "" };
 		if (len(arguments.website)) {
 			// A bot: the same reply a person gets, and nothing sent.
-			response = { "success": true, "message": "If that address can be used here, a sign-in link is on its way." };
+			response = { "success": true, "message": application.blog.t("signin.error.sent") };
 		} else {
 			result = application.members.requestSignIn(email = arguments.email, returnUrl = arguments.returnUrl, ipAddress = cgi.remote_addr);
 			response = { "success": result.success, "message": result.message };
@@ -78,7 +78,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		remember = "false"
 	) returnformat="json" output="false" hint="Uses the token from an emailed sign-in link. Only by POST, from the page the link opens (after the visitor clicks Sign in), so a mail scanner opening the link can't use it up." {
 		var result = {};
-		var response = { "success": false, "message": "This sign-in link has expired or was already used. Please ask for a new one.", "member": {}, "csrf": "" };
+		var response = { "success": false, "message": application.blog.t("signin.error.expired"), "member": {}, "csrf": "" };
 		if (cgi.request_method eq "POST") {
 			result = application.members.completeSignIn(token = trim(arguments.token), remember = isBoolean(arguments.remember) and arguments.remember, userAgent = cgi.http_user_agent);
 			response[ "success" ] = result.success;
@@ -98,7 +98,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		string timeZone = ""
 	) returnformat="json" output="false" hint="The signed-in member's name, phone and time zone." {
 		var result = {};
-		var response = { "success": false, "errors": [ "Please sign in again." ], "member": {} };
+		var response = { "success": false, "errors": [ application.blog.t("signin.again") ], "member": {} };
 		if (cgi.request_method eq "POST" and application.members.checkCsrfToken(arguments.csrf)) {
 			result = application.members.saveProfile(name = arguments.name, phone = arguments.phone, timeZone = arguments.timeZone);
 			response = { "success": result.success, "errors": result.errors, "member": result.success ? memberForBrowser(result.member) : {} };
@@ -296,7 +296,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		stopEmails = "true"
 	) returnformat="json" output="false" hint="Deletes the signed-in member's account (they type their email address to confirm)." {
 		var result = {};
-		var response = { "success": false, "message": "Please sign in again." };
+		var response = { "success": false, "message": application.blog.t("signin.again") };
 		if (cgi.request_method eq "POST" and application.members.checkCsrfToken(arguments.csrf)) {
 			result = application.members.deleteAccount(confirmEmail = arguments.confirmEmail, stopEmails = isBoolean(arguments.stopEmails) and arguments.stopEmails);
 			response = { "success": result.success, "message": result.message };
@@ -467,7 +467,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		string csrf = "",
 		string credential = "{}" hint="JSON: id, clientDataJSON, authenticatorData, publicKey, publicKeyAlgorithm (base64url)."
 	) returnformat="json" output="false" hint="Keeps a passkey the signed-in member just made." {
-		var response = { "success": false, "message": "Please sign in again." };
+		var response = { "success": false, "message": application.blog.t("signin.again") };
 		var member = {};
 		if (cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)) {
 			member = application.members.getCurrentMember();
@@ -484,7 +484,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		string credential = "{}" hint="JSON: id, clientDataJSON, authenticatorData, signature (base64url).",
 		remember = "false"
 	) returnformat="json" output="false" hint="Signs a member in with a passkey." {
-		var response = { "success": false, "message": "That passkey couldn't sign you in." };
+		var response = { "success": false, "message": application.blog.t("signin.passkeyNotAccepted") };
 		if (cgi.request_method eq "POST" and structKeyExists(application, "members") and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))) {
 			local.signedIn = application.members.signInWithPasskey(deserializeJSON(arguments.credential), isBoolean(arguments.remember) and arguments.remember, cgi.http_user_agent);
 			response = { "success": local.signedIn.success, "message": local.signedIn.message };
@@ -517,7 +517,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		if (cgi.request_method eq "POST" and isNumeric(arguments.postId) and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)) {
 			member = application.members.getCurrentMember();
 			if (structIsEmpty(member)) {
-				response.message = "Please sign in first.";
+				response.message = application.blog.t("signin.error.first");
 			} else {
 				post = application.blog.posts.getPostByPostId(val(arguments.postId), false, false);
 				if (arrayLen(post) and len(trim(post[1]["ReadAccess"] ?: "")) and not application.members.canReadPost(post[1]["ReadAccess"])) {
@@ -528,7 +528,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 					}
 					response.success = true;
 				} else {
-					response.message = "There's nothing to ask for here.";
+					response.message = application.blog.t("signin.error.nothingToAsk");
 				}
 			}
 		}
@@ -686,7 +686,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		if (captchaRequired()) {
 			if (not structKeyExists(session, "captchaText") or not len(session.captchaText) or not len(trim(arguments.captchaText)) or trim(arguments.captchaText) neq session.captchaText) {
 				response[ "validCaptcha" ] = false;
-				arrayAppend(response.errors, "The letters in the picture didn't match. Please try again.");
+				arrayAppend(response.errors, application.blog.t("person.error.captcha"));
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -694,7 +694,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		if (not structKeyExists(session, "personMessagesSent")) { session.personMessagesSent = []; }
 		recent = arrayFilter(session.personMessagesSent, function(sentAt) { return dateDiff("n", sentAt, now()) lt 60; });
 		if (arrayLen(recent) gte 5) {
-			arrayAppend(response.errors, "You've sent several messages already. Please try again later.");
+			arrayAppend(response.errors, application.blog.t("person.error.tooMany"));
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		result = application.events.getPeople().sendMessage(arguments.person, arguments.fromName, arguments.fromEmail, arguments.message);
@@ -722,7 +722,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		string csrf = "",
 		memberPicture = "" hint="The uploaded file's form field (read with cffile upload)."
 	) returnformat="json" output="false" hint="My account (2026-10-17): the signed-in member's own picture, saved to /images/photo/member/ under a random name. JPG, PNG, GIF or WebP up to 5 MB, and it has to be a real image. Replaces their old one. Returns { success, url, errorMessage }." {
-		var response = { "success": false, "url": "", "errorMessage": "Please sign in again." };
+		var response = { "success": false, "url": "", "errorMessage": application.blog.t("signin.again") };
 		var member = {};
 		var folder = expandPath(application.baseUrl & "/images/photo/member/");
 		var uploaded = {};
@@ -745,11 +745,11 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 				tempFile = uploaded.serverDirectory & "/" & uploaded.serverFile;
 				extension = lCase(uploaded.serverFileExt);
 				if (not listFind("jpg,jpeg,png,gif,webp", extension)) {
-					response[ "errorMessage" ] = "Choose a JPG, PNG, GIF or WebP picture.";
+					response[ "errorMessage" ] = application.blog.t("account.error.pictureKind");
 				} else if (val(uploaded.fileSize) gt 5 * 1024 * 1024) {
-					response[ "errorMessage" ] = "The picture is too big; 5 MB at most.";
+					response[ "errorMessage" ] = application.blog.t("account.pictureBig");
 				} else if (extension neq "webp" and not isImageFile(tempFile)) {
-					response[ "errorMessage" ] = "That file isn't a picture.";
+					response[ "errorMessage" ] = application.blog.t("account.error.notPicture");
 				} else {
 					fileName = "member-" & lCase(left(hash(createUUID() & rand("SHA1PRNG"), "SHA-256"), 16)) & "." & extension;
 					cffile(action="move", source=tempFile, destination=folder & fileName);
@@ -761,7 +761,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 				if (fileExists(tempFile)) { fileDelete(tempFile); }
 			} catch (any cfcatch) {
 				cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "A member's picture could not be uploaded: #cfcatch.message#");
-				response[ "errorMessage" ] = "The picture could not be uploaded. Please try another one.";
+				response[ "errorMessage" ] = application.blog.t("account.error.pictureOther");
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

@@ -440,7 +440,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			formMember = application.members.getCurrentMember();
 		}
 		if (structIsEmpty(webForm) or not webForm.active or (webForm.sendAccess eq "members" and not (structKeyExists(application, "members") and application.members.isEnabled()))) {
-			response[ "message" ] = "This form is not available.";
+			response[ "message" ] = application.blog.t("forms.error.unavailable");
 		} else if (not structIsEmpty(rsvpState) and not rsvpState.open) {
 			response[ "success" ] = true;
 			response[ "closed" ] = true;
@@ -448,12 +448,12 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		} else if (webForm.sendAccess eq "members" and structIsEmpty(formMember)) {
 			response[ "success" ] = true;
 			response[ "signIn" ] = true;
-			response[ "message" ] = "Please sign in first. No password needed: use your email address or an account you already have, like Google or Microsoft.";
+			response[ "message" ] = application.blog.t("forms.error.signIn");
 		} else if (webForm.sendAccess eq "members" and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))) {
 			// One each: they already sent it.
 			response[ "success" ] = true;
 			response[ "closed" ] = true;
-			response[ "message" ] = "You've already sent this with " & formMember.email & ". " & webForm.confirmationMessage;
+			response[ "message" ] = application.blog.t("forms.error.alreadySent", { email: formMember.email }) & " " & application.webForms.getConfirmation(webForm);
 		} else {
 			if (not structIsEmpty(rsvpState)) {
 				extraHtml = application.events.renderRsvpExtrasHtml(rsvpEvent, rsvpState, "webForm" & webForm.webFormId & "_");
@@ -540,7 +540,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		var memberDuplicate = "";
 
 		if (structIsEmpty(webForm) or not webForm.active) {
-			response[ "message" ] = "This form is not available any more.";
+			response[ "message" ] = application.blog.t("forms.error.unavailableNow");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		// A form that needs a sign-in (2026-11-19): checked here too, as hiding the form stops no one.
@@ -549,7 +549,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 				formMember = application.members.getCurrentMember();
 			}
 			if (structIsEmpty(formMember)) {
-				response[ "message" ] = "Please sign in first, then send the form again.";
+				response[ "message" ] = application.blog.t("forms.error.signInAgain");
 				response[ "signIn" ] = true;
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
@@ -558,7 +558,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		if (isValid("integer", arguments.eventPostId) and arguments.eventPostId gt 0) {
 			rsvpEvent = application.events.getEvent(val(arguments.eventPostId));
 			if (structIsEmpty(rsvpEvent) or rsvpEvent.webFormId neq webForm.webFormId) {
-				response[ "message" ] = "Sign-ups for this event are not available any more.";
+				response[ "message" ] = application.blog.t("forms.error.eventGone");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -570,11 +570,11 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			}
 		}
 		if (not isDate(issued) or dateDiff("h", issued, now()) gte 6) {
-			response[ "message" ] = "This page has been open for a long time, or the form was already sent. Please reload the page and try again.";
+			response[ "message" ] = application.blog.t("forms.error.openLong");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		if (dateDiff("s", issued, now()) lt 3) {
-			response[ "message" ] = "That was very quick - please check the form and send it again.";
+			response[ "message" ] = application.blog.t("forms.error.quick");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
@@ -582,7 +582,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		if (len(trim(arguments.website))) {
 			forgetWebFormToken(arguments.token);
 			response[ "success" ] = true;
-			response[ "confirmationMessage" ] = webForm.confirmationMessage;
+			response[ "confirmationMessage" ] = application.webForms.getConfirmation(webForm);
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
@@ -600,7 +600,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			}
 			recent = structKeyExists(application.webFormRateLimit, ip) ? application.webFormRateLimit[ip] : [];
 			if (arrayLen(recent) gte 10) {
-				response[ "message" ] = "Too many forms have been sent from your connection in the last hour. Please try again later.";
+				response[ "message" ] = application.blog.t("forms.error.tooMany");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -608,7 +608,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		// The captcha, when the form asks for it (same rule as the comment form: not for a signed-in user).
 		if (webForm.requireCaptcha and captchaRequired()) {
 			if (not structKeyExists(session, "captchaText") or not len(session.captchaText) or not len(trim(arguments.captchaText)) or trim(arguments.captchaText) neq session.captchaText) {
-				response[ "errors" ][ "captchaText" ] = "The text from the image did not match. Please try again.";
+				response[ "errors" ][ "captchaText" ] = application.blog.t("booking.error.captcha");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -631,7 +631,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			// And with a public list, once each (inside the lock, so two tabs can't both get in).
 			if (checked.valid and not structIsEmpty(formMember) and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))) {
 				checked.valid = false;
-				memberDuplicate = "You've already sent this with " & formMember.email & ".";
+				memberDuplicate = application.blog.t("forms.error.alreadySent", { email: formMember.email });
 			}
 			// An RSVP: the person's email is needed (confirmation, cancel link, duplicates), then open, party size, how they'll attend and the places left are checked here, inside the lock, right before saving.
 			if (not structIsEmpty(rsvpEvent)) {
@@ -639,7 +639,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					if (key.fieldType eq "email") {
 						rsvpEmail = structKeyExists(checked.values, key.fieldName) ? checked.values[key.fieldName] : "";
 						if (not isValid("email", rsvpEmail) and not structKeyExists(checked.errors, key.fieldName)) {
-							checked.errors[key.fieldName] = "Please enter your email address, so we can confirm your place.";
+							checked.errors[key.fieldName] = application.blog.t("forms.error.emailNeeded");
 						}
 						break;
 					}
@@ -652,6 +652,8 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 				// A paid event (2026-10-15): the places are held while they pay; see Events.cfc.
 				rsvpAmount = rsvpEvent.price gt 0 ? round(rsvpEvent.price * rsvpChecked.partySize * 100) / 100 : 0;
 				submissionId = application.webForms.saveSubmission(webForm, checked.values, val(arguments.eventPostId), { eventId: rsvpEvent.eventId, partySize: rsvpChecked.partySize, locationOptionId: rsvpChecked.locationOptionId, amountTotal: rsvpAmount });
+				// Their emails, now and later, are in the language they signed up in.
+				application.blog.rememberLanguage("rsvp", submissionId);
 			} else if (checked.valid) {
 				// Accepted: store it, then spend the token and the captcha word, count it, and tell the owner below.
 				submissionId = application.webForms.saveSubmission(webForm, checked.values, isNumeric(arguments.postId) ? val(arguments.postId) : 0);
@@ -659,7 +661,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		}
 		if (not checked.valid) {
 			response[ "errors" ] = checked.errors;
-			response[ "message" ] = len(memberDuplicate) ? memberDuplicate : (structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : "Please check the highlighted fields.");
+			response[ "message" ] = len(memberDuplicate) ? memberDuplicate : (structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : application.blog.t("forms.checkFields"));
 			if (not structIsEmpty(rsvpEvent)) { response[ "placesText" ] = application.events.placesText(application.events.getRsvpState(rsvpEvent)); }
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
@@ -677,7 +679,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			backTo = listFirst(rsvp.postUrl, "?##");
 			checkout = application.payments.createRsvpCheckout(
 				submissionId = submissionId,
-				itemName = rsvp.title & (rsvp.partySize gt 1 ? " (" & rsvp.partySize & " people)" : ""),
+				itemName = rsvp.partySize gt 1 ? application.blog.t("forms.error.itemPeople", { event: rsvp.title, count: rsvp.partySize }) : rsvp.title,
 				itemDescription = application.events.whenText(rsvpEvent),
 				amount = rsvpAmount,
 				currencyCode = application.payments.getCurrency(),
@@ -692,7 +694,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			}
 			response[ "success" ] = true;
 			response[ "checkoutUrl" ] = checkout.url;
-			response[ "confirmationMessage" ] = "Taking you to the secure payment page...";
+			response[ "confirmationMessage" ] = application.blog.t("booking.toPayment");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
@@ -728,12 +730,12 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 		}
 
 		response[ "success" ] = true;
-		response[ "confirmationMessage" ] = webForm.confirmationMessage;
+		response[ "confirmationMessage" ] = application.webForms.getConfirmation(webForm);
 		response[ "confirmationUrl" ] = webForm.confirmationUrl;
 		if (not structIsEmpty(rsvp)) {
 			// An RSVP stays on the event page and says so plainly.
 			response[ "confirmationUrl" ] = "";
-			response[ "confirmationMessage" ] = "You have a place" & (rsvp.partySize gt 1 ? " for " & rsvp.partySize & " people" : "") & ". We've emailed you a confirmation with a calendar file and a link to cancel if your plans change.";
+			response[ "confirmationMessage" ] = application.blog.t("forms.error.havePlace", { count: rsvp.partySize });
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

@@ -63,6 +63,24 @@ var galaxieBookings = (function($) {
 		));
 	}
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them. A text that
+	// depends on a count is { one, other }.
+	function tx(key, values, english) {
+		values = values || {};
+		if (window.galaxieT && window.galaxieText && window.galaxieText[key] != null) { return window.galaxieT(key, values); }
+		if (typeof english === "object") { english = values.count === 1 ? english.one : english.other; }
+		return String(english).replace(/\{(\w+)\}/g, function(all, name) { return values[name] != null ? values[name] : all; });
+	}
+	// The same, ready to put in HTML or an attribute.
+	function txh(key, values, english) { return $("<div></div>").text(tx(key, values, english)).html().replace(/"/g, "&quot;"); }
+	// The page's language, or empty on an English page, where dates and times are written as they always were.
+	function pageLanguage() {
+		var code = document.documentElement.lang || "en";
+		return /^en(-|$)/i.test(code) ? "" : code;
+	}
+	// English pages keep the visitor's own region ([]) and the 12-hour clock; another language's page its own way.
+	function dateLocale() { return pageLanguage() || []; }
+	function clock(options) { if (!pageLanguage()) { options.hour12 = true; } return options; }
 	function escapeHtml(value) {
 		return $("<div/>").text(value === null || value === undefined ? "" : String(value)).html();
 	}
@@ -85,23 +103,24 @@ var galaxieBookings = (function($) {
 	}
 	// Times are always 12-hour, 1:00 PM (owner, 2026-10-21), whatever the browser's region.
 	function formatTime(utc, zone) {
-		return new Date(utc).toLocaleTimeString([], { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
+		return new Date(utc).toLocaleTimeString(dateLocale(), clock({ timeZone: zone, hour: "numeric", minute: "2-digit" }));
 	}
 	function formatWhen(utc, zone) {
-		return new Date(utc).toLocaleString([], { timeZone: zone, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+		return new Date(utc).toLocaleString(dateLocale(), clock({ timeZone: zone, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }));
 	}
 	function pad(n) { return (n < 10 ? "0" : "") + n; }
 	function dateText(date) { return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()); }
 	function formatPrice(type) {
-		if (!type.price || Number(type.price) <= 0) { return "Free"; }
+		if (!type.price || Number(type.price) <= 0) { return tx("booking.free", {}, "Free"); }
 		// priceText is formatted on the server in the blog's currency (Blog Settings > Payments), eg. $99.00.
-		return (type.priceText || Number(type.price).toFixed(2)) + (type.isGroup && type.pricingUnit === "perPerson" ? " per person" : "") + (type.paymentNote ? " · " + type.paymentNote : "");
+		var price = type.priceText || Number(type.price).toFixed(2);
+		return (type.isGroup && type.pricingUnit === "perPerson" ? tx("booking.perPerson", { price: price }, "{price} per person") : price) + (type.paymentNote ? " · " + type.paymentNote : "");
 	}
 	function formatLength(minutes) {
 		minutes = Number(minutes);
-		if (minutes < 60) { return minutes + " minutes"; }
+		if (minutes < 60) { return tx("booking.minutes", { count: minutes }, { one: "{count} minute", other: "{count} minutes" }); }
 		var hours = Math.floor(minutes / 60), rest = minutes % 60;
-		return hours + (hours === 1 ? " hour" : " hours") + (rest ? " " + rest + " minutes" : "");
+		return tx("booking.hours", { count: hours }, { one: "{count} hour", other: "{count} hours" }) + (rest ? " " + tx("booking.minutes", { count: rest }, { one: "{count} minute", other: "{count} minutes" }) : "");
 	}
 
 	function init(options) {
@@ -162,7 +181,7 @@ var galaxieBookings = (function($) {
 			text.append($("<h4></h4>").text(type.name));
 			text.append($('<div class="galaxieBookingMeta"></div>').text(formatLength(type.durationMinutes) + " · " + formatPrice(type)));
 			if (type.description) { text.append($("<p></p>").html(escapeHtml(type.description).replace(/\n/g, "<br/>"))); }
-			text.append($('<button type="button" class="k-button k-primary">Book</button>').on("click", function() { chooseType(state, type); }));
+			text.append($('<button type="button" class="k-button k-primary"></button>').text(tx("booking.book", {}, "Book")).on("click", function() { chooseType(state, type); }));
 			box.append(card);
 		});
 	}
@@ -176,7 +195,7 @@ var galaxieBookings = (function($) {
 		state.slot = null;
 		var box = state.box.empty();
 		if (state.types.length > 1) {
-			box.append($('<button type="button" class="galaxieBookingBack"></button>').text("← All bookings").on("click", function() { showTypes(state); }));
+			box.append($('<button type="button" class="galaxieBookingBack"></button>').text("← " + tx("booking.allBookings", {}, "All bookings")).on("click", function() { showTypes(state); }));
 		}
 		box.append($("<h3></h3>").text(type.name));
 		box.append($('<div class="galaxieBookingMeta"></div>').text(formatLength(type.durationMinutes) + " · " + formatPrice(type)));
@@ -186,7 +205,8 @@ var galaxieBookings = (function($) {
 			showCalendar(state);
 			return;
 		}
-		var step = $('<fieldset class="galaxieBookingStep galaxieWebFormGroup"><legend>How would you like to meet?</legend></fieldset>');
+		var step = $('<fieldset class="galaxieBookingStep galaxieWebFormGroup"><legend></legend></fieldset>');
+		step.find("legend").text(tx("booking.howMeet", {}, "How would you like to meet?"));
 		$.each(type.locations, function(i, location) {
 			var id = "galaxieBookingLocation_" + type.alias + "_" + location.locationOptionId;
 			var radio = $('<input type="radio" class="k-radio" name="galaxieBookingLocation">').attr("id", id).val(location.locationOptionId);
@@ -209,7 +229,7 @@ var galaxieBookings = (function($) {
 		var when = state.whenBox || state.box.find(".galaxieBookingWhen");
 		if (!when.length) { when = $('<div class="galaxieBookingWhen"></div>').appendTo(state.box); }
 		when.empty();
-		var zoneRow = $('<div class="galaxieBookingStep"></div>').append('<label>Times are shown in: </label>');
+		var zoneRow = $('<div class="galaxieBookingStep"></div>').append('<label>' + txh("booking.timesShownIn", {}, "Times are shown in:") + ' </label>');
 		var zoneInput = $("<input>").appendTo(zoneRow);
 		when.append(zoneRow);
 		// Shown when the month on the calendar has no free times (updateNotice).
@@ -217,7 +237,7 @@ var galaxieBookings = (function($) {
 		var row = $('<div class="galaxieBookingCalendarRow galaxieBookingStep"></div>').appendTo(when);
 		var calendarDiv = $("<div></div>").appendTo(row);
 		var times = $('<div class="galaxieBookingTimes" aria-live="polite"></div>').appendTo(row);
-		times.text("Choose a day.");
+		times.text(tx("booking.chooseDay", {}, "Choose a day."));
 		when.append('<div class="galaxieBookingDetails"></div>');
 
 		zoneInput.kendoDropDownList({
@@ -232,7 +252,7 @@ var galaxieBookings = (function($) {
 				state.slot = null;
 				when.find(".galaxieBookingDetails").empty();
 				refreshCalendar();
-				times.text("Choose a day.");
+				times.text(tx("booking.chooseDay", {}, "Choose a day."));
 				updateNotice();
 			}
 		});
@@ -269,11 +289,11 @@ var galaxieBookings = (function($) {
 			var hasFree = false;
 			$.each(byDay(), function(day) { if (day.slice(0, 7) === month) { hasFree = true; return false; } });
 			if (loaded && !hasFree) {
-				notice.text("No free times this month. Try the next month.").show();
+				notice.text(tx("booking.noTimesMonth", {}, "No free times this month. Try the next month.")).show();
 				times.empty();
 			} else {
 				notice.hide();
-				if (!times.children().length && !$.trim(times.text())) { times.text("Choose a day."); }
+				if (!times.children().length && !$.trim(times.text())) { times.text(tx("booking.chooseDay", {}, "Choose a day.")); }
 			}
 		}
 		function refreshCalendar() {
@@ -308,10 +328,10 @@ var galaxieBookings = (function($) {
 			when.find(".galaxieBookingDetails").empty();
 			times.empty();
 			var list = (byDay()[dateText(date)] || []).sort(function(a, b) { return a.utc < b.utc ? -1 : 1; });
-			if (!list.length) { times.text("No free times on this day."); return; }
-			times.append($("<p></p>").text(date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })));
+			if (!list.length) { times.text(tx("booking.noTimesDay", {}, "No free times on this day.")); return; }
+			times.append($("<p></p>").text(date.toLocaleDateString(dateLocale(), { weekday: "long", month: "long", day: "numeric" })));
 			$.each(list, function(i, slot) {
-				var label = formatTime(slot.utc, state.zone) + (state.type.isGroup ? " (" + slot.spotsLeft + (slot.spotsLeft === 1 ? " place" : " places") + " left)" : "");
+				var label = formatTime(slot.utc, state.zone) + (state.type.isGroup ? " (" + tx("booking.placesLeft", { count: slot.spotsLeft }, { one: "{count} place left", other: "{count} places left" }) + ")" : "");
 				times.append($('<button type="button" class="k-button"></button>').text(label).on("click", function() {
 					times.find(".k-button").removeClass("k-primary").attr("aria-pressed", "false");
 					$(this).addClass("k-primary").attr("aria-pressed", "true");
@@ -344,16 +364,16 @@ var galaxieBookings = (function($) {
 			div.append('<div class="galaxieBookingError k-widget k-tooltip k-tooltip-validation k-invalid-msg" role="alert" hidden="hidden"></div>');
 			return div;
 		}
-		form.append(field("name", "Your name", $('<input type="text" class="k-textbox" maxlength="255" autocomplete="name" data-member-fill="name">'), true));
-		form.append(field("email", "Email address", $('<input type="email" class="k-textbox" maxlength="255" autocomplete="email" data-member-fill="email">'), true));
+		form.append(field("name", tx("booking.yourName", {}, "Your name"), $('<input type="text" class="k-textbox" maxlength="255" autocomplete="name" data-member-fill="name">'), true));
+		form.append(field("email", tx("booking.email", {}, "Email address"), $('<input type="email" class="k-textbox" maxlength="255" autocomplete="email" data-member-fill="email">'), true));
 		if (state.location.needsPhone) {
-			form.append(field("phone", "Phone number to call you on", $('<input type="tel" class="k-textbox" maxlength="50" autocomplete="tel" data-member-fill="phone">'), true));
+			form.append(field("phone", tx("booking.phone", {}, "Phone number to call you on"), $('<input type="tel" class="k-textbox" maxlength="50" autocomplete="tel" data-member-fill="phone">'), true));
 		}
 		if (state.type.isGroup) {
 			var most = Math.min(state.slot.spotsLeft, state.type.groupSize);
 			var select = $("<select></select>");
 			for (var n = 1; n <= most; n++) { select.append($("<option></option>").val(n).text(n)); }
-			form.append(field("partySize", "How many people", select, true));
+			form.append(field("partySize", tx("booking.howMany", {}, "How many people"), select, true));
 			select.kendoDropDownList();
 		}
 		var questions = $('<div class="galaxieBookingQuestions"></div>').appendTo(form);
@@ -369,14 +389,14 @@ var galaxieBookings = (function($) {
 				});
 		}
 		// Spam protection: a field people never see, and the captcha when the blog uses it.
-		form.append('<div class="galaxieBookingHp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>');
+		form.append('<div class="galaxieBookingHp" aria-hidden="true"><label>' + txh("booking.leaveEmpty", {}, "Leave this empty") + ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>');
 		if (state.captcha) {
-			var captcha = field("captchaText", "Enter the text in the image", $('<input type="text" class="k-textbox" autocomplete="off">'), true);
+			var captcha = field("captchaText", tx("booking.captchaLabel", {}, "Enter the text in the image"), $('<input type="text" class="k-textbox" autocomplete="off">'), true);
 			captcha.find("label").after('<div class="galaxieBookingCaptchaImage"></div>');
 			form.append(captcha);
 			loadCaptcha(form);
 		}
-		form.append($('<div class="galaxieBookingActions"></div>').append($('<button type="submit" class="k-button k-primary"></button>').text(state.type.paysOnline ? "Continue to payment" : (state.type.price > 0 ? "Book" : "Book now"))));
+		form.append($('<div class="galaxieBookingActions"></div>').append($('<button type="submit" class="k-button k-primary"></button>').text(state.type.paysOnline ? tx("booking.continuePayment", {}, "Continue to payment") : (state.type.price > 0 ? tx("booking.book", {}, "Book") : tx("booking.bookNow", {}, "Book now")))));
 		form.append('<div class="galaxieBookingStatus" role="status" aria-live="polite"></div>');
 		colorRows(form);
 		form.on("submit", function(e) { e.preventDefault(); send(state, form); });
@@ -388,7 +408,7 @@ var galaxieBookings = (function($) {
 			var row = $.isArray(response) ? response[0] : response;
 			var url = row && (row.captchaImageUrl || row.CAPTCHAIMAGEURL);
 			if (url) {
-				form.find(".galaxieBookingCaptchaImage").empty().append($('<img alt="Captcha: the text to type">').attr("src", url + "&reload=" + new Date().getTime()));
+				form.find(".galaxieBookingCaptchaImage").empty().append($('<img>').attr("alt", tx("booking.captchaAlt", {}, "Captcha: the text to type")).attr("src", url + "&reload=" + new Date().getTime()));
 			}
 		});
 	}
@@ -419,12 +439,12 @@ var galaxieBookings = (function($) {
 		form.find(".galaxieBookingField[data-field]").each(function() {
 			var input = $(this).find("input[required], select[required]").first();
 			if (input.length && !$.trim(input.val() || "").length) {
-				$(this).find(".galaxieBookingError").text("This field is required.").removeAttr("hidden");
+				$(this).find(".galaxieBookingError").text(tx("booking.required", {}, "This field is required.")).removeAttr("hidden");
 				if (!missing) { missing = input; }
 			}
 		});
 		if (missing) {
-			form.find(".galaxieBookingStatus").text("Please check the highlighted details.");
+			form.find(".galaxieBookingStatus").text(tx("booking.checkDetails", {}, "Please check the highlighted details."));
 			missing.focus();
 			return;
 		}
@@ -450,7 +470,7 @@ var galaxieBookings = (function($) {
 		}).done(function(response) {
 			// Paid online (2026-10-15): on to Stripe's payment page; the time is held meanwhile.
 			if (response && response.success === true && response.checkoutUrl) {
-				form.find(".galaxieBookingStatus").text("Taking you to the secure payment page...");
+				form.find(".galaxieBookingStatus").text(tx("booking.toPayment", {}, "Taking you to the secure payment page..."));
 				window.location.href = response.checkoutUrl;
 				return;
 			}
@@ -465,21 +485,21 @@ var galaxieBookings = (function($) {
 				target.find(".galaxieBookingError, .galaxieWebFormError").first().text(text).removeAttr("hidden");
 				if (!first) { first = target; }
 			});
-			form.find(".galaxieBookingStatus").text((response && response.message) || "Please check the highlighted details.");
+			form.find(".galaxieBookingStatus").text((response && response.message) || tx("booking.checkDetails", {}, "Please check the highlighted details."));
 			if (first) { first.find("input, textarea, select").first().focus(); }
 			if (response && response.errors && response.errors.captchaText) {
 				form.find("input[name=captchaText]").val("");
 				loadCaptcha(form);
 			}
 			// The time was just taken: show the free times again.
-			if (response && response.message && response.message.indexOf("just taken") >= 0) {
+			if (response && response.taken === true) {
 				state.fetched = {};
 				state.slots = {};
 				showCalendar(state);
 			}
 		}).fail(function() {
 			button.prop("disabled", false);
-			form.find(".galaxieBookingStatus").text("The booking could not be sent. Please try again in a moment.");
+			form.find(".galaxieBookingStatus").text(tx("booking.notSent", {}, "The booking could not be sent. Please try again in a moment."));
 		});
 	}
 
@@ -487,10 +507,10 @@ var galaxieBookings = (function($) {
 	function showConfirmation(state, response) {
 		var box = state.box.empty();
 		var done = $('<div class="galaxieBookingConfirmation" role="status" tabindex="-1"></div>').appendTo(box);
-		done.append($("<h3></h3>").text(response.status === "pending" ? "Thank you - your request is in" : "You're booked"));
+		done.append($("<h3></h3>").text(response.status === "pending" ? tx("booking.requestIn", {}, "Thank you - your request is in") : tx("booking.booked", {}, "You're booked")));
 		done.append($("<p></p>").html("<b>" + escapeHtml(state.type.name) + "</b><br/>" + escapeHtml(formatWhen(response.startUtc || state.slot.utc, state.zone)) + " (" + escapeHtml(state.zone.replace(/_/g, " ")) + ")"));
 		if (response.status === "pending") {
-			done.append($("<p></p>").text("This time is held for you. You'll hear back once it's confirmed."));
+			done.append($("<p></p>").text(tx("booking.held", {}, "This time is held for you. You'll hear back once it's confirmed.")));
 		}
 		done.append($("<p></p>").text(response.locationLabel));
 		done.append(response.detailsHtml || "");
@@ -503,11 +523,11 @@ var galaxieBookings = (function($) {
 		proxyUrl = ((options && options.baseUrl) || "") + "/api";
 		addStyles();
 		var box = $('<div class="galaxieBookingManage"></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(640, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		var dialog = box.kendoWindow({ title: tx("booking.yourBooking", {}, "Your booking"), modal: true, width: Math.min(640, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getManagedBooking", data: { token: token }, dataType: "json", cache: false })
 			.done(function(booking) {
 				if (!booking || booking.success !== true) {
-					box.html("<p>We couldn't find this booking. The link may be incomplete - please use the link in your most recent email.</p>");
+					box.html("<p>" + txh("booking.notFound", {}, "We couldn't find this booking. The link may be incomplete - please use the link in your most recent email.") + "</p>");
 				} else {
 					showManaged(box, token, booking);
 				}
@@ -517,7 +537,7 @@ var galaxieBookings = (function($) {
 
 	function showManaged(box, token, booking) {
 		var zone = booking.visitorTimeZone || browserTimeZone();
-		var statusText = { pending: "Waiting for approval", confirmed: "Confirmed", cancelled: "Cancelled", completed: "Completed", noShow: "Missed" };
+		var statusText = { pending: tx("booking.statusPending", {}, "Waiting for approval"), confirmed: tx("booking.statusConfirmed", {}, "Confirmed"), cancelled: tx("booking.statusCancelled", {}, "Cancelled"), completed: tx("booking.statusCompleted", {}, "Completed"), noShow: tx("booking.statusMissed", {}, "Missed") };
 		box.empty();
 		box.append($("<h3></h3>").text(booking.typeName));
 		box.append($("<p></p>").html("<b>" + escapeHtml(formatWhen(booking.startUtc, zone)) + "</b> (" + escapeHtml(zone.replace(/_/g, " ")) + ")<br/>" + escapeHtml(booking.locationLabel) + "<br/>" + escapeHtml(statusText[booking.status] || booking.status)));
@@ -525,10 +545,10 @@ var galaxieBookings = (function($) {
 		var actions = $('<div class="galaxieBookingStep"></div>').appendTo(box);
 		var status = $('<div class="galaxieBookingStatus" role="status" aria-live="polite"></div>').appendTo(box);
 		if (!booking.canChange) {
-			actions.text(booking.status === "cancelled" ? "This booking is cancelled." : "This booking can't be changed any more.");
+			actions.text(booking.status === "cancelled" ? tx("booking.isCancelled", {}, "This booking is cancelled.") : tx("booking.cantChange", {}, "This booking can't be changed any more."));
 			return;
 		}
-		$('<button type="button" class="k-button k-primary">Change the time</button>').appendTo(actions).on("click", function() {
+		$('<button type="button" class="k-button k-primary"></button>').text(tx("booking.changeTime", {}, "Change the time")).appendTo(actions).on("click", function() {
 			actions.hide();
 			var state = {
 				box: box, whenBox: $('<div class="galaxieBookingWhen"></div>').appendTo(box), zone: zone, blogZone: booking.blogTimeZone,
@@ -539,18 +559,18 @@ var galaxieBookings = (function($) {
 				},
 				onPick: function(slot) {
 					var confirmBox = state.whenBox.find(".galaxieBookingDetails").empty();
-					confirmBox.append($("<p></p>").html("Move to <b>" + escapeHtml(formatWhen(slot.utc, state.zone)) + "</b>?"));
-					$('<button type="button" class="k-button k-primary">Yes, move my booking</button>').appendTo(confirmBox).on("click", function() {
+					confirmBox.append($("<p></p>").html(txh("booking.moveTo", { when: "{when}" }, "Move to {when}?").replace("{when}", function() { return "<b>" + escapeHtml(formatWhen(slot.utc, state.zone)) + "</b>"; })));
+					$('<button type="button" class="k-button k-primary"></button>').text(tx("booking.yesMove", {}, "Yes, move my booking")).appendTo(confirmBox).on("click", function() {
 						var button = $(this).prop("disabled", true);
 						$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=rescheduleManagedBooking", data: { token: token, startLocal: slot.local }, dataType: "json", cache: false })
 							.done(function(response) {
 								if (response && response.success) {
 									booking.startUtc = response.startUtc;
 									showManaged(box, token, booking);
-									box.find(".galaxieBookingStatus").text("Your booking was moved. We've emailed you the new time.");
+									box.find(".galaxieBookingStatus").text(tx("booking.moved", {}, "Your booking was moved. We've emailed you the new time."));
 								} else {
 									button.prop("disabled", false);
-									confirmBox.append($("<p></p>").text((response && response.message) || "The booking could not be moved."));
+									confirmBox.append($("<p></p>").text((response && response.message) || tx("booking.notMoved", {}, "The booking could not be moved.")));
 								}
 							});
 					});
@@ -559,11 +579,11 @@ var galaxieBookings = (function($) {
 			showCalendar(state);
 		});
 		actions.append(" ");
-		$('<button type="button" class="k-button">Cancel this booking</button>').appendTo(actions).on("click", function() {
+		$('<button type="button" class="k-button"></button>').text(tx("booking.cancelThis", {}, "Cancel this booking")).appendTo(actions).on("click", function() {
 			var button = $(this);
 			if (!button.data("asked")) {
-				button.data("asked", true).text("Yes, cancel it");
-				status.text("Click again to cancel your booking." + (booking.refundNote ? " " + booking.refundNote : ""));
+				button.data("asked", true).text(tx("booking.yesCancel", {}, "Yes, cancel it"));
+				status.text(tx("booking.clickAgain", {}, "Click again to cancel your booking.") + (booking.refundNote ? " " + booking.refundNote : ""));
 				return;
 			}
 			button.prop("disabled", true);
@@ -574,10 +594,10 @@ var galaxieBookings = (function($) {
 						booking.canChange = false;
 						booking.detailsHtml = "";
 						showManaged(box, token, booking);
-						box.find(".galaxieBookingStatus").text("Your booking is cancelled. " + (response.message ? response.message + " " : "") + "We've emailed you a note.");
+						box.find(".galaxieBookingStatus").text(tx("booking.cancelledNow", {}, "Your booking is cancelled.") + " " + (response.message ? response.message + " " : "") + tx("booking.emailedNote", {}, "We've emailed you a note."));
 					} else {
 						button.prop("disabled", false);
-						status.text((response && response.message) || "The booking could not be cancelled.");
+						status.text((response && response.message) || tx("booking.notCancelled", {}, "The booking could not be cancelled."));
 					}
 				});
 		});
@@ -593,16 +613,16 @@ var galaxieBookings = (function($) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
 		}
 		var box = $('<div class="galaxieBookingManage" role="status" aria-live="polite"></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		var dialog = box.kendoWindow({ title: tx("booking.yourBooking", {}, "Your booking"), modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		if (params.cancelled) {
 			$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=cancelBookingCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
 				.always(function() {
-					box.html("<h3>Payment cancelled</h3><p>The time wasn't booked, so it's free again. You're welcome to choose a time whenever you're ready.</p>");
+					box.html("<h3>" + txh("booking.paymentCancelled", {}, "Payment cancelled") + "</h3><p>" + txh("booking.notBooked", {}, "The time wasn't booked, so it's free again. You're welcome to choose a time whenever you're ready.") + "</p>");
 					dialog.center().open();
 				});
 			return;
 		}
-		box.html("<p>Checking your payment...</p>");
+		box.html("<p>" + txh("booking.checkingPayment", {}, "Checking your payment...") + "</p>");
 		dialog.center().open();
 		var tries = 0;
 		(function check() {
@@ -613,30 +633,30 @@ var galaxieBookings = (function($) {
 						var zone = browserTimeZone();
 						box.empty();
 						if (result.purpose === "balance") {
-							box.append($("<h3></h3>").text("Thank you - you're paid in full"));
+							box.append($("<h3></h3>").text(tx("booking.paidInFull", {}, "Thank you - you're paid in full")));
 							box.append($("<p></p>").html("<b>" + escapeHtml(result.typeName) + "</b><br/>" + escapeHtml(formatWhen(result.startUtc, zone)) + " (" + escapeHtml(zone.replace(/_/g, " ")) + ")"));
-							box.append($("<p></p>").text("A receipt is on its way by email."));
+							box.append($("<p></p>").text(tx("booking.receiptComing", {}, "A receipt is on its way by email.")));
 							dialog.center();
 							return;
 						}
-						box.append($("<h3></h3>").text(result.status === "pending" ? "Thank you - your request is in" : "You're booked"));
+						box.append($("<h3></h3>").text(result.status === "pending" ? tx("booking.requestIn", {}, "Thank you - your request is in") : tx("booking.booked", {}, "You're booked")));
 						box.append($("<p></p>").html("<b>" + escapeHtml(result.typeName) + "</b><br/>" + escapeHtml(formatWhen(result.startUtc, zone)) + " (" + escapeHtml(zone.replace(/_/g, " ")) + ")"));
 						if (result.status === "pending") {
-							box.append($("<p></p>").text("Your payment went through and the time is held for you. You'll hear back once it's confirmed."));
+							box.append($("<p></p>").text(tx("booking.paidHeld", {}, "Your payment went through and the time is held for you. You'll hear back once it's confirmed.")));
 						}
 						box.append($("<p></p>").text(result.locationLabel));
 						box.append(result.detailsHtml || "");
-						box.append($("<p></p>").text("A confirmation email is on its way."));
+						box.append($("<p></p>").text(tx("booking.confirmationComing", {}, "A confirmation email is on its way.")));
 						dialog.center();
 					} else if (tries < 10) {
 						setTimeout(check, 2000);
 					} else {
-						box.html("<h3>Thank you</h3><p>Your payment is being confirmed. Your confirmation email is on its way; if it hasn't arrived in a few minutes, please check your spam folder.</p>");
+						box.html("<h3>" + txh("booking.thanks", {}, "Thank you") + "</h3><p>" + txh("booking.beingConfirmed", {}, "Your payment is being confirmed. Your confirmation email is on its way; if it hasn't arrived in a few minutes, please check your spam folder.") + "</p>");
 						dialog.center();
 					}
 				})
 				.fail(function() {
-					box.html("<h3>Thank you</h3><p>Your confirmation email is on its way.</p>");
+					box.html("<h3>" + txh("booking.thanks", {}, "Thank you") + "</h3><p>" + txh("booking.confirmationOnWay", {}, "Your confirmation email is on its way.") + "</p>");
 				});
 		})();
 	}
@@ -648,8 +668,8 @@ var galaxieBookings = (function($) {
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
 		}
-		var box = $('<div class="galaxieBookingManage" role="status" aria-live="polite"><p>Taking you to the secure payment page...</p></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		var box = $('<div class="galaxieBookingManage" role="status" aria-live="polite"><p>' + txh("booking.toPayment", {}, "Taking you to the secure payment page...") + '</p></div>').appendTo("body");
+		var dialog = box.kendoWindow({ title: tx("booking.yourBooking", {}, "Your booking"), modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		dialog.center().open();
 		$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=startBalanceCheckout", data: { token: token }, dataType: "json", cache: false })
 			.done(function(response) {
@@ -657,11 +677,11 @@ var galaxieBookings = (function($) {
 					window.location.href = response.checkoutUrl;
 					return;
 				}
-				box.html($("<p></p>").text((response && response.message) || "The payment page couldn't be opened. Please try again in a moment."));
+				box.html($("<p></p>").text((response && response.message) || tx("booking.paymentPageFailed", {}, "The payment page couldn't be opened. Please try again in a moment.")));
 				dialog.center();
 			})
 			.fail(function() {
-				box.html("<p>The payment page couldn't be opened. Please try again in a moment.</p>");
+				box.html("<p>" + txh("booking.paymentPageFailed", {}, "The payment page couldn't be opened. Please try again in a moment.") + "</p>");
 			});
 	}
 

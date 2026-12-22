@@ -24,6 +24,7 @@
 	if (not reFind("^/[^/\\]", returnTo) or findNoCase("://", returnTo)) {
 		returnTo = application.baseUrl & "/";
 	}
+	application.blog.useLanguageOf(URL.returnUrl ?: "");
 	result = windows.signInMember(windowsName, cgi.remote_addr, cgi.http_user_agent);
 	if (result.success) {
 		location(url=returnTo, addToken="false");
@@ -31,12 +32,12 @@
 	cfheader(statuscode="403");
 </cfscript>
 <cfoutput><!doctype html>
-<html lang="en">
+<html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Windows sign-in</title>
+<title>#encodeForHtml(application.blog.t("signin.error.windowsTitle"))#</title>
 <style>
 	body { font-family: Arial, sans-serif; background: ##f4f4f4; color: ##222; margin: 0; padding: 48px 16px; }
 	.box { max-width: 520px; margin: 0 auto; background: ##fff; border-radius: 6px; padding: 24px 28px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
@@ -46,9 +47,9 @@
 </head>
 <body>
 <div class="box">
-	<h1>You couldn't be signed in with Windows</h1>
+	<h1>#encodeForHtml(application.blog.t("signin.error.windowsHeading"))#</h1>
 	<p>#encodeForHtml(result.message)#</p>
-	<p>If you run this site, you can <a href="#encodeForHtmlAttribute(application.baseUrl & '/admin/')#">sign in to the administrative site</a>.</p>
+	<p>#replace(encodeForHtml(application.blog.t("signin.error.windowsOwner")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(application.baseUrl & "/admin/") & '">' & encodeForHtml(application.blog.t("signin.error.windowsOwnerLink")) & "</a>")#</p>
 </div>
 </body>
 </html></cfoutput>

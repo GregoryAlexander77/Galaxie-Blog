@@ -404,6 +404,82 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return request.galaxieLanguage ?: "";
 	}
 
+	public boolean function isEnglish(string language = "" hint="A language code, or empty for the page's language.") output="false" hint="Whether the language is English, whose dates and times are written as they always were." {
+		return listFirst(len(arguments.language) ? arguments.language : getPageLanguage(), "-") eq "en";
+	}
+
+	public string function getAdminLanguage() output="false" hint="The language of the admin site and of the emails to the owner: the main language when it is a kind of English, otherwise English." {
+		return isEnglish(getMainLanguage()) ? getMainLanguage() : "en";
+	}
+
+	public void function useLanguageOf(required string link hint="A page of this blog, eg. the one a visitor signed in from.") output="false" hint="Makes the rest of the request speak the language of a page (its /fr/ prefix or ?lang=fr), for the addresses that have no language of their own: coming back from Google, a download link. Does nothing for a page in the main language." {
+		var code = "";
+		var rest = arguments.link;
+		var base = "";
+		var asked = "";
+		var language = {};
+		if (len(getPageLanguageCode()) or not languagesOn()) {
+			return;
+		}
+		for (base in [reReplace(instance.blogUrl, "/+$", ""), reReplaceNoCase(instance.blogUrl, "/index\.cfm/*$", "")]) {
+			if (len(base) and left(rest, len(base)) eq base) {
+				rest = mid(rest, len(base) + 1, len(rest));
+			}
+		}
+		code = getTranslations().fromPath(reReplaceNoCase(listFirst(rest & "?", "?##"), "^/*index\.cfm", ""));
+		if (not len(code) and reFind("[?&]lang=[A-Za-z0-9-]{2,20}(&|##|$)", rest)) {
+			asked = reReplace(rest, "^.*[?&]lang=([A-Za-z0-9-]{2,20}).*$", "\1");
+			language = getTranslations().findLanguage(asked);
+			code = structIsEmpty(language) or language.isMain ? "" : language.code;
+		}
+		if (len(code)) {
+			request.galaxieLanguage = code;
+			request.galaxieLanguagePrefix = getTranslations().prefixFor(code);
+		}
+	}
+
+	/* The language of someone's order, booking or sign-up (5.35). Their emails can be sent much later and by something else: Stripe's
+	webhook, the reminders, the owner approving. So the language of the page they did it on is kept, when it isn't the main one, in
+	the event settings of post 0 (lang.order.12 = fr). kind is order, booking or rsvp. */
+	public void function rememberLanguage(required string kind, required numeric id) output="false" hint="Keeps the page's language for an order, a booking or a sign-up. Nothing is kept on a page in the main language." {
+		if (len(getPageLanguageCode()) and arguments.id gt 0 and structKeyExists(application, "events")) {
+			try {
+				application.events.setSetting(0, "lang." & arguments.kind & "." & arguments.id, getPageLanguageCode());
+			} catch (any cfcatch) {
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "The language of #arguments.kind# #arguments.id# wasn't kept: #cfcatch.message#");
+			}
+		}
+	}
+
+	public string function visitorLanguage(required string kind, required numeric id) output="false" hint="The language to write to someone in about their order, booking or sign-up: the page's, when they are on one in another language; otherwise the one they ordered or booked in; otherwise the main language." {
+		var code = getPageLanguageCode();
+		var language = {};
+		if (not len(code) and languagesOn() and structKeyExists(application, "events")) {
+			code = application.events.getSetting(0, "lang." & arguments.kind & "." & arguments.id, "");
+			language = len(code) ? getTranslations().findLanguage(code) : {};
+			// A language the owner has turned off since: the main one.
+			code = structIsEmpty(language) or language.isMain ? "" : language.code;
+		}
+		return len(code) ? code : getMainLanguage();
+	}
+
+	public string function getVisitorLink(required string query hint="eg. manageBooking=abc", string language = "" hint="A language code, or empty for the page's language.") output="false" hint="A link to the home page with something for its scripts to open (?manageBooking=...), in the visitor's language. In the main language it is the address it always was." {
+		var code = len(arguments.language) ? arguments.language : getPageLanguage();
+		var home = "";
+		if (languagesOn() and len(getTranslations().prefixFor(code))) {
+			home = getHomeLink(code);
+			return home & (find("?", home) ? "&" : "?") & arguments.query;
+		}
+		return application.blogHostUrl & "/?" & arguments.query;
+	}
+
+	public string function formatVisitorDate(required any value, required string englishMask hint="The dateFormat mask an English page uses, as it always did.", string style = "long", string language = "") output="false" hint="A date for a visitor: the mask in English, the language's own way otherwise." {
+		if (not isDate(arguments.value)) {
+			return "";
+		}
+		return isEnglish(arguments.language) ? dateFormat(arguments.value, arguments.englishMask) : formatPageDate(arguments.value, arguments.style, arguments.language);
+	}
+
 	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
 		var prefix = "";
 		var base = "";
@@ -531,7 +607,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
 	}
 
-	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, in the page's language) and window.galaxieT(key, values), which works as t() does." {
+	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, and the words of the sign-in, shop, booking and form scripts that aren't the English they have themselves, in the page's language) and window.galaxieT(key, values), which works as t() does." {
 		var pageLanguage = getPageLanguage();
 		var words = "";
 		var key = "";
@@ -545,6 +621,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			return variables.pageTextScriptKept[pageLanguage];
 		}
 		words = getLanguage().getTextFor(pageLanguage, "js.,comments.");
+		// Signing in, My account, the shop, bookings, events and forms: their scripts have the English, so only other words are sent.
+		structAppend(words, getLanguage().getChangedTextFor(pageLanguage, "signin.,account.,shop.,booking.,rsvp.,forms.,member.somethingWrong"), true);
 		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
 		for (key in words) {
 			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));
@@ -633,6 +711,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			arrayAppend(parts, jsText(lCase(pluralForm)) & ":" & jsText(arguments.forms[pluralForm]));
 		}
 		return "{" & arrayToList(parts, ",") & "}";
+	}
+
+	public string function formatZoned(required any moment, required string pattern, string language = "") output="false" hint="A moment in a time zone (java ZonedDateTime) by an English pattern, written the page language's way (Language.cfc formatZoned)." {
+		return getLanguage().formatZoned(arguments.moment, arguments.pattern, len(arguments.language) ? arguments.language : getPageLanguage());
 	}
 
 	public string function formatPageDate(required any value, string style = "long", string language = "") output="false" hint="A date in the page's language: short, medium, long or full." {

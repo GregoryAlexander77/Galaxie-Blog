@@ -68,7 +68,7 @@ public struct function getProvider(required string providerId) output="false" hi
 				"scope": "read:user user:email" & (rulesUse("githubOrgs,githubTeams") ? " read:org" : ""), "trustsVerifiedEmail": true };
 		case "oidc":
 			// Another OpenID Connect service (Okta, Auth0, Keycloak...). Its email_verified is trusted: the blog owner chose it.
-			return { "id": "oidc", "label": len(trim(si.getSetting("memberOidcLabel"))) ? trim(si.getSetting("memberOidcLabel")) : "another account", "settingName": "Oidc", "protocol": "oidc",
+			return { "id": "oidc", "label": len(trim(si.getSetting("memberOidcLabel"))) ? trim(si.getSetting("memberOidcLabel")) : application.blog.t("signin.anotherAccount"), "settingName": "Oidc", "protocol": "oidc",
 				"discoveryUrl": trim(si.getSetting("memberOidcDiscovery")),
 				"scope": "openid email profile", "trustsVerifiedEmail": true };
 	}
@@ -224,12 +224,12 @@ public struct function startUrl(required string providerId, string returnUrl="",
 	var verifier = "";
 	var target = "";
 	if (not isOn(arguments.providerId)) {
-		result.message = "Signing in with that account isn't available on this site.";
+		result.message = application.blog.t("signin.error.accountUnavailable");
 		return result;
 	}
 	doc = p.protocol eq "oauth2" ? { "authorization_endpoint": p.authorizeUrl } : getDiscovery(p);
 	if (not len(doc.authorization_endpoint ?: "")) {
-		result.message = p.label & " can't be reached right now. Please try again later, or use the emailed link.";
+		result.message = application.blog.t("signin.error.unreachable", { provider: p.label });
 		return result;
 	}
 	state = newToken();
@@ -267,25 +267,27 @@ public struct function finish(required string providerId, required struct answer
 	var signedIn = "";
 	var failed = "";
 	if (structIsEmpty(p)) {
-		result.message = "Signing in with that account isn't available on this site.";
+		result.message = application.blog.t("signin.error.accountUnavailable");
 		return result;
 	}
-	failed = p.label & " didn't sign you in. Please try again, or use the emailed link.";
 	attempt = takeAttempt(arguments.answer.state ?: "");
 	if (not structIsEmpty(attempt)) {
 		result.returnUrl = attempt.returnUrl;
+		// This address has no language of its own: the one of the page they came from (5.35).
+		application.blog.useLanguageOf(attempt.returnUrl);
 	}
+	failed = application.blog.t("signin.error.provider", { provider: p.label });
 	if (len(arguments.answer.error ?: "")) {
 		// The service's own reason goes to the log for the blog owner (eg. a return address that doesn't match).
 		if (arguments.answer.error neq "access_denied") {
 			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# sent back an error: #left(reReplace(arguments.answer.error & ' ' & (arguments.answer.error_description ?: ''), '[\r\n]', ' ', 'all'), 400)#");
 		}
-		result.message = arguments.answer.error eq "access_denied" ? "You chose not to sign in with " & p.label & "." : failed;
+		result.message = arguments.answer.error eq "access_denied" ? application.blog.t("signin.error.declined", { provider: p.label }) : failed;
 		return result;
 	}
 	// The state must be one this browser asked for, for this service, in the last 10 minutes, and is good once.
 	if (structIsEmpty(attempt) or attempt.provider neq p.id or dateDiff("n", attempt.created, now()) gt 10) {
-		result.message = "That sign-in had expired. Please try again.";
+		result.message = application.blog.t("signin.error.attemptExpired");
 		return result;
 	}
 	/* Any printable characters: Microsoft's codes for personal accounts have ! * and $ in them (2026-11-15). The code only goes

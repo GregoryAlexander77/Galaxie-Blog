@@ -189,13 +189,13 @@ public struct function sendMessage(required string ref, required string fromName
 	var body = "";
 	var blogTitle = application.BlogDbObj.getBlogTitle();
 	if (structIsEmpty(card) or not card.active or not len(card.email)) {
-		arrayAppend(result.errors, "This person can't be contacted here.");
+		arrayAppend(result.errors, application.blog.t("person.error.cannot"));
 		return result;
 	}
-	if (not len(trim(arguments.fromName))) { arrayAppend(result.errors, "Enter your name."); }
-	if (not isValid("email", trim(arguments.fromEmail))) { arrayAppend(result.errors, "Enter a valid email address, so they can reply."); }
-	if (not len(trim(arguments.message))) { arrayAppend(result.errors, "Enter your message."); }
-	if (len(arguments.message) gt 5000) { arrayAppend(result.errors, "The message is too long."); }
+	if (not len(trim(arguments.fromName))) { arrayAppend(result.errors, application.blog.t("form.enterName")); }
+	if (not isValid("email", trim(arguments.fromEmail))) { arrayAppend(result.errors, application.blog.t("person.enterValidEmail")); }
+	if (not len(trim(arguments.message))) { arrayAppend(result.errors, application.blog.t("form.enterMessage")); }
+	if (len(arguments.message) gt 5000) { arrayAppend(result.errors, application.blog.t("person.error.long")); }
 	if (arrayLen(result.errors)) {
 		return result;
 	}

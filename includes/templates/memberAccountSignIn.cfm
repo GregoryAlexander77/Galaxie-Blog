@@ -25,6 +25,7 @@
 <cfif structKeyExists(url, "start")>
 	<!--- The returnUrl is checked in MemberSignIn.cfc: only a page on this blog. --->
 	<cfscript>
+		application.blog.useLanguageOf(url.returnUrl ?: "");
 		started = memberSignIn.startUrl(provider.id, url.returnUrl ?: "", (url.remember ?: "") eq "1", (url.again ?: "") eq "1");
 		if (started.success) {
 			location(url=started.url, addToken="false");
@@ -60,12 +61,12 @@
 	}
 </cfscript>
 <cfoutput><!doctype html>
-<html lang="en">
+<html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>#pending ? "Check your email" : "Sign in"#</title>
+<title>#encodeForHtml(application.blog.t(pending ? "signin.checkEmailTitle" : "js.signIn"))#</title>
 <style>
 	body { font-family: Arial, sans-serif; background: ##f4f4f4; color: ##222; margin: 0; padding: 48px 16px; }
 	.box { max-width: 520px; margin: 0 auto; background: ##fff; border-radius: 6px; padding: 24px 28px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
@@ -75,7 +76,7 @@
 </head>
 <body>
 <div class="box">
-	<h1>#pending ? "Check your email" : "You couldn't be signed in"#</h1>
+	<h1>#encodeForHtml(application.blog.t(pending ? "signin.checkEmailTitle" : "signin.error.heading"))#</h1>
 	<p>#encodeForHtml(len(message) ? message : application.blog.t("member.somethingWrong"))#</p>
 	<p><a href="#encodeForHtmlAttribute(returnUrl)#">#application.blog.t("member.backToSite")#</a></p>
 </div>

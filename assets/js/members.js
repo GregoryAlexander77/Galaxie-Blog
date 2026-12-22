@@ -73,8 +73,8 @@ var galaxieMembers = (function($) {
 		if (typeof window.galaxieConfirm === "function") { window.galaxieConfirm(title, message, onYes); }
 		else {
 			// Public pages don't load galaxieConfirm: a small Kendo window like the rest of My account (owner 11-15), not the browser's box.
-			var yes = $('<button type="button" class="k-button k-primary">Yes</button>');
-			var no = $('<button type="button" class="k-button">No</button>');
+			var yes = $('<button type="button" class="k-button k-primary"></button>').text(tx("js.buttonYes", {}, "Yes"));
+			var no = $('<button type="button" class="k-button"></button>').text(tx("js.buttonNo", {}, "No"));
 			var ask = openWindow(title, $("<div></div>").append($("<p></p>").text(message)).append($('<div class="galaxieMemberButtons"></div>').append(yes, no)), 420);
 			yes.on("click", function() { ask.close(); onYes(); });
 			no.on("click", function() { ask.close(); });
@@ -102,8 +102,30 @@ var galaxieMembers = (function($) {
 
 	// ---------------------------------------------------------------------------------------------------------- menu
 
-	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
-	function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them. A text that
+	// depends on a count is { one, other }.
+	function tx(key, values, english) {
+		values = values || {};
+		if (window.galaxieT && window.galaxieText && window.galaxieText[key] != null) { return window.galaxieT(key, values); }
+		if (typeof english === "object") { english = values.count === 1 ? english.one : english.other; }
+		return String(english).replace(/\{(\w+)\}/g, function(all, name) { return values[name] != null ? values[name] : all; });
+	}
+	// The same, ready to put in HTML or an attribute.
+	function txh(key, values, english) { return $("<div></div>").text(tx(key, values, english)).html().replace(/"/g, "&quot;"); }
+	// The page's language, or empty on an English page, where dates and times are written as they always were.
+	function pageLanguage() {
+		var code = document.documentElement.lang || "en";
+		return /^en(-|$)/i.test(code) ? "" : code;
+	}
+	// A yyyy-mm-dd date in the page's language: Dec 19, 2026, or December 19, 2026 with full.
+	function dayText(value, full) {
+		var d = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || "");
+		if (!d) { return ""; }
+		if (pageLanguage()) { return new Date(+d[1], d[2] - 1, +d[3]).toLocaleDateString(pageLanguage(), { day: "numeric", month: full ? "long" : "short", year: "numeric" }); }
+		var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+		var month = months[parseInt(d[2], 10) - 1];
+		return (full ? month : month.substring(0, 3)) + " " + parseInt(d[3], 10) + ", " + d[1];
+	}
 
 	function menuText() {
 		if (!state.signedIn) { return tx("js.signIn", {}, "Sign in"); }
@@ -215,7 +237,7 @@ var galaxieMembers = (function($) {
 			else if (account.id === "microsoft") { button.addClass("galaxieMemberAccountMicrosoft").html(microsoftLogo); }
 			else if (account.id === "github") { button.addClass("galaxieMemberAccountGithub").html(githubLogo); }
 			else { button.addClass("k-button"); }
-			button.append($("<span></span>").text("Continue with " + account.label));
+			button.append($("<span></span>").text(tx("signin.continueWith", { provider: account.label }, "Continue with {provider}")));
 			button.on("click", function(e) {
 				e.preventDefault();
 				var remember = box.find(".galaxieMemberAccountRemember").is(":checked");
@@ -223,8 +245,8 @@ var galaxieMembers = (function($) {
 			});
 			box.append(button);
 		});
-		box.append('<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox galaxieMemberAccountRemember" checked> Keep me signed in on this device</label></div>');
-		box.append('<div class="galaxieMemberOr">or</div>');
+		box.append('<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox galaxieMemberAccountRemember" checked> ' + txh("signin.keepSignedIn", {}, "Keep me signed in on this device") + '</label></div>');
+		box.append('<div class="galaxieMemberOr">' + txh("signin.or", {}, "or") + '</div>');
 		return box;
 	}
 
@@ -246,14 +268,14 @@ var galaxieMembers = (function($) {
 		return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 	}
 	function passkeyProblem(error) {
-		if (error && error.name === "NotAllowedError") { return "The passkey wasn't used (it was cancelled, or took too long)."; }
-		if (error && error.name === "InvalidStateError") { return "This device already has a passkey for your account."; }
-		return "The passkey didn't work on this device. You can still sign in with an emailed link.";
+		if (error && error.name === "NotAllowedError") { return tx("signin.passkeyNotUsed", {}, "The passkey wasn't used (it was cancelled, or took too long)."); }
+		if (error && error.name === "InvalidStateError") { return tx("signin.passkeyAlready", {}, "This device already has a passkey for your account."); }
+		return tx("signin.passkeyFailed", {}, "The passkey didn't work on this device. You can still sign in with an emailed link.");
 	}
 	function signInWithPasskey(content) {
 		var message = content.find(".galaxieMemberMessage");
 		post("memberPasskeyOptions", { purpose: "signin" }).done(function(response) {
-			if (!response || !response.success) { message.text((response && response.message) || "Passkeys can't be used right now."); return; }
+			if (!response || !response.success) { message.text((response && response.message) || tx("signin.passkeyUnavailable", {}, "Passkeys can't be used right now.")); return; }
 			var o = response.options;
 			navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred" } })
 				.then(function(cred) {
@@ -264,14 +286,14 @@ var galaxieMembers = (function($) {
 				})
 				.then(function(result) {
 					if (result && result.success) { window.location.reload(); }
-					else { message.text((result && result.message) || "That passkey couldn't sign you in."); }
+					else { message.text((result && result.message) || tx("signin.passkeyNotAccepted", {}, "That passkey couldn't sign you in.")); }
 				}, function(error) { message.text(passkeyProblem(error)); });
-		}).fail(function() { message.text("Something went wrong. Please try again."); });
+		}).fail(function() { message.text(tx("member.somethingWrong", {}, "Something went wrong. Please try again.")); });
 	}
 	function addPasskey(content, dialog) {
 		var hint = content.find(".galaxieMemberPasskeyHint");
 		post("memberPasskeyOptions", { purpose: "register", csrf: state.csrf }).done(function(response) {
-			if (!response || !response.success) { hint.text((response && response.message) || "Please sign in again."); return; }
+			if (!response || !response.success) { hint.text((response && response.message) || tx("signin.again", {}, "Please sign in again.")); return; }
 			var o = response.options;
 			navigator.credentials.create({ publicKey: {
 				challenge: fromB64url(o.challenge), rp: o.rp,
@@ -282,13 +304,13 @@ var galaxieMembers = (function($) {
 				timeout: o.timeout, attestation: "none"
 			} }).then(function(cred) {
 				var r = cred.response;
-				if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKeyAlgorithm) { hint.text("This browser is too old to add a passkey here. Please update it."); return; }
+				if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKeyAlgorithm) { hint.text(tx("account.passkeyOldBrowser", {}, "This browser is too old to add a passkey here. Please update it.")); return; }
 				return post("memberPasskeyRegister", { csrf: state.csrf, credential: JSON.stringify({
 					id: cred.id, clientDataJSON: toB64url(r.clientDataJSON), authenticatorData: toB64url(r.getAuthenticatorData()),
 					publicKey: toB64url(r.getPublicKey()), publicKeyAlgorithm: r.getPublicKeyAlgorithm()
 				}) }).then(function(result) {
 					if (result && result.success) { loadAccount(content, dialog); }
-					else { hint.text((result && result.message) || "The passkey couldn't be added."); }
+					else { hint.text((result && result.message) || tx("account.passkeyNotAdded", {}, "The passkey couldn't be added.")); }
 				});
 			}, function(error) { hint.text(passkeyProblem(error)); });
 		});
@@ -298,23 +320,23 @@ var galaxieMembers = (function($) {
 		var content = $(
 			'<form novalidate>' +
 				'<p class="galaxieMemberMessage"></p>' +
-				'<div class="galaxieMemberField"><label for="galaxieMemberEmail">Your email address</label>' +
+				'<div class="galaxieMemberField"><label for="galaxieMemberEmail">' + txh("signin.emailLabel", {}, "Your email address") + '</label>' +
 				'<input type="email" id="galaxieMemberEmail" class="k-textbox" maxlength="255" autocomplete="email" required></div>' +
-				'<div class="galaxieMemberHp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
-				'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">Email me a sign-in link</button></div>' +
-				'<div class="k-form-hint">No password needed: we email you a link that signs you in. It works once, for 15 minutes.</div>' +
+				'<div class="galaxieMemberHp" aria-hidden="true"><label>' + txh("signin.leaveEmpty", {}, "Leave this empty") + ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
+				'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">' + txh("signin.emailLink", {}, "Email me a sign-in link") + '</button></div>' +
+				'<div class="k-form-hint">' + txh("signin.noPassword", {}, "No password needed: we email you a link that signs you in. It works once, for 15 minutes.") + '</div>' +
 			'</form>'
 		);
-		content.find(".galaxieMemberMessage").text(message || "Sign in to see your bookings and sign-ups, and have your details filled in for you.");
+		content.find(".galaxieMemberMessage").text(message || tx("signin.intro", {}, "Sign in to see your bookings and sign-ups, and have your details filled in for you."));
 		var accounts = accountButtons();
 		if (accounts) { content.find(".galaxieMemberMessage").after(accounts); }
 		// Sign in with a passkey (step 9): first, as it's the quickest for someone who has added one.
 		if (passkeysSupported()) {
-			var passkeyBox = $('<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberPasskeySignIn">Sign in with a passkey</button></div>');
+			var passkeyBox = $('<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberPasskeySignIn">' + txh("signin.withPasskey", {}, "Sign in with a passkey") + '</button></div>');
 			content.find(".galaxieMemberMessage").after(passkeyBox);
 			passkeyBox.find("button").on("click", function() { signInWithPasskey(content); });
 		}
-		var dialog = openWindow("Sign in to " + blogTitle, content);
+		var dialog = openWindow(tx("signin.title", { blog: blogTitle }, "Sign in to {blog}"), content);
 		if (email) { content.find("#galaxieMemberEmail").val(email); }
 		content.find(email ? "button[type=submit]" : "#galaxieMemberEmail").focus();
 		content.on("submit", function(e) {
@@ -324,14 +346,14 @@ var galaxieMembers = (function($) {
 				.done(function(response) {
 					if (response && response.success) {
 						content.empty().append($('<p class="galaxieMemberMessage"></p>').text(response.message))
-							.append($('<div class="k-form-hint"></div>').text("Check your inbox (and the spam folder). You can close this window."));
+							.append($('<div class="k-form-hint"></div>').text(tx("signin.checkInbox", {}, "Check your inbox (and the spam folder). You can close this window.")));
 					} else {
-						content.find(".galaxieMemberMessage").text((response && response.message) || "Something went wrong. Please try again.");
+						content.find(".galaxieMemberMessage").text((response && response.message) || tx("member.somethingWrong", {}, "Something went wrong. Please try again."));
 						button.prop("disabled", false);
 					}
 				})
 				.fail(function() {
-					content.find(".galaxieMemberMessage").text("Something went wrong. Please try again.");
+					content.find(".galaxieMemberMessage").text(tx("member.somethingWrong", {}, "Something went wrong. Please try again."));
 					button.prop("disabled", false);
 				});
 		});
@@ -343,13 +365,13 @@ var galaxieMembers = (function($) {
 		var content = $(
 			'<div>' +
 				'<p class="galaxieMemberMessage"></p>' +
-				'<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox" id="galaxieMemberRemember" checked> Keep me signed in on this device</label></div>' +
-				'<div class="k-form-hint">Uncheck this on a shared or public computer.</div>' +
-				'<div class="galaxieMemberButtons" style="margin-top: 1em;"><button type="button" class="k-button k-primary galaxieMemberGo">Sign in</button></div>' +
+				'<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox" id="galaxieMemberRemember" checked> ' + txh("signin.keepSignedIn", {}, "Keep me signed in on this device") + '</label></div>' +
+				'<div class="k-form-hint">' + txh("signin.sharedComputer", {}, "Uncheck this on a shared or public computer.") + '</div>' +
+				'<div class="galaxieMemberButtons" style="margin-top: 1em;"><button type="button" class="k-button k-primary galaxieMemberGo">' + txh("js.signIn", {}, "Sign in") + '</button></div>' +
 			'</div>'
 		);
-		content.find(".galaxieMemberMessage").text("Welcome back. Click Sign in to finish signing in to " + blogTitle + ".");
-		var dialog = openWindow("Sign in", content);
+		content.find(".galaxieMemberMessage").text(tx("signin.finish", { blog: blogTitle }, "Welcome back. Click Sign in to finish signing in to {blog}."));
+		var dialog = openWindow(tx("js.signIn", {}, "Sign in"), content);
 		// The token is no longer needed in the address bar (or in a bookmark of this page).
 		if (window.history && window.history.replaceState) { window.history.replaceState(null, "", currentPage()); }
 		content.find(".galaxieMemberGo").on("click", function() {
@@ -363,16 +385,16 @@ var galaxieMembers = (function($) {
 						updateMenus();
 						$(document).trigger("galaxieMemberChanged", [state]);
 						dialog.close();
-						if (!state.member.name) { openAccount("You're signed in. Add your name so it can be filled in for you."); }
+						if (!state.member.name) { openAccount(tx("signin.addYourName", {}, "You're signed in. Add your name so it can be filled in for you.")); }
 						else { welcome(); }
 					} else {
-						content.empty().append($('<p class="galaxieMemberMessage"></p>').text((response && response.message) || "This sign-in link can't be used."))
-							.append($('<div class="galaxieMemberButtons"><button type="button" class="k-button k-primary">Email me a new link</button></div>'));
+						content.empty().append($('<p class="galaxieMemberMessage"></p>').text((response && response.message) || tx("signin.linkNotUsable", {}, "This sign-in link can't be used.")))
+							.append($('<div class="galaxieMemberButtons"><button type="button" class="k-button k-primary">' + txh("signin.newLink", {}, "Email me a new link") + '</button></div>'));
 						content.find("button").on("click", function() { dialog.close(); openSignIn(); });
 					}
 				})
 				.fail(function() {
-					content.find(".galaxieMemberMessage").text("Something went wrong. Please try again.");
+					content.find(".galaxieMemberMessage").text(tx("member.somethingWrong", {}, "Something went wrong. Please try again."));
 					button.prop("disabled", false);
 				});
 		});
@@ -408,55 +430,55 @@ var galaxieMembers = (function($) {
 				'<div class="galaxieBlocks">' +
 				// Bookings and sign-ups (owner, 2026-10-25): shown only to members who have ever booked or signed up for something,
 				// even when nothing is coming up now - like the orders below.
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberBookings" hidden><h4>Your bookings</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberBookings" hidden><h4>' + txh("account.bookings", {}, "Your bookings") + '</h4><div class="galaxieMemberList">' + txh("account.loading", {}, "Loading...") + '</div></div>' +
 				// Shop orders (2026-10-21): shown only to members who have bought something.
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberOrders" hidden><h4>Your orders</h4><div class="galaxieMemberList"></div></div>' +
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberSignups" hidden><h4>Your sign-ups</h4><div class="galaxieMemberList">Loading...</div></div>' +
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Subscriptions</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberOrders" hidden><h4>' + txh("account.orders", {}, "Your orders") + '</h4><div class="galaxieMemberList"></div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberSignups" hidden><h4>' + txh("account.signups", {}, "Your sign-ups") + '</h4><div class="galaxieMemberList">' + txh("account.loading", {}, "Loading...") + '</div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>' + txh("account.subscriptions", {}, "Subscriptions") + '</h4><div class="galaxieMemberList">' + txh("account.loading", {}, "Loading...") + '</div></div>' +
 				// My reactions (2026-12-07, owner): the comments and posts they liked, each with Remove, and whether their name shows on
 				// the comments they like (ReactionsProxy.cfc). Loaded on its own, so it never holds up the rest of the window.
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberReactions"><h4>My reactions</h4>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberReactions"><h4>' + txh("account.reactions", {}, "My reactions") + '</h4>' +
 					'<div class="galaxieMemberField galaxieMemberLikeNameField" hidden>' +
 						// One line, like "Email me new posts" (2026-12-07): the label holds the checkbox.
-						'<label for="galaxieMemberLikeName"><input type="checkbox" class="k-checkbox" id="galaxieMemberLikeName"> Show my name on the comments I like</label>' +
-						'<div class="k-form-hint">When this is on, a comment you like while signed in says "Liked by" with your name, for everyone to see. Turning it off hides your name on the ones you already liked too; your likes still count.</div>' +
+						'<label for="galaxieMemberLikeName"><input type="checkbox" class="k-checkbox" id="galaxieMemberLikeName"> ' + txh("account.showName", {}, "Show my name on the comments I like") + '</label>' +
+						'<div class="k-form-hint">' + txh("account.showNameHint", {}, "When this is on, a comment you like while signed in says \"Liked by\" with your name, for everyone to see. Turning it off hides your name on the ones you already liked too; your likes still count.") + '</div>' +
 						'<div class="galaxieMemberLikeNameSaved" role="status"></div>' +
 					'</div>' +
-					'<div class="galaxieMemberList">Loading...</div>' +
+					'<div class="galaxieMemberList">' + txh("account.loading", {}, "Loading...") + '</div>' +
 				'</div>' +
-				'<form novalidate class="galaxieBlock galaxieMemberSection galaxieMemberDetails"><h4>Your details</h4>' +
-					'<div class="galaxieMemberField"><label>Picture</label>' +
+				'<form novalidate class="galaxieBlock galaxieMemberSection galaxieMemberDetails"><h4>' + txh("account.details", {}, "Your details") + '</h4>' +
+					'<div class="galaxieMemberField"><label>' + txh("account.picture", {}, "Picture") + '</label>' +
 						'<div class="galaxieMemberPictureRow"><span class="galaxieMemberAvatar galaxieMemberAvatarLarge" aria-hidden="true"></span>' +
-						'<button type="button" class="k-button galaxieMemberPictureUpload">Upload a picture</button>' +
-						'<button type="button" class="k-button galaxieMemberPictureRemove">Remove</button>' +
+						'<button type="button" class="k-button galaxieMemberPictureUpload">' + txh("account.uploadPicture", {}, "Upload a picture") + '</button>' +
+						'<button type="button" class="k-button galaxieMemberPictureRemove">' + txh("account.remove", {}, "Remove") + '</button>' +
 						'<input type="file" class="galaxieMemberPictureFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden></div>' +
-						'<div class="k-form-hint">Shown in the menu when you are signed in, and next to comments you post while signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.</div>' +
+						'<div class="k-form-hint">' + txh("account.pictureHint", {}, "Shown in the menu when you are signed in, and next to comments you post while signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.") + '</div>' +
 						'<div class="galaxieMemberPictureStatus" role="status"></div>' +
 					'</div>' +
-					'<div class="galaxieMemberField"><label>Email</label><div class="galaxieMemberEmail"></div></div>' +
-					'<div class="galaxieMemberField"><label for="galaxieMemberName">Name</label><input type="text" id="galaxieMemberName" class="k-textbox" maxlength="125" autocomplete="name"></div>' +
-					'<div class="galaxieMemberField"><label for="galaxieMemberPhone">Phone</label><div class="k-form-hint">Optional. Filled in when you book.</div><input type="tel" id="galaxieMemberPhone" class="k-textbox" maxlength="50" autocomplete="tel"></div>' +
-					'<div class="galaxieMemberField"><label for="galaxieMemberTimeZone">Time zone</label><div class="k-form-hint">Booking times are shown in this time zone.</div><input id="galaxieMemberTimeZone"></div>' +
-					'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">Save my details</button> <span class="galaxieMemberSaved" role="status"></span></div>' +
+					'<div class="galaxieMemberField"><label>' + txh("account.email", {}, "Email") + '</label><div class="galaxieMemberEmail"></div></div>' +
+					'<div class="galaxieMemberField"><label for="galaxieMemberName">' + txh("account.name", {}, "Name") + '</label><input type="text" id="galaxieMemberName" class="k-textbox" maxlength="125" autocomplete="name"></div>' +
+					'<div class="galaxieMemberField"><label for="galaxieMemberPhone">' + txh("account.phone", {}, "Phone") + '</label><div class="k-form-hint">' + txh("account.phoneHint", {}, "Optional. Filled in when you book.") + '</div><input type="tel" id="galaxieMemberPhone" class="k-textbox" maxlength="50" autocomplete="tel"></div>' +
+					'<div class="galaxieMemberField"><label for="galaxieMemberTimeZone">' + txh("account.timeZone", {}, "Time zone") + '</label><div class="k-form-hint">' + txh("account.timeZoneHint", {}, "Booking times are shown in this time zone.") + '</div><input id="galaxieMemberTimeZone"></div>' +
+					'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">' + txh("account.save", {}, "Save my details") + '</button> <span class="galaxieMemberSaved" role="status"></span></div>' +
 				'</form>' +
 				// Signed in with (2026-11-15): their Google, Microsoft... accounts, each with Unlink. Shown only when they have one.
 				// Passkeys (step 9): shown only where the browser can make one.
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberPasskeys" hidden><h4>Passkeys</h4>' +
-					'<div class="k-form-hint galaxieMemberPasskeyHint">Sign in with your fingerprint, face or phone instead of waiting for an email. The emailed link still works.</div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberPasskeys" hidden><h4>' + txh("account.passkeys", {}, "Passkeys") + '</h4>' +
+					'<div class="k-form-hint galaxieMemberPasskeyHint">' + txh("account.passkeysHint", {}, "Sign in with your fingerprint, face or phone instead of waiting for an email. The emailed link still works.") + '</div>' +
 					'<div class="galaxieMemberList"></div>' +
-					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberAddPasskey">Add a passkey</button></div>' +
+					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberAddPasskey">' + txh("account.addPasskey", {}, "Add a passkey") + '</button></div>' +
 				'</div>' +
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberLinked" hidden><h4>Signed in with</h4>' +
-					'<div class="k-form-hint">You can sign in with these as well as with an emailed link. Unlinking one deletes nothing: the emailed link still works, and signing in with it again links it again.</div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberLinked" hidden><h4>' + txh("account.linked", {}, "Signed in with") + '</h4>' +
+					'<div class="k-form-hint">' + txh("account.linkedHint", {}, "You can sign in with these as well as with an emailed link. Unlinking one deletes nothing: the emailed link still works, and signing in with it again links it again.") + '</div>' +
 					'<div class="galaxieMemberList"></div>' +
 				'</div>' +
-				'<div class="galaxieBlock galaxieMemberSection"><h4>Your data</h4>' +
-					'<div class="k-form-hint">Download a copy of everything this site keeps about you, or delete your account.</div>' +
-					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberDownload">Download my data</button><button type="button" class="k-button galaxieMemberDelete">Delete my account</button></div>' +
+				'<div class="galaxieBlock galaxieMemberSection"><h4>' + txh("account.data", {}, "Your data") + '</h4>' +
+					'<div class="k-form-hint">' + txh("account.dataHint", {}, "Download a copy of everything this site keeps about you, or delete your account.") + '</div>' +
+					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberDownload">' + txh("account.download", {}, "Download my data") + '</button><button type="button" class="k-button galaxieMemberDelete">' + txh("account.delete", {}, "Delete my account") + '</button></div>' +
 				'</div>' +
-				'<div class="galaxieBlock galaxieMemberSection"><h4>Signing out</h4>' +
-					'<div class="k-form-hint">Sign out everywhere also signs you out of every device that was kept signed in.</div>' +
-					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberSignOut">Sign out</button><button type="button" class="k-button galaxieMemberSignOutAll">Sign out everywhere</button></div>' +
+				'<div class="galaxieBlock galaxieMemberSection"><h4>' + txh("account.signingOut", {}, "Signing out") + '</h4>' +
+					'<div class="k-form-hint">' + txh("account.signingOutHint", {}, "Sign out everywhere also signs you out of every device that was kept signed in.") + '</div>' +
+					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberSignOut">' + txh("account.signOut", {}, "Sign out") + '</button><button type="button" class="k-button galaxieMemberSignOutAll">' + txh("account.signOutAll", {}, "Sign out everywhere") + '</button></div>' +
 				'</div>' +
 				'</div>' +
 			'</div>'
@@ -467,7 +489,7 @@ var galaxieMembers = (function($) {
 		content.find(".galaxieMemberEmail").text(m.email || "");
 		content.find("#galaxieMemberName").val(m.name || "");
 		content.find("#galaxieMemberPhone").val(m.phone || "");
-		var dialog = openWindow("My account", content, 720);
+		var dialog = openWindow(tx("js.myAccount", {}, "My account"), content, 720);
 		loadAccount(content, dialog);
 
 		var tz = timeZoneOptions(m.timeZone);
@@ -490,16 +512,16 @@ var galaxieMembers = (function($) {
 						// times in the new time zone. A problem keeps it open with the message below.
 						dialog.close();
 					} else {
-						saved.text(((response && response.errors) || ["Something went wrong."]).join(" "));
+						saved.text(((response && response.errors) || [tx("account.somethingWrong", {}, "Something went wrong.")]).join(" "));
 					}
 				})
-				.fail(function() { button.prop("disabled", false); saved.text("Something went wrong. Please try again."); });
+				.fail(function() { button.prop("disabled", false); saved.text(tx("member.somethingWrong", {}, "Something went wrong. Please try again.")); });
 		});
 		// The picture (2026-10-17): saved as soon as it's chosen, and shown in the menu straight away.
 		function showPicture() {
 			fillAvatar(content.find(".galaxieMemberAvatarLarge"));
 			content.find(".galaxieMemberPictureRemove").toggle(!!state.member.picture);
-			content.find(".galaxieMemberPictureUpload").text(state.member.picture ? "Change picture" : "Upload a picture");
+			content.find(".galaxieMemberPictureUpload").text(state.member.picture ? tx("account.changePicture", {}, "Change picture") : tx("account.uploadPicture", {}, "Upload a picture"));
 		}
 		showPicture();
 		content.find(".galaxieMemberPictureUpload").on("click", function() { content.find(".galaxieMemberPictureFile").val("").trigger("click"); });
@@ -507,11 +529,11 @@ var galaxieMembers = (function($) {
 			var file = this.files && this.files[0];
 			var status = content.find(".galaxieMemberPictureStatus");
 			if (!file) { return; }
-			if (file.size > 5 * 1024 * 1024) { status.text("The picture is too big; 5 MB at most."); return; }
+			if (file.size > 5 * 1024 * 1024) { status.text(tx("account.pictureBig", {}, "The picture is too big; 5 MB at most.")); return; }
 			var body = new FormData();
 			body.append("csrf", state.csrf);
 			body.append("memberPicture", file);
-			status.text("Uploading...");
+			status.text(tx("account.uploading", {}, "Uploading..."));
 			$.ajax({ type: "post", url: proxyUrl + "/Members.cfc?method=memberUploadPicture", data: body, processData: false, contentType: false, dataType: "json", cache: false })
 				.done(function(response) {
 					if (response && response.success) {
@@ -520,13 +542,13 @@ var galaxieMembers = (function($) {
 						showPicture();
 						updateMenus();
 					} else {
-						status.text((response && response.errorMessage) || "The picture could not be uploaded.");
+						status.text((response && response.errorMessage) || tx("account.pictureFailed", {}, "The picture could not be uploaded."));
 					}
 				})
-				.fail(function() { status.text("The picture could not be uploaded. Please try again."); });
+				.fail(function() { status.text(tx("account.pictureFailedRetry", {}, "The picture could not be uploaded. Please try again.")); });
 		});
 		content.find(".galaxieMemberPictureRemove").on("click", function() {
-			galaxieMembersAsk("Remove your picture?", "Your initials show instead.", function () { removePicture(); });
+			galaxieMembersAsk(tx("account.removePicture", {}, "Remove your picture?"), tx("account.initialsInstead", {}, "Your initials show instead."), function () { removePicture(); });
 		});
 		function removePicture() {
 			post("memberRemovePicture", { csrf: state.csrf }).done(function(response) {
@@ -555,7 +577,7 @@ var galaxieMembers = (function($) {
 	function loadAccount(content, dialog) {
 		post("memberAccount", { csrf: state.csrf }).done(function(response) {
 			if (!response || !response.success) {
-				content.find(".galaxieMemberList").text("Please sign in again.");
+				content.find(".galaxieMemberList").text(tx("signin.again", {}, "Please sign in again."));
 				return;
 			}
 			renderBookings(content.find(".galaxieMemberBookings .galaxieMemberList"), response.bookings || [], content, dialog);
@@ -568,7 +590,7 @@ var galaxieMembers = (function($) {
 			loadReactions(content);
 			dialog.center();
 		}).fail(function() {
-			content.find(".galaxieMemberList").text("Your account couldn't be loaded. Please try again.");
+			content.find(".galaxieMemberList").text(tx("account.notLoaded", {}, "Your account couldn't be loaded. Please try again."));
 		});
 	}
 
@@ -581,10 +603,10 @@ var galaxieMembers = (function($) {
 		var section = content.find(".galaxieMemberReactions");
 		reactionsPost("memberReactions", { csrf: state.csrf }).done(function(response) {
 			if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
-			if (!response || !response.success) { section.find(".galaxieMemberList").text("Your reactions couldn't be loaded."); return; }
+			if (!response || !response.success) { section.find(".galaxieMemberList").text(tx("account.reactionsNotLoaded", {}, "Your reactions couldn't be loaded.")); return; }
 			renderReactions(section, response);
 		}).fail(function() {
-			section.find(".galaxieMemberList").text("Your reactions couldn't be loaded.");
+			section.find(".galaxieMemberList").text(tx("account.reactionsNotLoaded", {}, "Your reactions couldn't be loaded."));
 		});
 	}
 
@@ -599,29 +621,29 @@ var galaxieMembers = (function($) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
 				if (response && response.success) {
 					box.prop("checked", response.showName !== false);
-					saved.text(response.showName !== false ? "Saved. Your name shows on the comments you like." : "Saved. Your name no longer shows on the comments you like.");
+					saved.text(response.showName !== false ? tx("account.showNameOn", {}, "Saved. Your name shows on the comments you like.") : tx("account.showNameOff", {}, "Saved. Your name no longer shows on the comments you like."));
 					if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(); }
 				} else {
 					box.prop("checked", !box.prop("checked"));
-					saved.text("That didn't save. Please try again.");
+					saved.text(tx("account.notSaved", {}, "That didn't save. Please try again."));
 				}
 			}).fail(function() {
 				box.prop("checked", !box.prop("checked"));
-				saved.text("That didn't save. Please try again.");
+				saved.text(tx("account.notSaved", {}, "That didn't save. Please try again."));
 			}).always(function() { box.prop("disabled", false); });
 		});
 		var list = section.find(".galaxieMemberList").empty();
 		var comments = data.comments || [];
 		var posts = data.posts || [];
 		if (!comments.length && !posts.length) {
-			list.append($('<div class="k-form-hint"></div>').text("You haven't liked anything yet. Use the thumbs up under a comment or a post."));
+			list.append($('<div class="k-form-hint"></div>').text(tx("account.noReactions", {}, "You haven't liked anything yet. Use the thumbs up under a comment or a post.")));
 			return;
 		}
 		function item(kind, id, title, url, details) {
 			var row = $('<div class="galaxieMemberItem"></div>');
 			row.append(url ? $("<a></a>").attr("href", url).text(title) : $("<strong></strong>").text(title));
 			$.each(details, function(i, text) { if (text) { row.append($('<div class="galaxieMemberFacts"></div>').text(text)); } });
-			var remove = $('<button type="button" class="k-button">Remove</button>');
+			var remove = $('<button type="button" class="k-button"></button>').text(tx("account.remove", {}, "Remove"));
 			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
 			remove.on("click", function() {
 				remove.prop("disabled", true);
@@ -638,16 +660,16 @@ var galaxieMembers = (function($) {
 			return row;
 		}
 		if (comments.length) {
-			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Comments you liked")));
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text(tx("account.likedComments", {}, "Comments you liked"))));
 			$.each(comments, function(i, c) {
-				list.append(item("comment", c.commentId, (c.commenter ? c.commenter + " on " : "") + (c.postTitle || "a post"), c.url,
-					[c.excerpt ? "\u201c" + c.excerpt + "\u201d" : "", c.date ? "Liked " + c.date : ""]));
+				list.append(item("comment", c.commentId, c.commenter ? tx("account.commentOn", { name: c.commenter, post: c.postTitle || tx("account.aPost", {}, "a post") }, "{name} on {post}") : (c.postTitle || tx("account.aPost", {}, "a post")), c.url,
+					[c.excerpt ? "\u201c" + c.excerpt + "\u201d" : "", c.date ? tx("account.likedOn", { date: c.date }, "Liked {date}") : ""]));
 			});
 		}
 		if (posts.length) {
-			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Posts you liked on this device"))
-				.append($('<div class="k-form-hint"></div>').text("Likes on posts never show a name.")));
-			$.each(posts, function(i, p) { list.append(item("post", p.postId, p.title || "A post", p.url, [p.date ? "Liked " + p.date : ""])); });
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text(tx("account.likedPosts", {}, "Posts you liked on this device")))
+				.append($('<div class="k-form-hint"></div>').text(tx("account.likedPostsHint", {}, "Likes on posts never show a name."))));
+			$.each(posts, function(i, p) { list.append(item("post", p.postId, p.title || tx("account.aPostTitle", {}, "A post"), p.url, [p.date ? tx("account.likedOn", { date: p.date }, "Liked {date}") : ""])); });
 		}
 	}
 
@@ -667,16 +689,14 @@ var galaxieMembers = (function($) {
 		if (!passkeysSupported()) { section.prop("hidden", true); return; }
 		section.prop("hidden", false);
 		var box = section.find(".galaxieMemberList").empty();
-		var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-		var day = function(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? months[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1] : ""; };
 		$.each(keys, function(i, key) {
 			var row = $('<div class="galaxieMemberItem"></div>');
-			row.append($("<strong></strong>").text(key.name || "Passkey"));
-			row.append($('<div class="k-form-hint"></div>').text("Added " + day(key.created) + (key.lastUsed ? ", last used " + day(key.lastUsed) : "")));
-			var remove = $('<button type="button" class="k-button">Remove</button>');
+			row.append($("<strong></strong>").text(!key.name || key.name === "Passkey" ? tx("account.passkey", {}, "Passkey") : key.name));
+			row.append($('<div class="k-form-hint"></div>').text(key.lastUsed ? tx("account.passkeyUsed", { date: dayText(key.created), used: dayText(key.lastUsed) }, "Added {date}, last used {used}") : tx("account.passkeyAdded", { date: dayText(key.created) }, "Added {date}")));
+			var remove = $('<button type="button" class="k-button"></button>').text(tx("account.remove", {}, "Remove"));
 			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
 			remove.on("click", function() {
-				galaxieMembersAsk("Remove this passkey?", "You won't be able to sign in with it any more. Remove it from the device's own passkeys too. The emailed link still works.", function() {
+				galaxieMembersAsk(tx("account.removePasskey", {}, "Remove this passkey?"), tx("account.removePasskeyText", {}, "You won't be able to sign in with it any more. Remove it from the device's own passkeys too. The emailed link still works."), function() {
 					remove.prop("disabled", true);
 					post("memberPasskeyRemove", { csrf: state.csrf, passkeyId: key.passkeyId }).done(function(response) {
 						if (response && response.success) { loadAccount(content, dialog); } else { remove.prop("disabled", false); }
@@ -693,18 +713,16 @@ var galaxieMembers = (function($) {
 		var section = content.find(".galaxieMemberLinked");
 		var box = section.find(".galaxieMemberList").empty();
 		section.prop("hidden", !accounts.length);
-		var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 		$.each(accounts, function(i, account) {
-			var d = /^(\d{4})-(\d{2})-(\d{2})/.exec(account.linked || "");
-			var when = d ? months[parseInt(d[2], 10) - 1] + " " + parseInt(d[3], 10) + ", " + d[1] : "";
+			var when = dayText(account.linked, true);
 			var row = $('<div class="galaxieMemberItem"></div>');
 			row.append($("<strong></strong>").text(account.label));
 			if (account.email) { row.append(document.createTextNode(" (" + account.email + ")")); }
-			if (when) { row.append($('<div class="k-form-hint"></div>').text("Linked " + when)); }
-			var unlink = $('<button type="button" class="k-button">Unlink</button>');
+			if (when) { row.append($('<div class="k-form-hint"></div>').text(tx("account.linkedOn", { date: when }, "Linked {date}"))); }
+			var unlink = $('<button type="button" class="k-button"></button>').text(tx("account.unlink", {}, "Unlink"));
 			row.append($('<div class="galaxieMemberButtons"></div>').append(unlink));
 			unlink.on("click", function() {
-				galaxieMembersAsk("Unlink " + account.label + "?", "It's taken off your account. The emailed link still works, and if you use Continue with " + account.label + " again, it's linked again.", function() {
+				galaxieMembersAsk(tx("account.unlinkSure", { provider: account.label }, "Unlink {provider}?"), tx("account.unlinkText", { provider: account.label }, "It's taken off your account. The emailed link still works, and if you use Continue with {provider} again, it's linked again."), function() {
 					unlink.prop("disabled", true);
 					post("memberUnlinkAccount", { csrf: state.csrf, provider: account.provider }).done(function(response) {
 						if (response && response.success) {
@@ -726,13 +744,13 @@ var galaxieMembers = (function($) {
 		var past = $.grep(bookings, function(b) { return !(b.upcoming && b.status !== "cancelled"); });
 		box.closest(".galaxieMemberBookings").prop("hidden", !bookings.length);
 		if (!bookings.length) { return; }
-		if (!upcoming.length) { box.append($('<div class="galaxieMemberItem"></div>').text("Nothing coming up.")); }
+		if (!upcoming.length) { box.append($('<div class="galaxieMemberItem"></div>').text(tx("account.nothingComing", {}, "Nothing coming up."))); }
 		$.each(upcoming, function(i, b) { box.append(bookingItem(b, content, dialog)); });
 		if (past.length) {
-			var toggle = $('<button type="button" class="galaxieMemberLink"></button>').text("Show past and cancelled bookings (" + past.length + ")");
+			var toggle = $('<button type="button" class="galaxieMemberLink"></button>').text(tx("account.showPast", { count: past.length }, "Show past and cancelled bookings ({count})"));
 			var pastBox = $('<div class="galaxieMemberPast"></div>').hide();
 			$.each(past, function(i, b) { pastBox.append(bookingItem(b, content, dialog)); });
-			toggle.on("click", function() { pastBox.toggle(); toggle.text((pastBox.is(":visible") ? "Hide" : "Show") + " past and cancelled bookings (" + past.length + ")"); dialog.center(); });
+			toggle.on("click", function() { pastBox.toggle(); toggle.text(pastBox.is(":visible") ? tx("account.hidePast", { count: past.length }, "Hide past and cancelled bookings ({count})") : tx("account.showPast", { count: past.length }, "Show past and cancelled bookings ({count})")); dialog.center(); });
 			box.append($('<div class="galaxieMemberItem"></div>').append(toggle)).append(pastBox);
 		}
 	}
@@ -743,13 +761,13 @@ var galaxieMembers = (function($) {
 		var facts = [];
 		if (b.location) { facts.push(b.location); }
 		facts.push(b.statusText);
-		if (b.paid) { facts.push("Paid " + b.paid); }
-		if (b.refunded) { facts.push("Refunded " + b.refunded); }
-		if (b.stillToPay) { facts.push("Still to pay " + b.stillToPay); }
+		if (b.paid) { facts.push(tx("account.paid", { amount: b.paid }, "Paid {amount}")); }
+		if (b.refunded) { facts.push(tx("account.refunded", { amount: b.refunded }, "Refunded {amount}")); }
+		if (b.stillToPay) { facts.push(tx("account.stillToPay", { amount: b.stillToPay }, "Still to pay {amount}")); }
 		item.append($('<div class="galaxieMemberFacts"></div>').text(facts.join(" · ")));
 		var buttons = $('<div class="galaxieMemberButtons"></div>');
 		if (b.manageToken) {
-			$('<button type="button" class="k-button">Change or cancel</button>').on("click", function() {
+			$('<button type="button" class="k-button"></button>').text(tx("account.changeOrCancel", {}, "Change or cancel")).on("click", function() {
 				galaxieLoader.bookings(function() {
 					galaxieBookings.manage(b.manageToken, { baseUrl: baseUrl });
 					refreshWhenClosed(content, dialog);
@@ -757,7 +775,7 @@ var galaxieMembers = (function($) {
 			}).appendTo(buttons);
 		}
 		if (b.payToken) {
-			$('<button type="button" class="k-button k-primary">Pay the rest</button>').on("click", function() {
+			$('<button type="button" class="k-button k-primary"></button>').text(tx("account.payRest", {}, "Pay the rest")).on("click", function() {
 				galaxieLoader.bookings(function() {
 					galaxieBookings.payBalance(b.payToken, { baseUrl: baseUrl });
 				});
@@ -786,31 +804,31 @@ var galaxieMembers = (function($) {
 				link.click();
 				setTimeout(function() { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
 			})
-			.catch(function() { alertMessage("Your data couldn't be downloaded. Please sign in again and try once more."); })
+			.catch(function() { alertMessage(tx("account.downloadFailed", {}, "Your data couldn't be downloaded. Please sign in again and try once more.")); })
 			.then(function() { button.prop("disabled", false); });
 	}
 
 	function alertMessage(text) {
-		openWindow("My account", $("<p></p>").text(text));
+		openWindow(tx("js.myAccount", {}, "My account"), $("<p></p>").text(text));
 	}
 
 	// Delete my account: says what goes and what stays, and asks for the email address to confirm.
 	function openDeleteAccount(accountDialog) {
 		var content = $(
 			'<form novalidate>' +
-				'<p class="galaxieMemberMessage">Deleting your account signs you out everywhere and removes your account, your details and the devices you stay signed in on. You can make a new account later by signing in again.</p>' +
+				'<p class="galaxieMemberMessage">' + txh("account.deleteText", {}, "Deleting your account signs you out everywhere and removes your account, your details and the devices you stay signed in on. You can make a new account later by signing in again.") + '</p>' +
 				'<p class="galaxieMemberUpcoming" hidden></p>' +
-				'<p>Your bookings, payments, form sign-ups and comments stay with the site owner for their records.</p>' +
-				'<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox" id="galaxieMemberStopEmails" checked> Also stop every email from this site (new posts and new comments)</label></div>' +
-				'<div class="galaxieMemberField"><label for="galaxieMemberConfirmEmail">To confirm, type your email address</label><input type="email" id="galaxieMemberConfirmEmail" class="k-textbox" autocomplete="off"></div>' +
+				'<p>' + txh("account.deleteKept", {}, "Your bookings, payments, form sign-ups and comments stay with the site owner for their records.") + '</p>' +
+				'<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox" id="galaxieMemberStopEmails" checked> ' + txh("account.stopEmails", {}, "Also stop every email from this site (new posts and new comments)") + '</label></div>' +
+				'<div class="galaxieMemberField"><label for="galaxieMemberConfirmEmail">' + txh("account.confirmEmail", {}, "To confirm, type your email address") + '</label><input type="email" id="galaxieMemberConfirmEmail" class="k-textbox" autocomplete="off"></div>' +
 				'<p class="galaxieMemberDeleteError" role="alert"></p>' +
-				'<div class="galaxieMemberButtons"><button type="submit" class="k-button">Delete my account</button><button type="button" class="k-button galaxieMemberKeep">Keep my account</button></div>' +
+				'<div class="galaxieMemberButtons"><button type="submit" class="k-button">' + txh("account.delete", {}, "Delete my account") + '</button><button type="button" class="k-button galaxieMemberKeep">' + txh("account.keep", {}, "Keep my account") + '</button></div>' +
 			'</form>'
 		);
-		var dialog = openWindow("Delete my account", content);
+		var dialog = openWindow(tx("account.delete", {}, "Delete my account"), content);
 		post("memberAccountDeleteInfo", { csrf: state.csrf }).done(function(response) {
 			if (response && response.upcomingBookings > 0) {
-				content.find(".galaxieMemberUpcoming").prop("hidden", false).text("You have " + response.upcomingBookings + " upcoming booking" + (response.upcomingBookings === 1 ? "" : "s") + ". Deleting your account doesn't cancel " + (response.upcomingBookings === 1 ? "it" : "them") + "; to cancel, use Change or cancel in My account first.");
+				content.find(".galaxieMemberUpcoming").prop("hidden", false).text(tx("account.deleteUpcoming", { count: Number(response.upcomingBookings) }, { one: "You have {count} upcoming booking. Deleting your account doesn't cancel it; to cancel, use Change or cancel in My account first.", other: "You have {count} upcoming bookings. Deleting your account doesn't cancel them; to cancel, use Change or cancel in My account first." }));
 			}
 		});
 		content.find(".galaxieMemberKeep").on("click", function() { dialog.close(); });
@@ -825,13 +843,13 @@ var galaxieMembers = (function($) {
 						$(document).trigger("galaxieMemberChanged", [state]);
 						dialog.close();
 						accountDialog.close();
-						alertMessage("Your account was deleted.");
+						alertMessage(tx("account.deleted", {}, "Your account was deleted."));
 					} else {
 						button.prop("disabled", false);
-						content.find(".galaxieMemberDeleteError").text((response && response.message) || "Something went wrong. Please try again.");
+						content.find(".galaxieMemberDeleteError").text((response && response.message) || tx("member.somethingWrong", {}, "Something went wrong. Please try again."));
 					}
 				})
-				.fail(function() { button.prop("disabled", false); content.find(".galaxieMemberDeleteError").text("Something went wrong. Please try again."); });
+				.fail(function() { button.prop("disabled", false); content.find(".galaxieMemberDeleteError").text(tx("member.somethingWrong", {}, "Something went wrong. Please try again.")); });
 		});
 	}
 
@@ -853,12 +871,12 @@ var galaxieMembers = (function($) {
 		var box = section.find(".galaxieMemberList").empty();
 		$.each(orders, function(i, o) {
 			var item = $('<div class="galaxieMemberItem"></div>');
-			item.append($("<strong></strong>").text("Order " + o.orderNumber + (o.date ? ", " + o.date : "")));
+			item.append($("<strong></strong>").text(o.date ? tx("account.orderOn", { number: o.orderNumber, date: o.date }, "Order {number}, {date}") : tx("account.order", { number: o.orderNumber }, "Order {number}")));
 			item.append($('<div class="galaxieMemberFacts"></div>').text(o.status + ". " + o.totalText));
 			$.each(o.downloads || [], function(j, d) {
 				var line = $('<div class="galaxieMemberFacts"></div>');
-				line.append($("<a></a>").attr("href", d.url).text("Download " + d.name));
-				if (d.expires) { line.append(document.createTextNode(" (works until " + d.expires + ")")); }
+				line.append($("<a></a>").attr("href", d.url).text(tx("account.downloadItem", { name: d.name }, "Download {name}")));
+				if (d.expires) { line.append(document.createTextNode(" " + tx("shop.worksUntil", { date: d.expires }, "(works until {date})"))); }
 				item.append(line);
 			});
 			box.append(item);
@@ -872,30 +890,35 @@ var galaxieMembers = (function($) {
 		if (!signups.length) { return; }
 		$.each(signups, function(i, s) {
 			var item = $('<div class="galaxieMemberItem"></div>');
-			item.append($("<strong></strong>").text(s.formTitle));
 			if (s.postTitle) {
-				item.append(document.createTextNode(", on "));
-				item.append(s.postUrl ? $("<a></a>").attr("href", s.postUrl).text(s.postTitle) : $("<span></span>").text(s.postTitle));
+				// "{form}, on {post}" in the language's own order, with the form in bold and the post as a link.
+				$.each(tx("account.signupOn", {}, "{form}, on {post}").split(/(\{form\}|\{post\})/), function(j, part) {
+					if (part === "{form}") { item.append($("<strong></strong>").text(s.formTitle)); }
+					else if (part === "{post}") { item.append(s.postUrl ? $("<a></a>").attr("href", s.postUrl).text(s.postTitle) : $("<span></span>").text(s.postTitle)); }
+					else { item.append(document.createTextNode(part)); }
+				});
+			} else {
+				item.append($("<strong></strong>").text(s.formTitle));
 			}
 			item.append($('<div class="galaxieMemberFacts"></div>').text(s.date));
 			// An event sign-up (2026-10-15): when, how many, and a way to cancel until the event starts.
 			if (s.event && s.event.when) {
-				var facts = s.event.when + ". " + (s.event.people > 1 ? s.event.people + " people" : "1 person") + (s.event.how ? ", " + s.event.how : "") + (s.event.paid ? ". Paid " + s.event.paid : "") + (s.event.status === "cancelled" ? ". Cancelled." : ".");
+				var facts = s.event.when + ". " + tx("account.people", { count: Math.max(1, Number(s.event.people) || 1) }, { one: "{count} person", other: "{count} people" }) + (s.event.how ? ", " + s.event.how : "") + (s.event.paid ? ". " + tx("account.paid", { amount: s.event.paid }, "Paid {amount}") : "") + (s.event.status === "cancelled" ? ". " + tx("account.cancelled", {}, "Cancelled") + "." : ".");
 				item.append($('<div class="galaxieMemberFacts"></div>').text(facts));
 				if (s.event.canCancel && s.event.token) {
 					var status = $('<div class="galaxieMemberFacts" role="status" aria-live="polite"></div>');
-					$('<button type="button" class="k-button">Cancel my place</button>').appendTo(item).on("click", function() {
+					$('<button type="button" class="k-button"></button>').text(tx("account.cancelPlace", {}, "Cancel my place")).appendTo(item).on("click", function() {
 						var button = $(this);
-						galaxieMembersAsk("Cancel your place?", "Your place goes to someone else.", function () { cancelPlace(button, status); });
+						galaxieMembersAsk(tx("account.cancelPlaceSure", {}, "Cancel your place?"), tx("account.cancelPlaceText", {}, "Your place goes to someone else."), function () { cancelPlace(button, status); });
 					});
 					var cancelPlace = function(button, status) {
 						button.prop("disabled", true);
 						$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=cancelManagedRsvp", data: { token: s.event.token }, dataType: "json", cache: false })
 							.done(function(response) {
-								if (response && response.success === true) { button.remove(); status.text("Your place is cancelled."); }
-								else { button.prop("disabled", false); status.text((response && response.message) || "Your place could not be cancelled."); }
+								if (response && response.success === true) { button.remove(); status.text(tx("account.placeCancelled", {}, "Your place is cancelled.")); }
+								else { button.prop("disabled", false); status.text((response && response.message) || tx("account.placeNotCancelled", {}, "Your place could not be cancelled.")); }
 							})
-							.fail(function() { button.prop("disabled", false); status.text("Your place could not be cancelled. Please try again."); });
+							.fail(function() { button.prop("disabled", false); status.text(tx("account.placeNotCancelledRetry", {}, "Your place could not be cancelled. Please try again.")); });
 					};
 					item.append(status);
 				}
@@ -908,29 +931,29 @@ var galaxieMembers = (function($) {
 		box.empty();
 		var newPosts = $('<div class="galaxieMemberItem"></div>');
 		var checkbox = $('<input type="checkbox" class="k-checkbox" id="galaxieMemberNewPosts">').prop("checked", subs.newPosts === "on" || subs.newPosts === "unconfirmed");
-		newPosts.append($('<label for="galaxieMemberNewPosts"></label>').append(checkbox).append(document.createTextNode(" Email me new posts")));
+		newPosts.append($('<label for="galaxieMemberNewPosts"></label>').append(checkbox).append(document.createTextNode(" " + tx("account.emailNewPosts", {}, "Email me new posts"))));
 		var status = $('<span class="galaxieMemberSaved" role="status"></span>');
 		newPosts.append(" ").append(status);
 		checkbox.on("change", function() {
 			var on = checkbox.is(":checked");
 			status.text("");
 			post("memberSetNewPostEmails", { csrf: state.csrf, on: on }).done(function(response) {
-				status.text(response && response.success ? (on ? "On." : "Off.") : "Something went wrong.");
+				status.text(response && response.success ? (on ? tx("account.on", {}, "On.") : tx("account.off", {}, "Off.")) : tx("account.somethingWrong", {}, "Something went wrong."));
 			});
 		});
 		box.append(newPosts);
 		var posts = subs.posts || [];
 		var followed = $('<div class="galaxieMemberItem"></div>');
 		if (!posts.length) {
-			followed.text("You aren't following any posts' comments.");
+			followed.text(tx("account.notFollowing", {}, "You aren't following any posts' comments."));
 		} else {
-			followed.append($("<div></div>").text("New comments on these posts are emailed to you:"));
+			followed.append($("<div></div>").text(tx("account.following", {}, "New comments on these posts are emailed to you:")));
 			$.each(posts, function(i, p) {
 				var row = $('<div class="galaxieMemberFollowed"></div>');
 				row.append($("<a></a>").attr("href", p.url).text(p.title)).append(" ");
-				$('<button type="button" class="galaxieMemberLink">Stop</button>').on("click", function() {
+				$('<button type="button" class="galaxieMemberLink"></button>').text(tx("account.stop", {}, "Stop")).on("click", function() {
 					post("memberStopFollowingPost", { csrf: state.csrf, postId: p.postId }).done(function(response) {
-						if (response && response.success) { row.remove(); if (!followed.find(".galaxieMemberFollowed").length) { followed.text("You aren't following any posts' comments."); } }
+						if (response && response.success) { row.remove(); if (!followed.find(".galaxieMemberFollowed").length) { followed.text(tx("account.notFollowing", {}, "You aren't following any posts' comments.")); } }
 					});
 				}).appendTo(row);
 				followed.append(row);
@@ -985,7 +1008,7 @@ var galaxieMembers = (function($) {
 	}
 	function welcome() {
 		if (!state.member || !state.member.name) { return; }
-		loadNotify().then(function() { window.galaxieNotify("You're signed in", "Signed in as " + state.member.name + ".", "success"); });
+		loadNotify().then(function() { window.galaxieNotify(tx("signin.signedInTitle", {}, "You're signed in"), tx("signin.signedInAs", { name: state.member.name }, "Signed in as {name}."), "success"); });
 	}
 
 	// Member notifications on their own channel (member:<id>, ProxyController memberStatus; Pulse.cfc lets only them read it).
@@ -998,14 +1021,13 @@ var galaxieMembers = (function($) {
 			window.galaxiePulse.subscribe(channel, function(events, info) {
 				if (info.reset) { return; }
 				events.slice(-5).forEach(function(e) {
-					var on = e.postTitle ? " \u201c" + e.postTitle + "\u201d" : "";
-					var who = e.name || "Someone";
+					var said = { name: e.name || tx("account.someone", {}, "Someone"), post: e.postTitle || tx("account.aPost", {}, "a post"), what: e.what || tx("account.booking", {}, "booking"), when: e.when };
 					var note = null;
-					if (e.kind === "reply") { note = ["New reply", who + " replied to your comment on" + on + "."]; }
-					else if (e.kind === "newComment") { note = ["New comment", who + " commented on" + on + "."]; }
-					else if (e.kind === "approved") { note = ["Comment approved", "Your comment on" + on + " is on the page now."]; }
-					else if (e.kind === "bookingApproved") { note = ["Booking approved", "Your " + (e.what || "booking") + (e.when ? " on " + e.when : "") + " was approved."]; }
-					else if (e.kind === "orderShipped") { note = ["Order shipped", "Your order is on its way."]; }
+					if (e.kind === "reply") { note = [tx("account.noteReplyTitle", {}, "New reply"), tx("account.noteReply", said, "{name} replied to your comment on \u201c{post}\u201d.")]; }
+					else if (e.kind === "newComment") { note = [tx("account.noteCommentTitle", {}, "New comment"), tx("account.noteComment", said, "{name} commented on \u201c{post}\u201d.")]; }
+					else if (e.kind === "approved") { note = [tx("account.noteApprovedTitle", {}, "Comment approved"), tx("account.noteApproved", said, "Your comment on \u201c{post}\u201d is on the page now.")]; }
+					else if (e.kind === "bookingApproved") { note = [tx("account.noteBookingTitle", {}, "Booking approved"), e.when ? tx("account.noteBookingOn", said, "Your {what} on {when} was approved.") : tx("account.noteBooking", said, "Your {what} was approved.")]; }
+					else if (e.kind === "orderShipped") { note = [tx("account.noteShippedTitle", {}, "Order shipped"), tx("account.noteShipped", {}, "Your order is on its way.")]; }
 					if (note) { loadNotify().then(function() { window.galaxieNotify(note[0], note[1], "success"); }); }
 				});
 			});
@@ -1033,7 +1055,7 @@ var galaxieMembers = (function($) {
 	function init(options) {
 		baseUrl = options.baseUrl;
 		proxyUrl = options.baseUrl + "/api";
-		blogTitle = options.blogTitle || "this site";
+		blogTitle = options.blogTitle || tx("signin.thisSite", {}, "this site");
 		addStyles();
 		var token = /[?&]memberSignIn=([a-f0-9]{64})/.exec(window.location.search);
 		statusRequest = post("memberStatus").done(function(response) {
@@ -1055,10 +1077,10 @@ var galaxieMembers = (function($) {
 			if (checkEmail) {
 				if (window.history && window.history.replaceState) { window.history.replaceState(null, "", currentPage()); }
 				var service = { microsoft: "Microsoft", google: "Google", github: "GitHub" }[checkEmail[1]];
-				var done = $('<button type="button" class="k-button k-primary">OK</button>');
-				var checkWindow = openWindow("Check your email", $("<div></div>")
-					.append("<p>We've just emailed you a link to finish signing in" + (service ? " with " + service : "") + ". Click it and you're in. You only need to do this once.</p>")
-					.append("<p>The link works once, for 15 minutes. If it doesn't come, look in your spam folder.</p>")
+				var done = $('<button type="button" class="k-button k-primary"></button>').text(tx("js.buttonOK", {}, "OK"));
+				var checkWindow = openWindow(tx("signin.checkEmailTitle", {}, "Check your email"), $("<div></div>")
+					.append($("<p></p>").text(service ? tx("signin.checkEmailWith", { provider: service }, "We've just emailed you a link to finish signing in with {provider}. Click it and you're in. You only need to do this once.") : tx("signin.checkEmail", {}, "We've just emailed you a link to finish signing in. Click it and you're in. You only need to do this once.")))
+					.append($("<p></p>").text(tx("signin.linkSpam", {}, "The link works once, for 15 minutes. If it doesn't come, look in your spam folder.")))
 					.append($('<div class="galaxieMemberButtons"></div>').append(done)), 460);
 				done.on("click", function() { checkWindow.close(); });
 				return;
@@ -1071,7 +1093,7 @@ var galaxieMembers = (function($) {
 				if (!state.signedIn) {
 					var joinEmail = "";
 					try { joinEmail = decodeURIComponent(join[1]); } catch (error) { joinEmail = ""; }
-					openSignIn("Create your account to see all your bookings and sign-ups in one place. We'll email you a link that signs you in: no password needed.", /^[^@\s]+@[^@\s]+$/.test(joinEmail) ? joinEmail : "");
+					openSignIn(tx("signin.createAccount", {}, "Create your account to see all your bookings and sign-ups in one place. We'll email you a link that signs you in: no password needed."), /^[^@\s]+@[^@\s]+$/.test(joinEmail) ? joinEmail : "");
 				}
 			}
 		});

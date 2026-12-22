@@ -217,7 +217,7 @@ public struct function getTax(required any amount) output="false"
 	var tax = { amount: 0, label: "" };
 	if (settings.taxMode eq "add" and settings.taxRate gt 0 and val(arguments.amount) gt 0) {
 		tax.amount = round(val(arguments.amount) * settings.taxRate) / 100;
-		tax.label = (len(settings.taxName) ? settings.taxName : "Tax") & " (" & formatPercent(settings.taxRate) & "%)";
+		tax.label = (len(settings.taxName) ? settings.taxName : application.blog.t("shop.tax")) & " (" & formatPercent(settings.taxRate) & "%)";
 	}
 	return tax;
 }
@@ -291,7 +291,7 @@ private struct function createCheckout(
 	var entity = "";
 	var nowSeconds = int(createObject("java", "java.lang.System").currentTimeMillis() / 1000);
 	if (not len(keys.secretKey)) {
-		result.message = "Online payment isn't set up yet.";
+		result.message = application.blog.t("shop.error.paymentNotSetUp");
 		return result;
 	}
 	arrayAppend(fields, ["mode", "payment"]);
@@ -323,7 +323,7 @@ private struct function createCheckout(
 	}
 	answer = stripeRequest("POST", "/v1/checkout/sessions", fields, arguments.refKind & "-" & arguments.refId & "-" & arguments.purpose & "-" & hash(createUUID()));
 	if (not answer.success or not structKeyExists(answer.data, "id") or not structKeyExists(answer.data, "url")) {
-		result.message = "The payment page couldn't be opened. Please try again in a moment.";
+		result.message = application.blog.t("shop.error.paymentPage");
 		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.refKind eq 'booking' ? 'Booking' : 'Event sign-up'# #arguments.refId#: Stripe checkout failed (#answer.status#): #answer.message#");
 		return result;
 	}
@@ -378,11 +378,11 @@ public struct function createShopCheckout(
 	var cur = lCase(arguments.currencyCode);
 	var nowSeconds = int(createObject("java", "java.lang.System").currentTimeMillis() / 1000);
 	if (not len(keys.secretKey)) {
-		result.message = "Online payment isn't set up yet.";
+		result.message = application.blog.t("shop.error.paymentNotSetUp");
 		return result;
 	}
 	if (not arrayLen(arguments.lines)) {
-		result.message = "The cart is empty.";
+		result.message = application.blog.t("shop.cartEmpty");
 		return result;
 	}
 	arrayAppend(fields, ["mode", "payment"]);
@@ -410,7 +410,7 @@ public struct function createShopCheckout(
 		arrayAppend(fields, ["line_items[#i#][quantity]", "1"]);
 		arrayAppend(fields, ["line_items[#i#][price_data][currency]", cur]);
 		arrayAppend(fields, ["line_items[#i#][price_data][unit_amount]", toMinorUnits(arguments.shippingAmount, arguments.currencyCode)]);
-		arrayAppend(fields, ["line_items[#i#][price_data][product_data][name]", "Shipping"]);
+		arrayAppend(fields, ["line_items[#i#][price_data][product_data][name]", application.blog.t("shop.shipping")]);
 		i = i + 1;
 	}
 	tax = getTax(subtotal);
@@ -429,7 +429,7 @@ public struct function createShopCheckout(
 	}
 	answer = stripeRequest("POST", "/v1/checkout/sessions", fields, "shop-" & arguments.shopOrderId & "-" & hash(createUUID()));
 	if (not answer.success or not structKeyExists(answer.data, "id") or not structKeyExists(answer.data, "url")) {
-		result.message = "The payment page couldn't be opened. Please try again in a moment.";
+		result.message = application.blog.t("shop.error.paymentPage");
 		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: Stripe checkout failed (#answer.status#): #answer.message#");
 		return result;
 	}

@@ -300,6 +300,32 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		return result;
 	}
 
+	public struct function getChangedTextFor(required string language, required string prefixes) output="false" hint="As getTextFor(), but only the words that aren't Galaxie's own English: the shop's, bookings' and forms' scripts have that English themselves, so an English page sends none of them (unless the owner reworded one). Keys with .error. in them are only used on the server and are left out." {
+		var words = getTextFor(arguments.language, arguments.prefixes);
+		var english = variables.text[variables.defaultLanguage];
+		var result = {};
+		var key = "";
+		var pluralForm = "";
+		var same = false;
+		for (key in words) {
+			if (find(".error.", key)) {
+				continue;
+			}
+			same = structKeyExists(english, key) and isStruct(words[key]) eq isStruct(english[key]);
+			if (same and isStruct(words[key])) {
+				for (pluralForm in words[key]) {
+					same = same and structKeyExists(english[key], pluralForm) and compare(words[key][pluralForm], english[key][pluralForm]) eq 0;
+				}
+			} else if (same) {
+				same = compare(words[key], english[key]) eq 0;
+			}
+			if (not same) {
+				result[key] = words[key];
+			}
+		}
+		return result;
+	}
+
 	public string function getRegionCode(required string language) output="false" hint="The language with its region (fr -> fr-FR, from the file's own _regions), as Kendo names its language files." {
 		var code = resolveLanguage(arguments.language);
 		var regions = "";
@@ -627,6 +653,29 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 			variables.locales[code] = createObject("java", "java.util.Locale").forLanguageTag(code);
 		}
 		return variables.locales[code];
+	}
+
+	public string function formatZoned(required any moment hint="A java ZonedDateTime.", required string pattern hint="The English pattern: a date (EEEE, MMMM d, yyyy; EEEE, MMMM d; EEEE, MMM d, yyyy; EEEE, MMM d; EEE, MMM d; MMM d), a time (h:mm a), z, or some of them together.", string language = "") output="false" hint="A moment in a time zone, as events write it. English keeps the pattern; another language has its date and its time in their places, the way its file writes them (_format.event.*, _format.date.*, _format.time)." {
+		var code = resolveLanguage(arguments.language);
+		var written = arguments.pattern;
+		var date = "";
+		var words = "";
+		if (listFirst(code, "-") eq "en") {
+			return createObject("java", "java.time.format.DateTimeFormatter").ofPattern(written, createObject("java", "java.util.Locale").ENGLISH).format(arguments.moment);
+		}
+		if (not structKeyExists(variables.text, code)) {
+			code = listFirst(code, "-");
+		}
+		words = variables.text[structKeyExists(variables.text, code) and structKeyExists(variables.text[code], "_format.event.weekdayLong") ? code : variables.defaultLanguage];
+		for (date in [["EEEE, MMMM d, yyyy", "_format.date.full"], ["EEEE, MMMM d", "_format.event.weekdayLong"], ["EEEE, MMM d, yyyy", "_format.event.weekdayMediumYear"], ["EEEE, MMM d", "_format.event.weekdayMedium"], ["EEE, MMM d", "_format.event.weekdayShort"], ["MMM d", "_format.date.monthDay"]]) {
+			// The longest first, and only one: a pattern has one date.
+			if (find(date[1], written)) {
+				written = replace(written, date[1], words[date[2]]);
+				break;
+			}
+		}
+		written = replace(written, "h:mm a", words["_format.time"]);
+		return evenSpaces(createObject("java", "java.time.format.DateTimeFormatter").ofPattern(written, getLocaleFor(arguments.language)).format(arguments.moment));
 	}
 
 	private any function getFormatter(required string kind, required string language) output="false" hint="A DateTimeFormatter from the language file's own _format pattern, or null when the file has none." {

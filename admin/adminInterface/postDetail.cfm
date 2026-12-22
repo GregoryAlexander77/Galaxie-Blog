@@ -35,7 +35,7 @@
 		// details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details.
 		postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {};
 		postIsEvent = not structIsEmpty(postEvent);
-		postEventWhen = postIsEvent ? application.events.shortWhenText(postEvent) : "";
+		postEventWhen = postIsEvent ? application.events.shortWhenText(postEvent, application.blog.getAdminLanguage()) : "";
 		// Is this page a booking page? Booking is a Post Type beside Page (2026-10-17): a page whose text is followed by the booking
 		// form (admin/adminInterface/bookingPageDetail.cfm, window 104; models/Bookings.cfc, Booking pages).
 		postBookingOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.bookings.getPageOffer(getPost[1]['PostId']) : "";

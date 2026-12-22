@@ -323,24 +323,24 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 		var email = "";
 		var signedIn = "";
 		if (not isMembersOn()) {
-			result.message = "Signing in to the site with Windows isn't turned on.";
+			result.message = application.blog.t("signin.error.windowsOff");
 			return result;
 		}
 		if (not structKeyExists(application, "members") or not application.members.isEnabled()) {
-			result.message = "Member accounts aren't turned on for this site.";
+			result.message = application.blog.t("signin.error.windowsMembersOff");
 			return result;
 		}
 		if (not len(name.user)) {
-			result.message = "The web server didn't pass on a Windows account. Windows Authentication may not be turned on for this folder.";
+			result.message = application.blog.t("signin.error.windowsNone");
 			return result;
 		}
 		if (not domainMatches(name.domain)) {
-			result.message = "Your Windows account (" & name.domain & ") isn't in the domain this site is set up for.";
+			result.message = application.blog.t("signin.error.windowsDomain", { domain: name.domain });
 			return result;
 		}
 		person = lookupUser(name.user);
 		if (not person.found) {
-			result.message = find("The directory couldn't be reached", person.message) eq 1 ? "The directory couldn't be reached. Please try again later, or ask the site's administrator." : person.message;
+			result.message = find("The directory couldn't be reached", person.message) eq 1 ? application.blog.t("signin.error.windowsDirectory") : person.message;
 			return result;
 		}
 		/* The directory's email address, which the domain vouches for. Without one, the account's own address when the domain is a
@@ -350,7 +350,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 			email = name.user & "@" & lCase(variables.signIn.getSetting("windowsDomain"));
 		}
 		if (not isValid("email", email)) {
-			result.message = "Your directory entry has no email address, so you can't be signed in to the site. Please ask the site's administrator.";
+			result.message = application.blog.t("signin.error.windowsNoEmail");
 			return result;
 		}
 		signedIn = application.members.signInWithAccount(

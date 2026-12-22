@@ -523,7 +523,7 @@ public array function getPublicTypes(string alias="") output="false" hint="The a
 					"imageUrl": bookingType.imageUrl,
 					"durationMinutes": bookingType.durationMinutes,
 					"price": bookingType.price,
-					"priceText": bookingType.price gt 0 ? application.payments.formatMoney(bookingType.price) : "Free",
+					"priceText": bookingType.price gt 0 ? application.payments.formatMoney(bookingType.price) : application.blog.t("booking.free"),
 					"paysOnline": getPaymentPlan(bookingType, bookingType.price).online,
 					"paymentNote": getPaymentNote(bookingType),
 					"pricingUnit": bookingType.pricingUnit,
@@ -728,22 +728,22 @@ public struct function createBooking(required struct bookingType hint="As getBoo
 	var plan = "";
 
 	if (not arrayFind(t.locationIds, arguments.locationOptionId) or structIsEmpty(meetLocation) or not meetLocation.active) {
-		result.message = "Please choose where to meet again.";
+		result.message = application.blog.t("booking.error.whereAgain");
 		return result;
 	}
 	if (not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)) {
-		result.message = "Please choose a time again.";
+		result.message = application.blog.t("booking.error.timeAgain");
 		return result;
 	}
-	if (not len(trim(arguments.name))) {result.errors["name"] = "Please enter your name.";}
-	if (not isValid("email", trim(arguments.email))) {result.errors["email"] = "Please enter a valid email address.";}
+	if (not len(trim(arguments.name))) {result.errors["name"] = application.blog.t("booking.error.name");}
+	if (not isValid("email", trim(arguments.email))) {result.errors["email"] = application.blog.t("booking.error.email");}
 	if (meetLocation.kind eq "phone" and meetLocation.phoneDirection eq "weCall" and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))) {
-		result.errors["phone"] = "Please enter the number to call you on.";
+		result.errors["phone"] = application.blog.t("booking.error.phoneNeeded");
 	} else if (len(trim(arguments.phone)) and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))) {
-		result.errors["phone"] = "Please enter a phone number.";
+		result.errors["phone"] = application.blog.t("booking.error.phone");
 	}
 	if (t.bookingMode eq "group" and (party lt 1 or party gt t.groupSize)) {
-		result.errors["partySize"] = "Please choose how many people.";
+		result.errors["partySize"] = application.blog.t("booking.error.people");
 	}
 	if (not structIsEmpty(result.errors)) {
 		return result;
@@ -755,11 +755,13 @@ public struct function createBooking(required struct bookingType hint="As getBoo
 		if (slot.local eq arguments.startLocal) {found = slot;break;}
 	}
 	if (not isStruct(found)) {
-		result.message = "Sorry, that time was just taken. Please choose another.";
+		result.message = application.blog.t("booking.error.taken");
+		// The page then shows the free times again, whatever the language of the message.
+		result.taken = true;
 		return result;
 	}
 	if (found.spotsLeft lt party) {
-		result.message = "Sorry, there " & (found.spotsLeft eq 1 ? "is only 1 place" : "are only " & found.spotsLeft & " places") & " left at that time.";
+		result.message = application.blog.t("booking.error.placesLeft", { count: found.spotsLeft });
 		return result;
 	}
 
@@ -905,8 +907,8 @@ public boolean function canPayBalanceOnline(required struct booking) output="fal
 		and not structIsEmpty(b.bookingType) and b.bookingType.balanceCollection eq "online" and application.payments.getStatus().ready;
 }
 
-public string function getPayBalanceUrl(required struct booking) output="false" hint="The client's link to pay what's left (it opens Stripe's payment page for the balance)." {
-	return application.blogHostUrl & "/?payBalance=" & arguments.booking.manageToken;
+public string function getPayBalanceUrl(required struct booking, string language="") output="false" hint="The client's link to pay what's left (it opens Stripe's payment page for the balance)." {
+	return application.blog.getVisitorLink("payBalance=" & arguments.booking.manageToken, arguments.language);
 }
 
 public boolean function applyBalancePayment(required numeric bookingId, any amount="0" hint="0 = whatever is still owed.") output="false" hint="Records what's left as paid: online (a verified webhook) or in person (the owner). Returns true when there was something owing." {
@@ -936,10 +938,10 @@ public boolean function applyBalancePayment(required numeric bookingId, any amou
 public string function getPaymentNote(required struct bookingType) output="false" hint="What clients read next to the price: eg. '$25.00 deposit when booking' or 'Paid at the session'. Empty for full online payment and free types." {
 	var plan = getPaymentPlan(arguments.bookingType, arguments.bookingType.price);
 	if (plan.online and plan.purpose eq "deposit") {
-		return application.payments.formatMoney(plan.dueNow) & " deposit when booking";
+		return application.blog.t("booking.error.deposit", { price: application.payments.formatMoney(plan.dueNow) });
 	}
 	if (arguments.bookingType.price gt 0 and not plan.online) {
-		return "Paid at the session";
+		return application.blog.t("booking.error.atSession");
 	}
 	return "";
 }
@@ -1156,18 +1158,18 @@ public struct function rescheduleBooking(required numeric bookingId, required st
 	var entity = "";
 	var startMinutes = 0;
 	if (structIsEmpty(b) or structIsEmpty(b.bookingType) or not canChange(b)) {
-		result.message = "This booking can't be changed any more.";
+		result.message = application.blog.t("booking.cantChange");
 		return result;
 	}
 	if (not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)) {
-		result.message = "Please choose a time again.";
+		result.message = application.blog.t("booking.error.timeAgain");
 		return result;
 	}
 	for (slot in getSlots(b.bookingType, b.locationOptionId, left(arguments.startLocal, 10), left(arguments.startLocal, 10), b.bookingId)) {
 		if (slot.local eq arguments.startLocal) {found = slot;break;}
 	}
 	if (not isStruct(found) or found.spotsLeft lt b.partySize) {
-		result.message = "Sorry, that time was just taken. Please choose another.";
+		result.message = application.blog.t("booking.error.taken");
 		return result;
 	}
 	startMinutes = timeToMinutes(right(arguments.startLocal, 5));
@@ -1200,6 +1202,10 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 	var typeName = "";
 	var visitorSubject = "";
 	var visitorIntro = "";
+	// The visitor's emails are in the language they booked in (5.35), the owner's in the admin's.
+	var language = application.blog.visitorLanguage("booking", arguments.bookingId);
+	var visitorType = "";
+	var said = function(required string key, struct values={}) { return application.blog.t(arguments.key, arguments.values, language); };
 	var ownerSubject = "";
 	var ownerIntro = "";
 	var showManageLink = false;
@@ -1210,16 +1216,17 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 		return;
 	}
 	typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name;
+	visitorType = structIsEmpty(b.bookingType) ? said("booking.booking") : b.bookingType.name;
 	switch (arguments.event) {
 		case "booked":
 			if (b.status eq "pending") {
-				visitorSubject = "Booking request received: " & typeName;
-				visitorIntro = "Thank you - your request is in, and the time is held for you. You'll get another email once it's confirmed.";
+				visitorSubject = said("email.bookingRequestSubject", { booking: visitorType });
+				visitorIntro = said("email.bookingRequest");
 				ownerSubject = "Booking request to approve: " & typeName & " with " & b.name;
 				ownerIntro = "A new booking is waiting for your approval. Approve or cancel it under Bookings in the admin site.";
 			} else {
-				visitorSubject = "Booking confirmed: " & typeName;
-				visitorIntro = "You're booked. Here are the details.";
+				visitorSubject = said("email.bookingConfirmedSubject", { booking: visitorType });
+				visitorIntro = said("email.bookingConfirmed");
 				ownerSubject = "New booking: " & typeName & " with " & b.name;
 				ownerIntro = "You have a new booking.";
 			}
@@ -1228,27 +1235,27 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 			ownerCalendar = "add";
 		break;
 		case "approved":
-			visitorSubject = "Booking confirmed: " & typeName;
-			visitorIntro = "Good news - your booking is confirmed.";
+			visitorSubject = said("email.bookingConfirmedSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingApproved");
 			showManageLink = true;
 			visitorCalendar = "add";
 		break;
 		case "cancelledByVisitor":
-			visitorSubject = "Booking cancelled: " & typeName;
-			visitorIntro = "Your booking is cancelled. You're welcome to book another time.";
+			visitorSubject = said("email.bookingCancelledSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingCancelled");
 			ownerSubject = "Booking cancelled: " & typeName & " with " & b.name;
 			ownerIntro = b.name & " cancelled this booking. The time is free again.";
 			visitorCalendar = "cancel";
 			ownerCalendar = "cancel";
 		break;
 		case "cancelledByOwner":
-			visitorSubject = "Booking cancelled: " & typeName;
-			visitorIntro = "Unfortunately this booking has been cancelled.";
+			visitorSubject = said("email.bookingCancelledSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingCancelledByOwner");
 			visitorCalendar = "cancel";
 		break;
 		case "rescheduled":
-			visitorSubject = "Booking moved: " & typeName;
-			visitorIntro = "Your booking has been moved to the new time below.";
+			visitorSubject = said("email.bookingMovedSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingMoved");
 			ownerSubject = "Booking moved: " & typeName & " with " & b.name;
 			ownerIntro = b.name & " moved this booking to the time below.";
 			showManageLink = true;
@@ -1256,15 +1263,15 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 			ownerCalendar = "add";
 		break;
 		case "balancePaid":
-			visitorSubject = "Paid in full: " & typeName;
-			visitorIntro = "Thank you - your booking is now paid in full.";
+			visitorSubject = said("email.bookingPaidSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingPaid");
 			ownerSubject = "Paid in full: " & typeName & " with " & b.name;
 			ownerIntro = b.name & " paid the rest online.";
 			showManageLink = true;
 		break;
 		case "reminder":
-			visitorSubject = "Reminder: " & typeName;
-			visitorIntro = "A reminder of your booking.";
+			visitorSubject = said("email.bookingReminderSubject", { booking: visitorType });
+			visitorIntro = said("email.bookingReminder");
 			showManageLink = true;
 		break;
 		default:
@@ -1274,7 +1281,7 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 	try {
 		if (len(visitorSubject) and isValid("email", b.email)) {
 			// New and approved bookings invite them to create an account (Members.cfc invitationHtml, 2026-10-17).
-			sendOneEmail(b.email, visitorSubject & " - " & blogTitle, visitorSubject, visitorIntro, bookingDetailsHtml(b, false, arguments.ownerMessage) & (showManageLink and canPayBalanceOnline(b) ? '<p style="clear: both;"><a href="' & encodeForHtmlAttribute(getPayBalanceUrl(b)) & '">Pay the rest online (' & encodeForHtml(application.payments.formatMoney(b.balanceDue, b.currency)) & ')</a></p>' : "") & (listFind("booked,approved", arguments.event) and structKeyExists(application, "members") ? application.members.invitationHtml(b.email) : ""), showManageLink ? getManageUrl(b) : "", false, len(visitorCalendar) ? buildIcs(b, false, visitorCalendar eq "cancel") : "");
+			sendOneEmail(b.email, visitorSubject & " - " & blogTitle, visitorSubject, visitorIntro, bookingDetailsHtml(b, false, arguments.ownerMessage, language) & (showManageLink and canPayBalanceOnline(b) ? '<p style="clear: both;"><a href="' & encodeForHtmlAttribute(getPayBalanceUrl(b, language)) & '">' & encodeForHtml(said("email.bookingPayRest", { amount: application.payments.formatMoney(b.balanceDue, b.currency) })) & '</a></p>' : "") & (listFind("booked,approved", arguments.event) and structKeyExists(application, "members") ? application.members.invitationHtml(b.email, language) : ""), showManageLink ? getManageUrl(b, language) : "", false, len(visitorCalendar) ? buildIcs(b, false, visitorCalendar eq "cancel", language) : "", language);
 		}
 	} catch (any cfcatch) {
 		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Booking #arguments.bookingId# (#arguments.event#): the email to the visitor could not be sent: #cfcatch.message#");
@@ -1288,7 +1295,7 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 	}
 }
 
-private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml, required string manageUrl, required boolean toOwner, string icsContent="") output="false" {
+private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml, required string manageUrl, required boolean toOwner, string icsContent="", string language="" hint="The visitor's; empty for the owner's email.") output="false" {
 	var renderer = createObject("component", application.rendererComponentPath);
 	var utils = createObject("component", application.utilsComponentPath);
 	var emailBody = renderer.renderEmail(
@@ -1296,15 +1303,16 @@ private void function sendOneEmail(required string to, required string subject, 
 		emailTitle = arguments.title,
 		emailDesc = arguments.intro,
 		emailBody = arguments.detailsHtml,
-		callToActionText = len(arguments.manageUrl) ? "Cancel or change this booking" : "",
-		callToActionLink = arguments.manageUrl
+		callToActionText = len(arguments.manageUrl) ? application.blog.t("email.bookingChange", {}, arguments.language) : "",
+		callToActionLink = arguments.manageUrl,
+		language = arguments.language
 	);
 	// Not copied to the blog's CC address: a visitor's email is theirs, and the owner gets their own notice.
 	utils.mail(to = arguments.to, subject = arguments.subject, body = emailBody, cc = "", attachmentName = len(arguments.icsContent) ? "booking.ics" : "", attachmentContent = arguments.icsContent, attachmentType = "text/calendar; charset=utf-8");
 }
 
-public string function buildIcs(required struct booking, boolean forOwner="false", boolean cancelled="false") output="false" hint="A booking as an iCalendar (.ics) file (2026-10-15). The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
-	var event = buildIcsEvent(arguments.booking, arguments.forOwner, arguments.cancelled);
+public string function buildIcs(required struct booking, boolean forOwner="false", boolean cancelled="false", string language="") output="false" hint="A booking as an iCalendar (.ics) file (2026-10-15). The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
+	var event = buildIcsEvent(arguments.booking, arguments.forOwner, arguments.cancelled, arguments.language);
 	if (not arrayLen(event)) {
 		return "";
 	}
@@ -1373,12 +1381,12 @@ public string function buildFeed() output="false" hint="The owner's bookings as 
 	return icsCalendar(events, "Bookings - " & application.BlogDbObj.getBlogTitle());
 }
 
-public array function buildIcsEvent(required struct booking, boolean forOwner="false", boolean cancelled="false") output="false" hint="One booking as iCalendar VEVENT lines (2026-10-15), for an email's .ics file or the bookings feed. The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
+public array function buildIcsEvent(required struct booking, boolean forOwner="false", boolean cancelled="false", string language="" hint="The visitor's; empty is the page's.") output="false" hint="One booking as iCalendar VEVENT lines (2026-10-15), for an email's .ics file or the bookings feed. The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
 	var b = arguments.booking;
 	var utcFormat = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(createObject("java", "java.time.ZoneOffset").UTC);
 	var startInstant = "";
 	var minutes = structIsEmpty(b.bookingType) ? 60 : b.bookingType.durationMinutes;
-	var typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name;
+	var typeName = structIsEmpty(b.bookingType) ? (arguments.forOwner ? "Booking" : application.blog.t("booking.booking", {}, arguments.language)) : b.bookingType.name;
 	var place = "";
 	var details = [];
 	var lines = [];
@@ -1400,7 +1408,7 @@ public array function buildIcsEvent(required struct booking, boolean forOwner="f
 		arrayAppend(details, "Client: " & b.name & " <" & b.email & ">" & (len(b.phone) ? ", " & b.phone : ""));
 		if (b.partySize gt 1) {arrayAppend(details, "People: " & b.partySize);}
 	} else {
-		arrayAppend(details, "Cancel or change this booking: " & getManageUrl(b));
+		arrayAppend(details, application.blog.t("email.label", { label: application.blog.t("email.bookingChange", {}, arguments.language) }, arguments.language) & " " & getManageUrl(b, arguments.language));
 	}
 	arrayAppend(lines, "BEGIN:VEVENT");
 	arrayAppend(lines, "UID:booking-" & b.bookingId & "-" & application.BlogDbObj.getBlogId() & "@" & reReplace(application.blogHostUrl, "^https?://([^/:]+).*$", "\1"));
@@ -1435,57 +1443,70 @@ private string function icsFold(required string line) output="false" hint="An iC
 	return folded & rest;
 }
 
-public string function getManageUrl(required struct booking) output="false" hint="The visitor's private link to their booking, where they can cancel or move it." {
-	return application.blogHostUrl & "/?manageBooking=" & arguments.booking.manageToken;
+public string function getManageUrl(required struct booking, string language="") output="false" hint="The visitor's private link to their booking, where they can cancel or move it." {
+	return application.blog.getVisitorLink("manageBooking=" & arguments.booking.manageToken, arguments.language);
 }
 
-public string function bookingDetailsHtml(required struct booking, required boolean forOwner, string message="") output="false" hint="The details of a booking as HTML for an email or the admin: what, when, where (with the location's details for the visitor), and for the owner the client's details and answers. Every value is encoded here." {
+public string function bookingDetailsHtml(required struct booking, required boolean forOwner, string message="", string language="" hint="The visitor's; empty is the page's. The owner's is always the admin's.") output="false" hint="The details of a booking as HTML for an email or the admin: what, when, where (with the location's details for the visitor), and for the owner the client's details and answers. Every value is encoded here." {
 	var b = arguments.booking;
 	var zone = arguments.forOwner or not len(b.visitorTimeZone) ? b.timeZone : b.visitorTimeZone;
 	var html = "";
 	var answer = "";
 	var statusText = { "pending": "Waiting for approval", "confirmed": "Confirmed", "cancelled": "Cancelled", "completed": "Completed", "noShow": "No-show", "held": "Waiting for payment", "expired": "Not paid - time released" };
+	var said = arguments.forOwner ? application.blog.getAdminLanguage() : (len(arguments.language) ? arguments.language : application.blog.getPageLanguage());
+	if (not arguments.forOwner) {
+		statusText = { "pending": application.blog.t("booking.statusPending", {}, said), "confirmed": application.blog.t("booking.statusConfirmed", {}, said), "cancelled": application.blog.t("booking.statusCancelled", {}, said), "completed": application.blog.t("booking.statusCompleted", {}, said), "noShow": application.blog.t("booking.statusMissed", {}, said), "held": application.blog.t("booking.error.statusHeld", {}, said), "expired": application.blog.t("booking.error.statusExpired", {}, said) };
+	}
 	if (len(trim(arguments.message))) {
 		html = html & "<p>" & encodeLines(arguments.message) & "</p>";
 	}
 	html = html & '<table cellpadding="5" cellspacing="5" border="0" align="left">';
-	html = html & detailRow("What", structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name & " (" & b.bookingType.durationMinutes & " minutes)");
-	html = html & detailRow("When", formatInZone(b.startUtc, zone));
+	html = html & detailRow("email.what", structIsEmpty(b.bookingType) ? application.blog.t("booking.booking", {}, said) : b.bookingType.name & " (" & application.blog.t("booking.minutes", { count: b.bookingType.durationMinutes }, said) & ")", said);
+	html = html & detailRow("email.when", formatInZone(b.startUtc, zone, said), said);
 	if (arguments.forOwner and len(b.visitorTimeZone) and b.visitorTimeZone neq b.timeZone) {
-		html = html & detailRow("Their time", formatInZone(b.startUtc, b.visitorTimeZone));
+		html = html & ownerRow("Their time", formatInZone(b.startUtc, b.visitorTimeZone, said));
 	}
-	html = html & detailRow("Where", structIsEmpty(b.location) ? "" : b.location.label);
-	if (b.partySize gt 1) {html = html & detailRow("People", b.partySize);}
-	if (b.amountTotal gt 0) {html = html & detailRow("Price", application.payments.formatMoney(b.amountTotal, b.currency));}
+	html = html & detailRow("email.where", structIsEmpty(b.location) ? "" : b.location.label, said);
+	if (b.partySize gt 1) {html = html & detailRow("email.people", b.partySize, said);}
+	if (b.amountTotal gt 0) {html = html & detailRow("email.price", application.payments.formatMoney(b.amountTotal, b.currency), said);}
 	if (b.amountPaid gt 0) {
-		html = html & detailRow("Paid", application.payments.formatMoney(b.amountPaid, b.currency));
-		if (b.balanceDue gt 0 and not listFind("cancelled,expired", b.status)) {html = html & detailRow("Still to pay", application.payments.formatMoney(b.balanceDue, b.currency));}
-		if (b.amountRefunded gt 0) {html = html & detailRow("Refunded", application.payments.formatMoney(b.amountRefunded, b.currency));}
+		html = html & detailRow("email.paid", application.payments.formatMoney(b.amountPaid, b.currency), said);
+		if (b.balanceDue gt 0 and not listFind("cancelled,expired", b.status)) {html = html & detailRow("email.stillToPay", application.payments.formatMoney(b.balanceDue, b.currency), said);}
+		if (b.amountRefunded gt 0) {html = html & detailRow("email.refunded", application.payments.formatMoney(b.amountRefunded, b.currency), said);}
 	}
-	html = html & detailRow("Status", structKeyExists(statusText, b.status) ? statusText[b.status] : b.status);
+	html = html & detailRow("email.status", structKeyExists(statusText, b.status) ? statusText[b.status] : b.status, said);
 	if (arguments.forOwner) {
-		html = html & detailRow("Name", b.name);
-		html = html & detailRow("Email", b.email);
-		if (len(b.phone)) {html = html & detailRow("Phone", b.phone);}
+		html = html & ownerRow("Name", b.name);
+		html = html & ownerRow("Email", b.email);
+		if (len(b.phone)) {html = html & ownerRow("Phone", b.phone);}
 		for (answer in b.answers) {
-			html = html & detailRow(answer.label, answer.value);
+			html = html & ownerRow(answer.label, answer.value);
 		}
 	}
 	html = html & "</table>";
 	// The visitor gets the details for their way to meet: the address and a map link, the meeting link, or the phone arrangement.
 	if (not arguments.forOwner and not structIsEmpty(b.location) and listFind("confirmed,pending", b.status)) {
-		html = html & '<div style="clear: both;"></div>' & application.locations.getDetailsHtml(b.location);
+		html = html & '<div style="clear: both;"></div>' & application.locations.getDetailsHtml(b.location, said);
 	}
 	return html;
 }
 
-private string function detailRow(required string label, required string value) output="false" {
+private string function detailRow(required string key hint="The label's, eg. email.when.", required string value, required string language) output="false" {
+	return '<tr><td align="right" valign="top">' & encodeForHtml(application.blog.t("email.label", { label: application.blog.t(arguments.key, {}, arguments.language) }, arguments.language)) & '</td><td align="left">' & encodeLines(arguments.value) & '</td></tr>';
+}
+
+private string function ownerRow(required string label, required string value) output="false" hint="A row only the owner sees, in English like the rest of the admin." {
 	return '<tr><td align="right" valign="top">' & encodeForHtml(arguments.label) & ':</td><td align="left">' & encodeLines(arguments.value) & '</td></tr>';
 }
 
-public string function formatInZone(required string utc, required string zoneId) output="false" hint="A UTC instant (ISO 8601) as eg. 'Tuesday, October 20, 2026 at 10:00 AM (America/Los_Angeles)'." {
+public string function formatInZone(required string utc, required string zoneId, string language="" hint="Empty is the page's.") output="false" hint="A UTC instant (ISO 8601) as eg. 'Tuesday, October 20, 2026 at 10:00 AM (America/Los_Angeles)'." {
 	var formatter = "";
 	try {
+		if (not application.blog.isEnglish(arguments.language)) {
+			local.there = createObject("java", "java.time.Instant").parse(arguments.utc).atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId));
+			local.there = createDateTime(local.there.getYear(), local.there.getMonthValue(), local.there.getDayOfMonth(), local.there.getHour(), local.there.getMinute(), 0);
+			return application.blog.t("format.dateAtTime", { date: application.blog.formatPageDate(local.there, "full", arguments.language), time: application.blog.formatPageTime(local.there, arguments.language) }, arguments.language) & " (" & replace(arguments.zoneId, "_", " ", "all") & ")";
+		}
 		formatter = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("EEEE, MMMM d, yyyy 'at' h:mm a", createObject("java", "java.util.Locale").ENGLISH);
 		return createObject("java", "java.time.Instant").parse(arguments.utc).atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId)).format(formatter) & " (" & replace(arguments.zoneId, "_", " ", "all") & ")";
 	} catch (any cfcatch) {

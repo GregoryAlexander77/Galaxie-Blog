@@ -68,33 +68,52 @@ variables.labelGroups = [
 	] }
 ];
 
-public struct function getLabels() output="false" hint="Every shop label by key: the owner's text, or the default. Kept until the labels are saved again." {
+public struct function getLabels() output="false" hint="Every shop label by key, for the page's language (5.35): on a page in the main language the owner's text from the Shop window, or the default (shop.<key> in lang/<code>/public.json, or the owner's Wording for it); on another language's page that language's text, which the owner rewords in Languages > Wording." {
+	return labelsFor(application.blog.getPageLanguage());
+}
+
+private struct function labelsFor(required string language) output="false" {
 	var labels = {};
+	var saved = application.blog.getTranslations().isMainCode(arguments.language) ? savedLabels() : {};
+	var group = "";
+	var item = "";
+	for (group in variables.labelGroups) {
+		for (item in group.labels) {
+			// Bracket keys keep their case in the JSON on Adobe ColdFusion. No values: the page's script fills in {count} and the rest.
+			labels[ item.key ] = structKeyExists(saved, item.key) ? saved[item.key] : application.blog.t("shop." & item.key, {}, arguments.language);
+		}
+	}
+	return labels;
+}
+
+private struct function savedLabels() output="false" hint="The labels the owner changed, by key. Kept until the labels are saved again." {
+	var changed = {};
 	var group = "";
 	var item = "";
 	var saved = "";
 	if (structKeyExists(variables, "labelCache")) {
-		return duplicate(variables.labelCache);
+		return variables.labelCache;
 	}
 	for (group in variables.labelGroups) {
 		for (item in group.labels) {
 			saved = trim(application.events.getSetting(0, "shopLabel." & item.key, ""));
-			// Bracket keys keep their case in the JSON on Adobe ColdFusion.
-			labels[ item.key ] = len(saved) ? saved : item.text;
+			if (len(saved)) {
+				changed[ item.key ] = saved;
+			}
 		}
 	}
-	variables.labelCache = labels;
-	return duplicate(labels);
+	variables.labelCache = changed;
+	return changed;
 }
 
 public array function getLabelGroups() output="false" hint="The Labels section of the Shop window: [{ heading, intro, labels: [{ key, label, text, default }] }]." {
-	var current = getLabels();
+	var current = labelsFor(application.blog.getMainLanguage());
 	var groups = duplicate(variables.labelGroups);
 	var group = "";
 	var item = "";
 	for (group in groups) {
 		for (item in group.labels) {
-			item.default = item.text;
+			item.default = application.blog.t("shop." & item.key, {}, application.blog.getMainLanguage());
 			item.text = current[item.key];
 		}
 	}
@@ -109,7 +128,7 @@ public void function saveLabels(required struct labels hint="{ key: text }; unkn
 		for (item in group.labels) {
 			if (structKeyExists(arguments.labels, item.key) and isSimpleValue(arguments.labels[item.key])) {
 				text = left(trim(reReplace(arguments.labels[item.key], "[\r\n\t]+", " ", "all")), 300);
-				application.events.setSetting(0, "shopLabel." & item.key, compare(text, item.text) eq 0 ? "" : text);
+				application.events.setSetting(0, "shopLabel." & item.key, compare(text, application.blog.t("shop." & item.key, {}, application.blog.getMainLanguage())) eq 0 ? "" : text);
 			}
 		}
 	}
@@ -279,7 +298,8 @@ public array function getProductsForPage(required string aliases hint="A comma-s
 			arrayAppend(list, {
 				"alias": p.alias, "name": p.name, "description": p.description, "imageUrl": p.imageUrl, "kind": p.kind,
 				"price": p.price, "priceText": p.priceText, "soldOut": p.soldOut,
-				"shippingText": p.kind eq "physical" ? (p.shippingPrice gt 0 ? money(p.shippingPrice) : "Free") : "",
+				"shippingText": p.kind eq "physical" ? (p.shippingPrice gt 0 ? money(p.shippingPrice) : application.blog.t("shop.free")) : "",
+				"freeShipping": p.kind eq "physical" and p.shippingPrice lte 0,
 				"available": settings.enabled and settings.paymentsReady and not p.soldOut
 			});
 		}
@@ -385,13 +405,13 @@ public struct function priceCart(required array items) output="false" hint="Chec
 			p = getProduct(alias = left(trim(item.alias), 100));
 			qty = min(max(int(val(item.quantity ?: 1)), 1), 99);
 			if (structIsEmpty(p) or not p.active) {
-				arrayAppend(result.errors, "One of the products in your cart is no longer for sale, so it was taken out.");
+				arrayAppend(result.errors, application.blog.t("shop.error.noLongerForSale"));
 			} else if (p.soldOut) {
-				arrayAppend(result.errors, p.name & " is sold out, so it was taken out of your cart.");
+				arrayAppend(result.errors, application.blog.t("shop.error.itemSoldOut", { product: p.name }));
 			} else {
 				if (p.trackStock and qty gt p.stock) {
 					qty = p.stock;
-					arrayAppend(result.errors, "Only " & p.stock & " of " & p.name & " " & (p.stock eq 1 ? "is" : "are") & " left, so your cart now has " & p.stock & ".");
+					arrayAppend(result.errors, application.blog.t("shop.error.onlyLeft", { count: p.stock, product: p.name }));
 				}
 				arrayAppend(result.lines, {
 					"productId": p.productId, "alias": p.alias, "name": p.name, "kind": p.kind, "imageUrl": p.imageUrl,
@@ -412,7 +432,7 @@ public struct function priceCart(required array items) output="false" hint="Chec
 	result.taxLabel = taxInfo.label;
 	result.total = round((result.subtotal + result.shipping + result.tax) * 100) / 100;
 	result.subtotalText = money(result.subtotal);
-	result.shippingText = result.needsShipping ? (result.shipping gt 0 ? money(result.shipping) : "Free") : "";
+	result.shippingText = result.needsShipping ? (result.shipping gt 0 ? money(result.shipping) : application.blog.t("shop.free")) : "";
 	result.taxText = result.tax gt 0 ? money(result.tax) : "";
 	result.totalText = money(result.total);
 	return result;
@@ -431,11 +451,11 @@ public struct function startCheckout(required array items, string email="", requ
 	var checkout = "";
 	var backTo = arguments.returnUrl & (find("?", arguments.returnUrl) ? "&" : "?");
 	if (not settings.enabled or not settings.paymentsReady) {
-		result.message = "The shop isn't open right now.";
+		result.message = application.blog.t("shop.error.notOpen");
 		return result;
 	}
 	if (arrayLen(cart.errors) or not arrayLen(cart.lines)) {
-		result.message = arrayLen(cart.errors) ? arrayToList(cart.errors, " ") : "Your cart is empty.";
+		result.message = arrayLen(cart.errors) ? arrayToList(cart.errors, " ") : application.blog.t("shop.cartEmpty");
 		result.cart = cart;
 		return result;
 	}
@@ -480,6 +500,8 @@ public struct function startCheckout(required array items, string email="", requ
 			arrayAppend(lines, { name: line.name, description: "", unitPrice: line.unitPrice, quantity: line.quantity });
 		}
 	}
+	// Their emails are in the language they ordered in, also when Stripe's webhook sends them.
+	application.blog.rememberLanguage("order", order.getShopOrderId());
 	checkout = application.payments.createShopCheckout(
 		shopOrderId = order.getShopOrderId(),
 		lines = lines,
@@ -511,7 +533,7 @@ public struct function getCheckoutResult(required string sessionId) output="fals
 	if (payment.status eq "pending") {
 		confirmFromStripe(trim(arguments.sessionId));
 	}
-	order = getOrder(payment.shopOrderId);
+	order = getOrder(payment.shopOrderId, application.blog.getPageLanguage());
 	if (structIsEmpty(order)) {
 		return result;
 	}
@@ -685,7 +707,7 @@ public array function getOrdersForGrid(boolean includeUnpaid="false") output="fa
 	return list;
 }
 
-public struct function getOrder(required numeric shopOrderId) output="false" hint="One order with its products, amounts, shipping address, payments and download links, or an empty struct." {
+public struct function getOrder(required numeric shopOrderId, string language="" hint="The buyer's language, for what they see; empty is the admin's.") output="false" hint="One order with its products, amounts, shipping address, payments and download links, or an empty struct." {
 	var o = loadOrder(arguments.shopOrderId);
 	var result = {};
 	var items = [];
@@ -695,6 +717,7 @@ public struct function getOrder(required numeric shopOrderId) output="false" hin
 	if (isNull(o)) {
 		return {};
 	}
+	if (not len(arguments.language)) {arguments.language = application.blog.getAdminLanguage();}
 	cur = valueOrEmpty(o.getCurrency());
 	result = {
 		shopOrderId: o.getShopOrderId(),
@@ -704,7 +727,7 @@ public struct function getOrder(required numeric shopOrderId) output="false" hin
 		email: valueOrEmpty(o.getEmail()),
 		memberId: val(valueOrEmpty(o.getMemberRef())),
 		status: valueOrEmpty(o.getStatus()),
-		statusLabel: statusLabel(valueOrEmpty(o.getStatus()), isTrue(o.getNeedsShipping()), not isNull(o.getShippedAt())),
+		statusLabel: statusLabel(valueOrEmpty(o.getStatus()), isTrue(o.getNeedsShipping()), not isNull(o.getShippedAt()), arguments.language),
 		needsShipping: isTrue(o.getNeedsShipping()),
 		address: [],
 		subtotal: val(valueOrEmpty(o.getSubtotal())),
@@ -738,13 +761,14 @@ public struct function getOrder(required numeric shopOrderId) output="false" hin
 		if (len(valueOrEmpty(item.getDownloadToken()))) {
 			arrayAppend(result.downloads, {
 				name: valueOrEmpty(item.getProductName()),
-				url: application.blogHostUrl & "/api/shopDownload.cfm?t=" & item.getDownloadToken(),
-				expires: isNull(item.getDownloadExpiresAt()) ? "" : application.blog.formatPageDate(item.getDownloadExpiresAt(), "long"),
+				url: downloadLink(item.getDownloadToken(), arguments.language),
+				expires: isNull(item.getDownloadExpiresAt()) ? "" : application.blog.formatPageDate(item.getDownloadExpiresAt(), "long", arguments.language),
+				expiresAt: isNull(item.getDownloadExpiresAt()) ? "" : item.getDownloadExpiresAt(),
 				used: val(valueOrEmpty(item.getDownloadCount()))
 			});
 		}
 	}
-	result.itemsHtml = itemsTable(result);
+	result.itemsHtml = itemsTable(result, arguments.language);
 	if (listFind(variables.paidStatuses, result.status)) {
 		item = application.payments.getShopOrderPaymentTotals(arguments.shopOrderId);
 		result.refundable = item.refundable;
@@ -856,7 +880,7 @@ public array function getMemberOrders(required struct member hint="Members.cfc g
 	found = ormExecuteQuery("FROM ShopOrder WHERE BlogRef = :blogId AND ((MemberRef = :memberId AND MemberRef > 0) OR lower(Email) = :email) AND Status IN ('paid','shipped','partlyRefunded','refunded') ORDER BY ShopOrderId DESC",
 		{ blogId = blogId(), memberId = javacast("int", val(arguments.member.memberId)), email = lCase(arguments.member.email) }, false, { maxResults = 50 });
 	for (o in found) {
-		order = getOrder(o.getShopOrderId());
+		order = getOrder(o.getShopOrderId(), application.blog.getPageLanguage());
 		arrayAppend(list, {
 			"orderNumber": order.orderNumber,
 			"date": isDate(order.paidAt) ? application.blog.formatPageDate(order.paidAt, "long") : "",
@@ -929,7 +953,7 @@ public struct function getBought(string orderTokens="" hint="Comma separated, fr
 			if (dateCompare(paidAt[item.getShopOrderRef()], entry.last) gt 0) {entry.last = paidAt[item.getShopOrderRef()];}
 			if (not len(entry.downloadUrl) and len(valueOrEmpty(item.getDownloadToken())) and not isNull(item.getDownloadExpiresAt())
 				and dateCompare(item.getDownloadExpiresAt(), now()) gt 0 and val(valueOrEmpty(item.getDownloadCount())) lt limit) {
-				entry.downloadUrl = application.blogHostUrl & "/api/shopDownload.cfm?t=" & item.getDownloadToken();
+				entry.downloadUrl = downloadLink(item.getDownloadToken(), application.blog.getPageLanguage());
 			}
 		}
 	}
@@ -938,14 +962,23 @@ public struct function getBought(string orderTokens="" hint="Comma separated, fr
 		entry = bought[alias];
 		result[alias] = {
 			"count": entry.count, "orders": entry.orders, "kind": entry.kind, "downloadUrl": entry.downloadUrl,
-			"dateText": dateFormat(entry.last, year(entry.last) eq year(now()) ? "mmmm d" : "mmmm d, yyyy")
+			"dateText": boughtDate(entry.last)
 		};
 	}
 	return result;
 }
 
+private string function boughtDate(required any value) output="false" hint="October 22, or October 22, 2025 when it isn't this year; in another language its own short or long date." {
+	var thisYear = year(arguments.value) eq year(now());
+	return application.blog.formatVisitorDate(arguments.value, thisYear ? "mmmm d" : "mmmm d, yyyy", thisYear ? "monthDay" : "long");
+}
+
+private string function downloadLink(required string token, required string language) output="false" hint="A download's address, with the buyer's language when it isn't the main one, for the page that says why a link no longer works." {
+	return application.blogHostUrl & "/api/shopDownload.cfm?t=" & arguments.token & (application.blog.languagesOn() and not application.blog.getTranslations().isMainCode(arguments.language) and not structIsEmpty(application.blog.getTranslations().findLanguage(arguments.language)) ? "&lang=" & arguments.language : "");
+}
+
 public struct function prepareDownload(required string token) output="false" hint="Checks a download link and counts the use. Returns { success, path, displayName, message }." {
-	var result = { success: false, path: "", displayName: "", message: "This download link isn't valid." };
+	var result = { success: false, path: "", displayName: "", message: application.blog.t("shop.error.downloadInvalid") };
 	var settings = getSettings();
 	var found = [];
 	var item = "";
@@ -961,15 +994,15 @@ public struct function prepareDownload(required string token) output="false" hin
 		item = found[1];
 		o = loadOrder(val(item.getShopOrderRef()));
 		if (isNull(o) or not listFind("paid,shipped,partlyRefunded", valueOrEmpty(o.getStatus()))) {
-			result.message = "This order was refunded, so the download is no longer available.";
+			result.message = application.blog.t("shop.error.downloadRefunded");
 			return result;
 		}
 		if (isNull(item.getDownloadExpiresAt()) or item.getDownloadExpiresAt() lt now()) {
-			result.message = "This download link has expired. Please contact us and we'll send a new one.";
+			result.message = application.blog.t("shop.error.downloadExpired");
 			return result;
 		}
 		if (val(item.getDownloadCount()) gte settings.downloadLimit) {
-			result.message = "This download link has been used #settings.downloadLimit# times, which is the limit. Please contact us if you need it again.";
+			result.message = application.blog.t("shop.error.downloadUsed", { count: settings.downloadLimit });
 			return result;
 		}
 		product = loadProduct(val(item.getProductRef()), "");
@@ -977,7 +1010,7 @@ public struct function prepareDownload(required string token) output="false" hin
 			path = getFileFolder() & product.getFileName();
 		}
 		if (not len(path) or not fileExists(path)) {
-			result.message = "The file for this download is missing. Please contact us.";
+			result.message = application.blog.t("shop.error.downloadMissing");
 			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop: the file for product #item.getProductRef()# is missing (order #item.getShopOrderRef()#).");
 			return result;
 		}
@@ -994,59 +1027,68 @@ public struct function prepareDownload(required string token) output="false" hin
 //******************************************************************************************
 
 public void function sendOrderEmails(required numeric shopOrderId) output="false" hint="The buyer's thank-you (Stripe sends the receipt) and the owner's New order email." {
-	var order = getOrder(arguments.shopOrderId);
+	// The buyer's email is in the language they ordered in (5.35); the owner's in the admin's.
+	var language = application.blog.visitorLanguage("order", arguments.shopOrderId);
+	var order = getOrder(arguments.shopOrderId, language);
 	var blogName = application.BlogDbObj.getBlogTitle();
-	var html = "";
-	var d = "";
 	if (structIsEmpty(order)) {return;}
-	html = order.itemsHtml;
-	if (arrayLen(order.downloads)) {
-		html = html & "<p><strong>Your downloads</strong> (each link works until " & encodeForHtml(order.downloads[1].expires) & "):</p><ul>";
-		for (d in order.downloads) {
-			html = html & '<li><a href="' & encodeForHtmlAttribute(d.url) & '">' & encodeForHtml(d.name) & '</a></li>';
-		}
-		html = html & "</ul>";
-	}
-	if (arrayLen(order.address)) {
-		html = html & "<p><strong>Shipping to</strong><br>" & arrayToList(arrayMap(order.address, function(x) { return encodeForHtml(x); }), "<br>") & "</p>";
-	}
 	if (isValid("email", order.email)) {
 		try {
 			sendOneEmail(
 				to = order.email,
-				subject = "Thank you for your order (" & order.orderNumber & ")",
-				title = "Thank you for your order",
-				intro = order.needsShipping ? "We've got your order and will let you know when it ships. Stripe sends your receipt separately." : "Your order is ready. Stripe sends your receipt separately.",
-				detailsHtml = html & application.members.invitationHtml(order.email)
+				subject = application.blog.t("email.orderSubject", { number: order.orderNumber }, language),
+				title = application.blog.t("email.orderTitle", {}, language),
+				intro = application.blog.t(order.needsShipping ? "email.orderWillShip" : "email.orderReady", {}, language),
+				detailsHtml = orderEmailHtml(order, true, language) & application.members.invitationHtml(order.email, language),
+				language = language
 			);
 		} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the buyer's email failed: #cfcatch.message#");}
 	}
+	order = getOrder(arguments.shopOrderId, application.blog.getAdminLanguage());
 	try {
 		sendOneEmail(
 			to = application.BlogDbObj.getBlogEmail(),
 			subject = "New order " & order.orderNumber & ": " & money(order.total, order.currency) & (order.testMode ? " (test)" : ""),
 			title = "New order " & order.orderNumber,
 			intro = encodeForHtml(len(order.name) ? order.name : order.email) & " bought from " & encodeForHtml(blogName) & (order.needsShipping ? ". It needs shipping." : "."),
-			detailsHtml = html & "<p>" & encodeForHtml(order.email) & "</p><p>Open Orders in the blog's administration to see it" & (order.needsShipping ? " and mark it as shipped" : "") & ".</p>"
+			detailsHtml = orderEmailHtml(order, true, application.blog.getAdminLanguage()) & "<p>" & encodeForHtml(order.email) & "</p><p>Open Orders in the blog's administration to see it" & (order.needsShipping ? " and mark it as shipped" : "") & ".</p>"
 		);
 	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the owner's email failed: #cfcatch.message#");}
 }
 
+private string function orderEmailHtml(required struct order, required boolean withDownloads, required string language) output="false" hint="What was ordered, the download links and the address, for an email." {
+	var html = arguments.order.itemsHtml;
+	var d = "";
+	if (arguments.withDownloads and arrayLen(arguments.order.downloads)) {
+		html = html & "<p>" & replace(encodeForHtml(application.blog.t("email.orderDownloads", { date: arguments.order.downloads[1].expires }, arguments.language)), encodeForHtml("{heading}"), "<strong>" & encodeForHtml(application.blog.t("email.orderDownloadsHeading", {}, arguments.language)) & "</strong>") & "</p><ul>";
+		for (d in arguments.order.downloads) {
+			html = html & '<li><a href="' & encodeForHtmlAttribute(d.url) & '">' & encodeForHtml(d.name) & '</a></li>';
+		}
+		html = html & "</ul>";
+	}
+	if (arrayLen(arguments.order.address)) {
+		html = html & "<p><strong>" & encodeForHtml(application.blog.t("email.orderShippingTo", {}, arguments.language)) & "</strong><br>" & arrayToList(arrayMap(arguments.order.address, function(x) { return encodeForHtml(x); }), "<br>") & "</p>";
+	}
+	return html;
+}
+
 private void function sendShippedEmail(required numeric shopOrderId) output="false" {
-	var order = getOrder(arguments.shopOrderId);
+	var language = application.blog.visitorLanguage("order", arguments.shopOrderId);
+	var order = getOrder(arguments.shopOrderId, language);
 	if (structIsEmpty(order) or not isValid("email", order.email)) {return;}
 	try {
 		sendOneEmail(
 			to = order.email,
-			subject = "Your order has shipped (" & order.orderNumber & ")",
-			title = "Your order is on its way",
-			intro = "Good news: your order has shipped.",
-			detailsHtml = order.itemsHtml & (arrayLen(order.address) ? "<p><strong>Shipping to</strong><br>" & arrayToList(arrayMap(order.address, function(x) { return encodeForHtml(x); }), "<br>") & "</p>" : "")
+			subject = application.blog.t("email.orderShippedSubject", { number: order.orderNumber }, language),
+			title = application.blog.t("email.orderShippedTitle", {}, language),
+			intro = application.blog.t("email.orderShipped", {}, language),
+			detailsHtml = orderEmailHtml(order, false, language),
+			language = language
 		);
 	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the shipped email failed: #cfcatch.message#");}
 }
 
-private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml) output="false" {
+private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml, string language="") output="false" {
 	var renderer = createObject("component", application.rendererComponentPath);
 	var utils = createObject("component", application.utilsComponentPath);
 	var emailBody = renderer.renderEmail(
@@ -1055,7 +1097,8 @@ private void function sendOneEmail(required string to, required string subject, 
 		emailDesc = arguments.intro,
 		emailBody = arguments.detailsHtml,
 		callToActionText = "",
-		callToActionLink = ""
+		callToActionLink = "",
+		language = arguments.language
 	);
 	utils.mail(to = arguments.to, subject = arguments.subject, body = emailBody, cc = "", attachmentName = "", attachmentContent = "", attachmentType = "");
 }
@@ -1103,12 +1146,13 @@ public string function orderNumber(required numeric shopOrderId) output="false" 
 	return "##" & (1000 + arguments.shopOrderId);
 }
 
-public string function statusLabel(required string status, boolean needsShipping="false", boolean shipped="false" hint="It has a ShippedAt: a partly refunded order still needs shipping (2026-10-21).") output="false" {
+public string function statusLabel(required string status, boolean needsShipping="false", boolean shipped="false" hint="It has a ShippedAt: a partly refunded order still needs shipping (2026-10-21).", string language="" hint="The buyer's language; empty is the admin's.") output="false" {
+	var said = len(arguments.language) ? arguments.language : application.blog.getAdminLanguage();
 	switch (arguments.status) {
-		case "paid": return arguments.needsShipping ? "Paid, to ship" : "Paid";
-		case "shipped": return "Shipped";
-		case "refunded": return "Refunded";
-		case "partlyRefunded": return "Partly refunded" & (arguments.needsShipping ? (arguments.shipped ? ", shipped" : ", to ship") : "");
+		case "paid": return application.blog.t(arguments.needsShipping ? "shop.statusToShip" : "shop.statusPaid", {}, said);
+		case "shipped": return application.blog.t("shop.statusShipped", {}, said);
+		case "refunded": return application.blog.t("shop.statusRefunded", {}, said);
+		case "partlyRefunded": return application.blog.t(arguments.needsShipping ? (arguments.shipped ? "shop.statusPartlyShipped" : "shop.statusPartlyToShip") : "shop.statusPartly", {}, said);
 		case "pending": return "Not paid yet";
 		case "expired": return "Not paid (closed)";
 		case "cancelled": return "Not paid (went back)";
@@ -1116,7 +1160,7 @@ public string function statusLabel(required string status, boolean needsShipping
 	return arguments.status;
 }
 
-private string function itemsTable(required struct order) output="false" hint="An order's products and amounts as a small table, for emails and windows." {
+private string function itemsTable(required struct order, required string language) output="false" hint="An order's products and amounts as a small table, for emails and windows." {
 	var o = arguments.order;
 	var html = '<table cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px">';
 	var item = "";
@@ -1124,15 +1168,15 @@ private string function itemsTable(required struct order) output="false" hint="A
 		html = html & '<tr><td>' & encodeForHtml(item.name) & (item.quantity gt 1 ? ' &times; ' & item.quantity : '') & '</td><td style="text-align:right">' & item.lineTotalText & '</td></tr>';
 	}
 	if (o.needsShipping) {
-		html = html & '<tr><td>Shipping</td><td style="text-align:right">' & (o.shipping gt 0 ? money(o.shipping, o.currency) : 'Free') & '</td></tr>';
+		html = html & '<tr><td>' & encodeForHtml(application.blog.t("shop.shipping", {}, arguments.language)) & '</td><td style="text-align:right">' & (o.shipping gt 0 ? money(o.shipping, o.currency) : encodeForHtml(application.blog.t("shop.free", {}, arguments.language))) & '</td></tr>';
 	}
 	if (o.tax gt 0) {
-		html = html & '<tr><td>Tax</td><td style="text-align:right">' & money(o.tax, o.currency) & '</td></tr>';
+		html = html & '<tr><td>' & encodeForHtml(application.blog.t("shop.tax", {}, arguments.language)) & '</td><td style="text-align:right">' & money(o.tax, o.currency) & '</td></tr>';
 	}
 	if (o.discount gt 0) {
-		html = html & '<tr><td>Discount</td><td style="text-align:right">-' & money(o.discount, o.currency) & '</td></tr>';
+		html = html & '<tr><td>' & encodeForHtml(application.blog.t("shop.discount", {}, arguments.language)) & '</td><td style="text-align:right">-' & money(o.discount, o.currency) & '</td></tr>';
 	}
-	html = html & '<tr><td style="border-top:1px solid ##ccc"><strong>Total</strong></td><td style="text-align:right;border-top:1px solid ##ccc"><strong>' & money(o.total, o.currency) & '</strong></td></tr></table>';
+	html = html & '<tr><td style="border-top:1px solid ##ccc"><strong>' & encodeForHtml(application.blog.t("shop.total", {}, arguments.language)) & '</strong></td><td style="text-align:right;border-top:1px solid ##ccc"><strong>' & money(o.total, o.currency) & '</strong></td></tr></table>';
 	return html;
 }
 
@@ -1141,7 +1185,7 @@ private array function downloadsStillWorking(required array downloads) output="f
 	var d = "";
 	var limit = getSettings().downloadLimit;
 	for (d in arguments.downloads) {
-		if (isDate(d.expires) and parseDateTime(d.expires) gte dateAdd("d", -1, now()) and d.used lt limit) {
+		if (isDate(d.expiresAt) and d.expiresAt gte dateAdd("d", -1, now()) and d.used lt limit) {
 			arrayAppend(list, { "name": d.name, "url": d.url, "expires": d.expires });
 		}
 	}

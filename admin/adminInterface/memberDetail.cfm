@@ -31,8 +31,8 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	// Booking times in the blog's own time zone, like the rest of the admin site.
 	detailMemberInBlogZone = duplicate(detailMember);
 	detailMemberInBlogZone.timeZone = application.blog.getBlogTimeZoneId();
-	detailBookings = application.members.getAccountBookings(detailMemberInBlogZone);
-	detailSignups = application.members.getAccountSignups(detailMember);
+	detailBookings = application.members.getAccountBookings(detailMemberInBlogZone, application.blog.getAdminLanguage());
+	detailSignups = application.members.getAccountSignups(detailMember, application.blog.getAdminLanguage());
 	detailSubscriptions = application.members.getAccountSubscriptions(detailMember);
 	detailDevices = detailHasAccount ? application.members.countRememberedDevices(detailMember.memberId) : 0;
 </cfscript>

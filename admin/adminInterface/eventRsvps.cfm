@@ -14,7 +14,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 	<cfexit>
 </cfif>
 <cfscript>
-	rsvpState = application.events.getRsvpState(rsvpEvent);
+	rsvpState = application.events.getRsvpState(rsvpEvent, application.blog.getAdminLanguage());
 	rsvpList = application.events.getRsvps(rsvpEvent.eventId);
 	rsvpConfirmed = 0;
 	rsvpIsPaid = rsvpEvent.price gt 0;
@@ -122,7 +122,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">When:</td>
-		<td class="#blockClass#">#encodeForHtml(application.events.whenText(rsvpEvent))#</td>
+		<td class="#blockClass#">#encodeForHtml(application.events.whenText(rsvpEvent, application.blog.getAdminLanguage()))#</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>

@@ -54,9 +54,19 @@ var galaxieShop = (function($) {
 		return $("<div/>").text(value === null || value === undefined ? "" : String(value)).html();
 	}
 
-	// A label by key, or the default given here; {name} in it is filled from values.
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them. A text that
+	// depends on a count is { one, other }.
+	function tx(key, values, english) {
+		values = values || {};
+		if (window.galaxieT && window.galaxieText && window.galaxieText[key] != null) { return window.galaxieT(key, values); }
+		if (typeof english === "object") { english = values.count === 1 ? english.one : english.other; }
+		return String(english).replace(/\{(\w+)\}/g, function(all, name) { return values[name] != null ? values[name] : all; });
+	}
+	// The same, ready to put in HTML or an attribute.
+	function txh(key, values, english) { return $("<div></div>").text(tx(key, values, english)).html().replace(/"/g, "&quot;"); }
+	// A label by key (the server sends them in the page's language), or the default given here; {name} in it is filled from values.
 	function label(key, fallback, values) {
-		var text = (labels && typeof labels[key] === "string" && labels[key]) ? labels[key] : fallback;
+		var text = (labels && typeof labels[key] === "string" && labels[key]) ? labels[key] : tx("shop." + key, {}, fallback);
 		$.each(values || {}, function(name, value) { text = text.split("{" + name + "}").join(value); });
 		return text;
 	}
@@ -122,7 +132,7 @@ var galaxieShop = (function($) {
 			}).appendTo(body);
 		}
 		if (product.shippingText) {
-			body.append($('<div class="galaxieProductNote"></div>').text(product.shippingText === "Free" ? label("freeShipping", "Free shipping") : label("shippingCost", "+ {amount} shipping", { amount: product.shippingText })));
+			body.append($('<div class="galaxieProductNote"></div>').text(product.freeShipping || product.shippingText === "Free" ? label("freeShipping", "Free shipping") : label("shippingCost", "+ {amount} shipping", { amount: product.shippingText })));
 		} else if (product.kind === "digital") {
 			body.append($('<div class="galaxieProductNote"></div>').text(label("download", "A download, emailed to you right after you pay")));
 		}
@@ -215,7 +225,7 @@ var galaxieShop = (function($) {
 		if (!button.length) {
 			button = $('<button type="button" id="galaxieCartButton" class="galaxieCartButton k-button k-primary"></button>').on("click", function() { openCart(); }).appendTo("body");
 		}
-		button.html("Cart <span class=\"galaxieCartCount k-content\">" + count + "</span>").attr("aria-label", "Your cart, " + count + (count === 1 ? " item" : " items"));
+		button.html(txh("shop.cart", {}, "Cart") + " <span class=\"galaxieCartCount k-content\">" + count + "</span>").attr("aria-label", tx("shop.cartItems", { count: count }, { one: "Your cart, {count} item", other: "Your cart, {count} items" }));
 	}
 
 	function openCart(notice) {
@@ -223,36 +233,36 @@ var galaxieShop = (function($) {
 		if (!cartWindow) {
 			var box = $('<div class="galaxieCart" role="region" aria-live="polite"></div>').appendTo("body");
 			cartWindow = box.kendoWindow({
-				title: "Your cart", modal: true, width: Math.min(420, $(window).width() - 30), visible: false,
+				title: tx("shop.yourCart", {}, "Your cart"), modal: true, width: Math.min(420, $(window).width() - 30), visible: false,
 				close: function() { this.destroy(); cartWindow = null; }
 			}).data("kendoWindow");
 		}
 		var content = cartWindow.element;
-		content.html("<p>Loading your cart...</p>");
+		content.html("<p>" + txh("shop.cartLoading", {}, "Loading your cart...") + "</p>");
 		cartWindow.center().open();
 		var cart = readCart();
 		if (!cart.length) {
 			content.empty();
 			if (notice) { content.append($('<div class="galaxieCartNotice"></div>').text(notice)); }
-			content.append($("<p></p>").text("Your cart is empty."));
+			content.append($("<p></p>").text(tx("shop.cartEmpty", {}, "Your cart is empty.")));
 			return;
 		}
 		$.ajax({ type: "post", url: proxyUrl + "?method=priceShopCart", data: { itemsJson: JSON.stringify(cart) }, dataType: "json", cache: false })
 			.done(function(result) {
-				if (!result || !result.success) { content.html("<p>Your cart couldn't be loaded. Please try again.</p>"); return; }
+				if (!result || !result.success) { content.html("<p>" + txh("shop.cartNotLoaded", {}, "Your cart couldn't be loaded. Please try again.") + "</p>"); return; }
 				// The server's checked cart is the truth: products no longer for sale drop out, quantities follow the stock.
 				writeCart(result.lines.map(function(line) { return { alias: line.alias, quantity: line.quantity }; }));
 				drawCart(content, result, notice);
 				cartWindow.center();
 			})
-			.fail(function() { content.html("<p>Your cart couldn't be loaded. Please try again.</p>"); });
+			.fail(function() { content.html("<p>" + txh("shop.cartNotLoaded", {}, "Your cart couldn't be loaded. Please try again.") + "</p>"); });
 	}
 
 	function drawCart(content, result, notice) {
 		content.empty();
 		var notices = (notice ? [notice] : []).concat(result.errors || []);
 		$.each(notices, function(i, text) { content.append($('<div class="galaxieCartNotice"></div>').text(text)); });
-		if (!result.lines.length) { content.append($("<p></p>").text("Your cart is empty.")); return; }
+		if (!result.lines.length) { content.append($("<p></p>").text(tx("shop.cartEmpty", {}, "Your cart is empty."))); return; }
 		// The lines are blocks, white and gray in turn (galaxieBlocks in blogContentCss.cfm, 2026-10-22).
 		var lines = $('<div class="galaxieBlocks"></div>').appendTo(content);
 		$.each(result.lines, function(i, line) {
@@ -263,13 +273,13 @@ var galaxieShop = (function($) {
 			middle.append($("<div></div>").text(line.name));
 			var controls = $('<div class="galaxieCartQty"></div>').appendTo(middle);
 			if (line.kind !== "digital") {
-				$('<button type="button" class="k-button" aria-label="One fewer">-</button>').on("click", function() { changeQuantity(line.alias, -1); }).appendTo(controls);
+				$('<button type="button" class="k-button">-</button>').attr("aria-label", tx("shop.oneFewer", {}, "One fewer")).on("click", function() { changeQuantity(line.alias, -1); }).appendTo(controls);
 				controls.append($("<span></span>").text(line.quantity));
-				$('<button type="button" class="k-button" aria-label="One more">+</button>').on("click", function() { changeQuantity(line.alias, 1); }).appendTo(controls);
+				$('<button type="button" class="k-button">+</button>').attr("aria-label", tx("shop.oneMore", {}, "One more")).on("click", function() { changeQuantity(line.alias, 1); }).appendTo(controls);
 			} else {
-				controls.append($("<span></span>").text("Download"));
+				controls.append($("<span></span>").text(tx("shop.downloadWord", {}, "Download")));
 			}
-			$('<button type="button" class="galaxieCartLink">Remove</button>').on("click", function() { changeQuantity(line.alias, -1000); }).appendTo(controls);
+			$('<button type="button" class="galaxieCartLink"></button>').text(tx("shop.remove", {}, "Remove")).on("click", function() { changeQuantity(line.alias, -1000); }).appendTo(controls);
 			row.append($("<b></b>").text(line.lineTotalText));
 		});
 		var sums = $('<div class="galaxieCartSums"></div>').appendTo(content);
@@ -277,16 +287,16 @@ var galaxieShop = (function($) {
 			var row = $("<div></div>").appendTo(sums);
 			row.append($(strong ? "<b></b>" : "<span></span>").text(label)).append($(strong ? "<b></b>" : "<span></span>").text(value));
 		}
-		sum("Products", result.subtotalText);
-		if (result.needsShipping) { sum("Shipping", result.shippingText); }
-		if (result.taxText) { sum(result.taxLabel || "Tax", result.taxText); }
-		sum("Total", result.totalText, true);
+		sum(tx("shop.products", {}, "Products"), result.subtotalText);
+		if (result.needsShipping) { sum(tx("shop.shipping", {}, "Shipping"), result.shippingText); }
+		if (result.taxText) { sum(result.taxLabel || tx("shop.tax", {}, "Tax"), result.taxText); }
+		sum(tx("shop.total", {}, "Total"), result.totalText, true);
 		if (!result.open) {
-			content.append($("<p></p>").text("The shop is closed right now, so checking out isn't possible. Your cart will keep."));
+			content.append($("<p></p>").text(tx("shop.closedCart", {}, "The shop is closed right now, so checking out isn't possible. Your cart will keep.")));
 			return;
 		}
-		content.append($("<p></p>").text("You pay on Stripe's secure page" + (result.needsShipping ? ", and give your shipping address there." : ".")));
-		$('<button type="button" class="k-button k-primary galaxieCartCheckout">Check out</button>').on("click", function() { checkout($(this)); }).appendTo(content);
+		content.append($("<p></p>").text(result.needsShipping ? tx("shop.stripeShipping", {}, "You pay on Stripe's secure page, and give your shipping address there.") : tx("shop.stripe", {}, "You pay on Stripe's secure page.")));
+		$('<button type="button" class="k-button k-primary galaxieCartCheckout"></button>').text(tx("shop.checkOut", {}, "Check out")).on("click", function() { checkout($(this)); }).appendTo(content);
 	}
 
 	function changeQuantity(alias, change) {
@@ -299,16 +309,16 @@ var galaxieShop = (function($) {
 	}
 
 	function checkout(button) {
-		button.prop("disabled", true).text("Opening the secure checkout...");
+		button.prop("disabled", true).text(tx("shop.openingCheckout", {}, "Opening the secure checkout..."));
 		$.ajax({ type: "post", url: proxyUrl + "?method=startShopCheckout", data: { itemsJson: JSON.stringify(readCart()), returnUrl: window.location.href }, dataType: "json", cache: false })
 			.done(function(result) {
 				if (result && result.success && result.checkoutUrl) {
 					window.location.href = result.checkoutUrl;
 				} else {
-					openCart((result && result.message) || "The checkout couldn't be opened. Please try again.");
+					openCart((result && result.message) || tx("shop.checkoutFailed", {}, "The checkout couldn't be opened. Please try again."));
 				}
 			})
-			.fail(function() { openCart("The checkout couldn't be opened. Please try again."); });
+			.fail(function() { openCart(tx("shop.checkoutFailed", {}, "The checkout couldn't be opened. Please try again.")); });
 	}
 
 	// ---------- Back from Stripe: ?shopCheckout=<session> after paying, ?shopCancelled=<token> after going back
@@ -321,12 +331,12 @@ var galaxieShop = (function($) {
 		}
 		if (params.cancelled) {
 			$.ajax({ type: "post", url: proxyUrl + "?method=cancelShopCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
-				.always(function() { openCart("You didn't pay, so nothing was ordered. Your cart is still here."); });
+				.always(function() { openCart(tx("shop.notPaid", {}, "You didn't pay, so nothing was ordered. Your cart is still here.")); });
 			return;
 		}
 		var box = $('<div class="galaxieShopThanks" role="status" aria-live="polite"></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your order", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
-		box.html("<p>Checking your payment...</p>");
+		var dialog = box.kendoWindow({ title: tx("shop.yourOrder", {}, "Your order"), modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		box.html("<p>" + txh("shop.checkingPayment", {}, "Checking your payment...") + "</p>");
 		dialog.center().open();
 		var tries = 0;
 		(function check() {
@@ -343,16 +353,16 @@ var galaxieShop = (function($) {
 						var row = function() { return $('<div class="galaxieBlock"></div>').addClass(rows.children().length % 2 ? "k-alt" : "k-content").appendTo(rows); };
 						var first = row();
 						first.append($("<h3></h3>").text(label("thanksHeading", "Thank you!")));
-						first.append($("<p></p>").text(label("paid", "Your order is paid. A receipt is on its way to {email}.", { email: result.email || "your email address" })));
+						first.append($("<p></p>").text(label("paid", "Your order is paid. A receipt is on its way to {email}.", { email: result.email || tx("shop.yourEmail", {}, "your email address") })));
 						// The server builds this table from the order and escapes every name in it (Shop.cfc itemsTable).
 						row().append(result.itemsHtml || "");
 						if (result.downloads && result.downloads.length) {
 							var downloads = row();
-							downloads.append($("<h4></h4>").text(result.downloads.length === 1 ? "Your download" : "Your downloads"));
+							downloads.append($("<h4></h4>").text(tx("shop.yourDownloads", { count: result.downloads.length }, { one: "Your download", other: "Your downloads" })));
 							$.each(result.downloads, function(i, d) {
 								var p = $("<p></p>").appendTo(downloads);
 								p.append($("<a></a>").attr("href", d.url).text(d.name));
-								if (d.expires) { p.append($("<span></span>").text(" (works until " + d.expires + ")")); }
+								if (d.expires) { p.append($("<span></span>").text(" " + tx("shop.worksUntil", { date: d.expires }, "(works until {date})"))); }
 							});
 						}
 						if (result.needsShipping) { row().append($("<p></p>").text(label("ships", "We'll email you when it ships."))); }
@@ -365,11 +375,11 @@ var galaxieShop = (function($) {
 									account.append($("<p></p>").text(label("saved", "This order is saved in your account.") + " ").append(
 										$('<a href="javascript:void(0)"></a>').text(label("ordersLink", "See your orders")).on("click", function() { dialog.close(); galaxieMembers.openAccount(); })));
 								} else {
-									account.append($("<p></p>").text(label("join", "Make a free account with {email} to see this order, and anything you buy later, from any device.", { email: result.email || "your email address" })));
+									account.append($("<p></p>").text(label("join", "Make a free account with {email} to see this order, and anything you buy later, from any device.", { email: result.email || tx("shop.yourEmail", {}, "your email address") })));
 									account.append($("<p></p>").append(
 										$('<button type="button" class="k-button k-primary"></button>').text(label("joinButton", "Create your account")).on("click", function() {
 											dialog.close();
-											galaxieMembers.openSignIn("Create your account to see your orders in one place. We'll email you a link that signs you in: no password needed.", result.email || "");
+											galaxieMembers.openSignIn(tx("shop.createAccount", {}, "Create your account to see your orders in one place. We'll email you a link that signs you in: no password needed."), result.email || "");
 										})));
 								}
 								dialog.center();
@@ -379,11 +389,11 @@ var galaxieShop = (function($) {
 					} else if (tries < 10) {
 						setTimeout(check, 2000);
 					} else {
-						box.html("<h3>Thank you</h3><p>Your payment is being confirmed. Your receipt is on its way by email; if it hasn't arrived in a few minutes, please check your spam folder.</p>");
+						box.html("<h3>" + txh("shop.thanks", {}, "Thank you") + "</h3><p>" + txh("shop.beingConfirmed", {}, "Your payment is being confirmed. Your receipt is on its way by email; if it hasn't arrived in a few minutes, please check your spam folder.") + "</p>");
 						dialog.center();
 					}
 				})
-				.fail(function() { box.html("<h3>Thank you</h3><p>Your receipt is on its way by email.</p>"); });
+				.fail(function() { box.html("<h3>" + txh("shop.thanks", {}, "Thank you") + "</h3><p>" + txh("shop.receiptComing", {}, "Your receipt is on its way by email.") + "</p>"); });
 		})();
 	}
 

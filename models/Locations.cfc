@@ -189,7 +189,7 @@ component displayName="Locations" output="false" hint="Where bookings (and later
 		}
 	}
 
-	public string function getDetailsHtml(required struct location) output="false"
+	public string function getDetailsHtml(required struct location, string language="" hint="The visitor's; empty is the page's.") output="false"
 			hint="The details for this way to meet, as HTML for a confirmation page or email: the address and a map link, the meeting link, or the phone arrangement, then the instructions. Every value is encoded here." {
 		var l = arguments.location;
 		var html = "";
@@ -197,22 +197,22 @@ component displayName="Locations" output="false" hint="Where bookings (and later
 		switch (l.kind) {
 			case "online":
 				if (l.onlineLinkMode eq "later") {
-					html = "<p>Online. The meeting link will be emailed to you before the meeting.</p>";
+					html = "<p>" & encodeForHtml(application.blog.t("location.onlineLater", {}, arguments.language)) & "</p>";
 				} else {
-					html = '<p>Online: <a href="' & encodeForHtmlAttribute(l.onlineUrl) & '">' & encodeForHtml(l.onlineUrl) & '</a></p>';
+					html = '<p>' & replace(encodeForHtml(application.blog.t("location.online", {}, arguments.language)), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(l.onlineUrl) & '">' & encodeForHtml(l.onlineUrl) & '</a>') & '</p>';
 				}
 				break;
 			case "phone":
 				if (l.phoneDirection eq "youCall") {
-					html = '<p>By phone: please call <a href="tel:' & encodeForHtmlAttribute(reReplace(l.phoneNumber, "[^0-9+]", "", "all")) & '">' & encodeForHtml(l.phoneNumber) & '</a> at the time of your booking.</p>';
+					html = '<p>' & replace(encodeForHtml(application.blog.t("location.youCall", {}, arguments.language)), encodeForHtml("{phone}"), '<a href="tel:' & encodeForHtmlAttribute(reReplace(l.phoneNumber, "[^0-9+]", "", "all")) & '">' & encodeForHtml(l.phoneNumber) & '</a>') & '</p>';
 				} else {
-					html = "<p>By phone: we'll call you at the number you gave.</p>";
+					html = "<p>" & encodeForHtml(application.blog.t("location.weCall", {}, arguments.language)) & "</p>";
 				}
 				break;
 			default:
 				html = "<p>" & (len(l.venueName) ? "<b>" & encodeForHtml(l.venueName) & "</b><br/>" : "") & encodeLines(l.address) & "</p>";
 				if (len(mapUrl)) {
-					html = html & '<p><a href="' & encodeForHtmlAttribute(mapUrl) & '">Open in maps</a></p>';
+					html = html & '<p><a href="' & encodeForHtmlAttribute(mapUrl) & '">' & encodeForHtml(application.blog.t("location.maps", {}, arguments.language)) & '</a></p>';
 				}
 		}
 		if (len(l.instructions)) {

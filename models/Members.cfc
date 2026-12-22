@@ -79,19 +79,19 @@ public struct function requestSignIn(required string email, string returnUrl="" 
 	var entity = "";
 	var member = "";
 	if (not isEnabled()) {
-		result.message = "Member accounts aren't available on this site.";
+		result.message = application.blog.t("signin.error.unavailable");
 		return result;
 	}
 	if (not len(address) or len(address) gt 255 or not isValid("email", address)) {
-		result.message = "Please enter a valid email address.";
+		result.message = application.blog.t("signin.error.email");
 		return result;
 	}
 	if (not allowRequest(address, arguments.ipAddress)) {
-		result.message = "Too many sign-in emails were asked for. Please wait a few minutes and try again.";
+		result.message = application.blog.t("signin.error.tooMany");
 		return result;
 	}
 	result.success = true;
-	result.message = "If that address can be used here, a sign-in link is on its way. It works once, for #variables.linkMinutes# minutes.";
+	result.message = application.blog.t("signin.error.sentMinutes", { minutes: variables.linkMinutes });
 	// A blocked member gets the same reply but no email.
 	member = findMemberByEmail(address);
 	if (isStruct(member) and member.status eq "blocked") {
@@ -117,13 +117,13 @@ public struct function requestSignIn(required string email, string returnUrl="" 
 	} catch (any cfcatch) {
 		cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The sign-in email couldn't be sent: #cfcatch.message#");
 		result.success = false;
-		result.message = "The sign-in email couldn't be sent. Please try again later.";
+		result.message = application.blog.t("signin.error.notSent");
 	}
 	return result;
 }
 
 public struct function completeSignIn(required string token, boolean remember="false", string userAgent="") output="false" hint="Uses an emailed sign-in token: signs the visitor in (making their account on the first sign-in). Returns { success, message, member }." {
-	var result = { success: false, message: "This sign-in link has expired or was already used. Please ask for a new one.", member: {} };
+	var result = { success: false, message: application.blog.t("signin.error.expired"), member: {} };
 	var found = [];
 	var loginToken = "";
 	var address = "";
@@ -161,7 +161,7 @@ public struct function completeSignIn(required string token, boolean remember="f
 		}
 		if (valueOrEmpty(entity.getStatus()) eq "blocked") {
 			entitySave(entity);
-			result.message = "This account can't be used. Please contact the site's owner.";
+			result.message = application.blog.t("signin.error.blocked");
 			return result;
 		}
 		// Clicking the link proves the address is theirs.
@@ -202,11 +202,11 @@ public struct function signInWithAccount(required string provider hint="google, 
 	var entity = "";
 	var isNewLink = false;
 	if (not isEnabled()) {
-		result.message = "Member accounts aren't available on this site.";
+		result.message = application.blog.t("signin.error.unavailable");
 		return result;
 	}
 	if (not len(arguments.subject) or len(arguments.subject) gt 255) {
-		result.message = arguments.providerLabel & " didn't sign you in. Please try again, or use the emailed link.";
+		result.message = application.blog.t("signin.error.provider", { provider: arguments.providerLabel });
 		return result;
 	}
 	ensureIdentityTable();
@@ -233,13 +233,13 @@ public struct function signInWithAccount(required string provider hint="google, 
 		if (not isObject(entity)) {
 			if (not len(address) or len(address) gt 255 or not isValid("email", address)) {
 				transactionRollback();
-				result.message = arguments.providerLabel & " didn't share an email address with this site, so it can't be used to sign in here. Please use the emailed link.";
+				result.message = application.blog.t("signin.error.noEmail", { provider: arguments.providerLabel });
 				return result;
 			}
 			// An email nobody checked could be anyone's: it neither makes a member nor links to one.
 			if (not arguments.emailVerified) {
 				transactionRollback();
-				result.message = arguments.providerLabel & " couldn't confirm that " & address & " is your email address, so it can't be used to sign in here yet. Please use the emailed link.";
+				result.message = application.blog.t("signin.error.unconfirmedEmail", { provider: arguments.providerLabel, email: address });
 				return result;
 			}
 			found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address });
@@ -259,7 +259,7 @@ public struct function signInWithAccount(required string provider hint="google, 
 		}
 		if (valueOrEmpty(entity.getStatus()) eq "blocked") {
 			transactionRollback();
-			result.message = "This account can't be used. Please contact the site's owner.";
+			result.message = application.blog.t("signin.error.blocked");
 			return result;
 		}
 		if (isNewLink) {
@@ -341,7 +341,7 @@ private void function ensureWaitingTable() output="false" hint="Creates the Memb
 }
 
 private struct function requestAccountLink(required string provider, required string providerLabel, required string subject, required string email hint="Lower case, already checked to look like an address.", string returnUrl="", string ipAddress="", string name="" hint="Their name at the service, for a new member.", struct details={} hint="What the service said about them, for when the link is used.") output="false" hint="Emails a one-time link to the address a service gave, to prove it before the account is linked. Returns { success: false, pending: true, message }: nobody is signed in yet." {
-	var result = { success: false, pending: true, message: "To finish signing in with #arguments.providerLabel#, click the link we've just emailed to #arguments.email#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes." };
+	var result = { success: false, pending: true, message: application.blog.t("signin.error.finishByEmail", { provider: arguments.providerLabel, email: arguments.email, minutes: variables.linkMinutes }) };
 	var member = findMemberByEmail(arguments.email);
 	var token = "";
 	var entity = "";
@@ -350,7 +350,7 @@ private struct function requestAccountLink(required string provider, required st
 		return result;
 	}
 	if (not allowRequest(arguments.email, arguments.ipAddress)) {
-		return { success: false, pending: false, message: "Too many sign-in emails were asked for. Please wait a few minutes and try again." };
+		return { success: false, pending: false, message: application.blog.t("signin.error.tooMany") };
 	}
 	ensureWaitingTable();
 	token = newToken();
@@ -379,7 +379,7 @@ private struct function requestAccountLink(required string provider, required st
 		sendAccountLinkEmail(arguments.email, signInLink(token, arguments.returnUrl), arguments.providerLabel);
 	} catch (any cfcatch) {
 		cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The #arguments.providerLabel# confirm email couldn't be sent: #cfcatch.message#");
-		return { success: false, pending: false, message: "The email couldn't be sent. Please try again later, or use the emailed link." };
+		return { success: false, pending: false, message: application.blog.t("signin.error.emailNotSent") };
 	}
 	return result;
 }
@@ -710,7 +710,7 @@ public struct function signInWithPasskey(required struct data, boolean remember=
 	var checked = "";
 	var entity = "";
 	if (not isEnabled()) {
-		result.message = "Member accounts aren't turned on.";
+		result.message = application.blog.t("signin.error.notOn");
 		return result;
 	}
 	checked = passkeys().verifySignIn("member", arguments.data);
@@ -722,7 +722,7 @@ public struct function signInWithPasskey(required struct data, boolean remember=
 		entity = ormExecuteQuery("FROM BlogMember WHERE MemberId = :id AND BlogRef = :blogId", { id = javacast("int", checked.ownerId), blogId = javacast("int", application.BlogDbObj.getBlogId()) }, true);
 		if (isNull(entity) or valueOrEmpty(entity.getStatus()) eq "blocked") {
 			transactionRollback();
-			result.message = "This account can't be used. Please contact the site's owner.";
+			result.message = application.blog.t("signin.error.blocked");
 			return result;
 		}
 		entity.setLastSeen(now());
@@ -861,14 +861,14 @@ public struct function saveProfile(required string name, required string phone, 
 	var entity = "";
 	var zone = trim(arguments.timeZone);
 	if (structIsEmpty(member)) {
-		arrayAppend(result.errors, "Please sign in again.");
+		arrayAppend(result.errors, application.blog.t("signin.again"));
 		return result;
 	}
-	if (len(trim(arguments.name)) gt 125) {arrayAppend(result.errors, "The name is too long.");}
+	if (len(trim(arguments.name)) gt 125) {arrayAppend(result.errors, application.blog.t("account.error.nameLong"));}
 	if (len(trim(arguments.phone)) gt 50 or (len(trim(arguments.phone)) and not reFind("^[0-9+()\-. ]+$", trim(arguments.phone)))) {
-		arrayAppend(result.errors, "Please enter a phone number with digits, spaces and + ( ) - . only.");
+		arrayAppend(result.errors, application.blog.t("account.error.phone"));
 	}
-	if (len(zone) and not isValidTimeZone(zone)) {arrayAppend(result.errors, "Please choose a time zone from the list.");}
+	if (len(zone) and not isValidTimeZone(zone)) {arrayAppend(result.errors, application.blog.t("account.error.timeZone"));}
 	if (arrayLen(result.errors)) {
 		return result;
 	}
@@ -903,13 +903,14 @@ public void function signOut(boolean everywhere="false") output="false" hint="Si
 // 	address they proved is theirs by signing in), so things done before the account existed show up too.
 // *********************************************************************************************************************
 
-public array function getAccountBookings(required struct member) output="false" hint="The member's bookings, newest first: [{ typeName, when, upcoming, status, statusText, location, paid, stillToPay, refunded, manageToken (when it can still be changed), payToken (when the rest can be paid online) }]." {
+public array function getAccountBookings(required struct member, string language="" hint="Empty is the page's; the admin passes its own.") output="false" hint="The member's bookings, newest first: [{ typeName, when, upcoming, status, statusText, location, paid, stillToPay, refunded, manageToken (when it can still be changed), payToken (when the rest can be paid online) }]." {
 	var rows = queryExecute("SELECT BookingId FROM Booking WHERE BlogRef = :blogId AND LOWER(Email) = :email AND Status NOT IN ('held', 'expired') ORDER BY StartUtc DESC",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, email = { value = lCase(arguments.member.email), cfsqltype = "cf_sql_varchar" } });
 	var list = [];
 	var b = {};
 	var zone = "";
-	var statusText = { "pending": "Waiting for approval", "confirmed": "Confirmed", "cancelled": "Cancelled", "completed": "Completed", "noShow": "Missed" };
+	var said = len(arguments.language) ? arguments.language : application.blog.getPageLanguage();
+	var statusText = { "pending": application.blog.t("booking.statusPending", {}, said), "confirmed": application.blog.t("booking.statusConfirmed", {}, said), "cancelled": application.blog.t("booking.statusCancelled", {}, said), "completed": application.blog.t("booking.statusCompleted", {}, said), "noShow": application.blog.t("booking.statusMissed", {}, said) };
 	var nowInstant = createObject("java", "java.time.Instant").now();
 	var upcoming = false;
 	cfloop(query="rows") {
@@ -922,8 +923,8 @@ public array function getAccountBookings(required struct member) output="false" 
 		} catch (any cfcatch) {upcoming = false;}
 		arrayAppend(list, {
 			"bookingId": b.bookingId,
-			"typeName": structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name,
-			"when": application.bookings.formatInZone(b.startUtc, zone),
+			"typeName": structIsEmpty(b.bookingType) ? application.blog.t("booking.booking", {}, said) : b.bookingType.name,
+			"when": application.bookings.formatInZone(b.startUtc, zone, said),
 			"upcoming": upcoming,
 			"status": b.status,
 			"statusText": structKeyExists(statusText, b.status) ? statusText[b.status] : b.status,
@@ -938,7 +939,7 @@ public array function getAccountBookings(required struct member) output="false" 
 	return list;
 }
 
-public array function getAccountSignups(required struct member) output="false" hint="The member's form sign-ups, newest first (not the questions answered when booking, which belong to the booking): [{ formTitle, postTitle, postUrl, date, event }]. For an event RSVP, event is { when, people, status, canCancel, token } - the token is their own cancel link's, so My account can cancel through cancelManagedRsvp." {
+public array function getAccountSignups(required struct member, string language="" hint="Empty is the page's; the admin passes its own.") output="false" hint="The member's form sign-ups, newest first (not the questions answered when booking, which belong to the booking): [{ formTitle, postTitle, postUrl, date, event }]. For an event RSVP, event is { when, people, status, canCancel, token } - the token is their own cancel link's, so My account can cancel through cancelManagedRsvp." {
 	var rows = queryExecute("
 		SELECT s.WebFormSubmissionId, s.Created, s.PostRef, s.EventRef, w.Title AS FormTitle, p.Title AS PostTitle
 		FROM WebFormSubmission s
@@ -957,7 +958,7 @@ public array function getAccountSignups(required struct member) output="false" h
 		if (val(rows.EventRef) gt 0 and structKeyExists(application, "events")) {
 			rsvp = application.events.getRsvp(submissionId = rows.WebFormSubmissionId);
 			if (not structIsEmpty(rsvp) and not structIsEmpty(rsvp.ev)) {
-				eventInfo = { "when": application.events.whenText(rsvp.ev), "people": rsvp.partySize, "how": structIsEmpty(rsvp.location) ? "" : rsvp.location.label, "status": rsvp.status, "canCancel": rsvp.canCancel, "token": rsvp.canCancel ? rsvp.manageToken : "", "paid": rsvp.amountPaid gt 0 ? application.payments.formatMoney(rsvp.amountPaid) : "" };
+				eventInfo = { "when": application.events.whenText(rsvp.ev, arguments.language), "people": rsvp.partySize, "how": structIsEmpty(rsvp.location) ? "" : rsvp.location.label, "status": rsvp.status, "canCancel": rsvp.canCancel, "token": rsvp.canCancel ? rsvp.manageToken : "", "paid": rsvp.amountPaid gt 0 ? application.payments.formatMoney(rsvp.amountPaid) : "" };
 			}
 		}
 		arrayAppend(list, {
@@ -965,7 +966,7 @@ public array function getAccountSignups(required struct member) output="false" h
 			"formTitle": rows.FormTitle,
 			"postTitle": isNull(rows.PostTitle) ? "" : rows.PostTitle,
 			"postUrl": val(rows.PostRef) gt 0 and len(rows.PostTitle) ? application.blog.posts.getPostUrlByPostId(rows.PostRef) : "",
-			"date": isDate(rows.Created) ? application.blog.formatPageDate(rows.Created, "long") : ""
+			"date": isDate(rows.Created) ? application.blog.formatPageDate(rows.Created, "long", arguments.language) : ""
 		});
 	}
 	return list;
@@ -1225,10 +1226,10 @@ public struct function deleteAccount(required string confirmEmail hint="The memb
 	var member = getCurrentMember();
 	var params = {};
 	if (structIsEmpty(member)) {
-		return { success: false, message: "Please sign in again." };
+		return { success: false, message: application.blog.t("signin.again") };
 	}
 	if (lCase(trim(arguments.confirmEmail)) neq lCase(member.email)) {
-		return { success: false, message: "Type your email address exactly as it's shown to confirm." };
+		return { success: false, message: application.blog.t("account.error.confirmEmail") };
 	}
 	removeMember(member.memberId, member.email, arguments.stopEmails);
 	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #member.memberId# deleted their account.");
@@ -1471,12 +1472,13 @@ public struct function getPersonForAdmin(required string email) output="false" h
 	return found;
 }
 
-public string function invitationHtml(required string email) output="false" hint="The 'create your account' line for a booking or event sign-up confirmation email (2026-10-17, owner: invite, don't create accounts behind people's backs). Empty when member accounts are off or the address already has an account. The link opens the site's sign-in window with the address filled in (assets/js/members.js reads memberJoin from the part of the link after the hash sign); that part isn't sent to the server, kept in its logs or seen by analytics." {
+public string function invitationHtml(required string email, string language="" hint="The email's; empty is the page's.") output="false" hint="The 'create your account' line for a booking or event sign-up confirmation email (2026-10-17, owner: invite, don't create accounts behind people's backs). Empty when member accounts are off or the address already has an account. The link opens the site's sign-in window with the address filled in (assets/js/members.js reads memberJoin from the part of the link after the hash sign); that part isn't sent to the server, kept in its logs or seen by analytics." {
 	var key = lCase(trim(arguments.email));
 	if (not len(key) or not isValid("email", key) or not isEnabled() or isStruct(findMemberByEmail(key))) {
 		return "";
 	}
-	return '<p style="clear: both;">See all your bookings and sign-ups in one place: <a href="' & encodeForHtmlAttribute(application.blogHostUrl & "/##memberJoin=" & urlEncodedFormat(key)) & '">create your account</a>. No password needed.</p>';
+	var home = application.blog.languagesOn() and len(arguments.language) and len(application.blog.getTranslations().prefixFor(arguments.language)) ? application.blog.getHomeLink(arguments.language) : application.blogHostUrl & "/";
+	return '<p style="clear: both;">' & replace(encodeForHtml(application.blog.t("email.createAccount", {}, arguments.language)), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(home & "##memberJoin=" & urlEncodedFormat(key)) & '">' & encodeForHtml(application.blog.t("email.createAccountLink", {}, arguments.language)) & '</a>') & '</p>';
 }
 
 public array function getDeleteBlockers(required string email) output="false" hint="What stops a person being deleted from Members (2026-10-17, owner): an upcoming booking, a place at an upcoming event, or an event they host. Each is a sentence saying what to do first; an empty array means they can be deleted." {
@@ -1489,7 +1491,7 @@ public array function getDeleteBlockers(required string email) output="false" hi
 	var hosted = [];
 	var title = "";
 	// Upcoming bookings still on
-	for (b in getAccountBookings({ email: key, timeZone: application.blog.getBlogTimeZoneId() })) {
+	for (b in getAccountBookings({ email: key, timeZone: application.blog.getBlogTimeZoneId() }, application.blog.getAdminLanguage())) {
 		if (b.upcoming and listFind("confirmed,pending", b.status)) {
 			arrayAppend(blockers, "They have a booking on " & b.when & ". Cancel it first (open it under Bookings on their page).");
 		}

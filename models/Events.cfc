@@ -115,6 +115,30 @@ public array function getLocationIds(required numeric postId) output="false" hin
 	return ids;
 }
 
+/* The language of what is written here (5.35): the page's, or another for an email that something else sends (Stripe's webhook,
+the owner). inLanguage() sets it while its work runs, in the request, so visitors at the same time don't share it. */
+private string function language() output="false" {
+	return len(request.galaxieEventLanguage ?: "") ? request.galaxieEventLanguage : application.blog.getPageLanguage();
+}
+
+private string function said(required string key, struct values={}) output="false" hint="The text for a key (lang/<code>/public.json) in that language." {
+	return application.blog.t(arguments.key, arguments.values, language());
+}
+
+private string function written(required any moment, required string pattern) output="false" hint="A date and time for people, in that language. formatter() is for calendar files and addresses." {
+	return application.blog.formatZoned(arguments.moment, arguments.pattern, language());
+}
+
+private any function inLanguage(required string code, required any work) output="false" {
+	var before = request.galaxieEventLanguage ?: "";
+	request.galaxieEventLanguage = arguments.code;
+	try {
+		return arguments.work();
+	} finally {
+		request.galaxieEventLanguage = before;
+	}
+}
+
 public array function getStatuses() output="false" {
 	return [ { value: "scheduled", label: "Scheduled" }, { value: "postponed", label: "Postponed" }, { value: "cancelled", label: "Cancelled" } ];
 }
@@ -377,30 +401,34 @@ private boolean function isTrue(value, boolean defaultValue="false") output="fal
 	// can't both take the last place. Cancelled sign-ups stay (shown as cancelled) and free their places. No waitlist.
 // *********************************************************************************************************************
 
-public struct function getRsvpState(required struct ev) output="false" hint="Whether sign-ups are open right now: { open, message (why not, for the visitor), capacity (0 = no limit), taken (people), placesLeft (-1 = no limit), maxParty (the most one sign-up may bring) }." {
+public struct function getRsvpState(required struct ev, string language="" hint="For the messages; empty is the page's.") output="false" hint="Whether sign-ups are open right now: { open, message (why not, for the visitor), capacity (0 = no limit), taken (people), placesLeft (-1 = no limit), maxParty (the most one sign-up may bring) }." {
 	var state = { open: false, message: "", capacity: arguments.ev.capacity, taken: 0, placesLeft: -1, maxParty: 1, paid: false, priceText: "" };
+	var about = arguments.ev;
+	if (len(arguments.language)) {
+		return inLanguage(arguments.language, function() { return getRsvpState(about); });
+	}
 	if (arguments.ev.webFormId lte 0) {
 		return state;
 	}
 	// Paid (2026-10-15): only while Stripe is set up; otherwise sign-ups pause rather than go through unpaid.
 	if (arguments.ev.price gt 0) {
 		state.paid = true;
-		state.priceText = application.payments.formatMoney(arguments.ev.price) & " per person, paid online when you sign up." & (arguments.ev.refundHours gt 0 ? " Cancel at least " & refundWindowText(arguments.ev.refundHours) & " before the start for a full refund." : "");
+		state.priceText = said("events.priceOnline", { price: application.payments.formatMoney(arguments.ev.price) }) & (arguments.ev.refundHours gt 0 ? " " & said("events.refundRule", { time: refundWindowText(arguments.ev.refundHours) }) : "");
 	}
 	state.taken = getPlacesTaken(arguments.ev.eventId);
 	if (arguments.ev.capacity gt 0) {
 		state.placesLeft = max(arguments.ev.capacity - state.taken, 0);
 	}
 	if (arguments.ev.status eq "cancelled") {
-		state.message = "This event is cancelled.";
+		state.message = said("events.isCancelled");
 	} else if (arguments.ev.status eq "postponed") {
-		state.message = "Sign-ups are paused while the event is postponed.";
+		state.message = said("events.paused");
 	} else if (not createObject("java", "java.time.Instant").now().isBefore(createObject("java", "java.time.Instant").parse(getRsvpCloseUtc(arguments.ev)))) {
-		state.message = "Sign-ups are closed.";
+		state.message = said("forms.closed");
 	} else if (state.placesLeft eq 0) {
-		state.message = "This event is full.";
+		state.message = said("events.full");
 	} else if (state.paid and not application.payments.getStatus().ready) {
-		state.message = "Sign-ups are paused for the moment. Please check back soon.";
+		state.message = said("events.pausedNow");
 	} else {
 		state.open = true;
 		state.maxParty = arguments.ev.askPartySize ? arguments.ev.maxPartySize : 1;
@@ -445,7 +473,7 @@ public struct function checkRsvp(required struct ev, required string email, part
 	// How many
 	if (arguments.ev.askPartySize) {
 		if (not isValid("integer", arguments.partySize) or arguments.partySize lt 1 or arguments.partySize gt arguments.ev.maxPartySize) {
-			result.errors[ "rsvpPartySize" ] = "Please choose how many people are coming.";
+			result.errors[ "rsvpPartySize" ] = said("events.error.howMany");
 		} else {
 			result.partySize = int(arguments.partySize);
 		}
@@ -457,18 +485,18 @@ public struct function checkRsvp(required struct ev, required string email, part
 		if (isValid("integer", arguments.locationOptionId) and arrayFind(arguments.ev.locationIds, int(arguments.locationOptionId))) {
 			result.locationOptionId = int(arguments.locationOptionId);
 		} else {
-			result.errors[ "rsvpLocation" ] = "Please choose how you'll attend.";
+			result.errors[ "rsvpLocation" ] = said("events.error.howAttend");
 		}
 	}
 	if (not structIsEmpty(result.errors)) {
 		return result;
 	}
 	if (isSignedUp(arguments.ev.eventId, arguments.email)) {
-		result.message = "You're already signed up - use the link in your confirmation email to cancel." & (arguments.ev.price gt 0 ? " If you just left the payment page, please wait a few minutes and try again." : "");
+		result.message = said("events.error.already") & (arguments.ev.price gt 0 ? " " & said("events.error.alreadyPaying") : "");
 		return result;
 	}
 	if (state.placesLeft gte 0 and result.partySize gt state.placesLeft) {
-		result.message = state.placesLeft eq 1 ? "Sorry, only 1 place is left." : "Sorry, only #state.placesLeft# places are left.";
+		result.message = said("events.error.onlyLeft", { count: state.placesLeft });
 		return result;
 	}
 	result.valid = true;
@@ -482,14 +510,14 @@ public string function renderRsvpExtrasHtml(required struct ev, required struct 
 	var errorDiv = "";
 	if (arguments.ev.askPartySize and arguments.state.maxParty gt 1) {
 		errorDiv = '<div class="galaxieWebFormError k-widget k-tooltip k-tooltip-validation k-invalid-msg" id="' & arguments.idPrefix & 'rsvpPartySize_error" role="alert" hidden="hidden"></div>';
-		html = html & '<div class="galaxieWebFormField" data-field="rsvpPartySize"><label for="' & arguments.idPrefix & 'rsvpPartySize">How many people are coming, including you? *</label><select id="' & arguments.idPrefix & 'rsvpPartySize" name="rsvpPartySize" style="width: 120px;" aria-describedby="' & arguments.idPrefix & 'rsvpPartySize_error">';
+		html = html & '<div class="galaxieWebFormField" data-field="rsvpPartySize"><label for="' & arguments.idPrefix & 'rsvpPartySize">' & encodeForHtml(said("events.howMany")) & ' *</label><select id="' & arguments.idPrefix & 'rsvpPartySize" name="rsvpPartySize" style="width: 120px;" aria-describedby="' & arguments.idPrefix & 'rsvpPartySize_error">';
 		for (n = 1; n <= arguments.state.maxParty; n++) {
 			html = html & '<option value="' & n & '">' & n & '</option>';
 		}
 		html = html & '</select>' & errorDiv & '</div>';
 	}
 	if (arrayLen(arguments.ev.locations) gt 1) {
-		html = html & '<div class="galaxieWebFormField" data-field="rsvpLocation" role="radiogroup" aria-labelledby="' & arguments.idPrefix & 'rsvpLocation_label"><div class="galaxieWebFormLabel" id="' & arguments.idPrefix & 'rsvpLocation_label">How will you attend? *</div>';
+		html = html & '<div class="galaxieWebFormField" data-field="rsvpLocation" role="radiogroup" aria-labelledby="' & arguments.idPrefix & 'rsvpLocation_label"><div class="galaxieWebFormLabel" id="' & arguments.idPrefix & 'rsvpLocation_label">' & encodeForHtml(said("events.howAttend")) & ' *</div>';
 		for (place in arguments.ev.locations) {
 			html = html & '<div class="galaxieWebFormChoice"><input type="radio" class="k-radio" name="rsvpLocation" id="' & arguments.idPrefix & 'rsvpLocation' & place.locationOptionId & '" value="' & place.locationOptionId & '"> <label class="k-radio-label" for="' & arguments.idPrefix & 'rsvpLocation' & place.locationOptionId & '">' & encodeForHtml(place.label) & '</label></div>';
 		}
@@ -502,7 +530,11 @@ public string function placesText(required struct state) output="false" hint="eg
 	if (arguments.state.placesLeft lt 0) {
 		return "";
 	}
-	return arguments.state.placesLeft & " of " & arguments.state.capacity & (arguments.state.capacity eq 1 ? " place" : " places") & " left";
+	return said("events.placesLeft", { left: arguments.state.placesLeft, count: arguments.state.capacity });
+}
+
+private string function postLink(required numeric postId, required struct post) output="false" hint="The post's own address. With more than one language it is looked up with the post's language (/fr/...), whatever language the page or the email around it is in." {
+	return application.blog.languagesOn() ? application.blog.makeLink(postId = arguments.postId) : application.blog.makeLink(isPage = arguments.post["IsPage"], postAlias = arguments.post["PostAlias"], datePosted = arguments.post["DatePosted"]);
 }
 
 public struct function getPostInfo(required numeric postId) output="false" hint="{ title, url } of the event's post (pending and removed posts too)." {
@@ -510,7 +542,7 @@ public struct function getPostInfo(required numeric postId) output="false" hint=
 	if (not isArray(post) or not arrayLen(post)) {
 		return { title: "", url: application.blogHostUrl };
 	}
-	return { title: post[1]["Title"], url: application.blog.makeLink(isPage = post[1]["IsPage"], postAlias = post[1]["PostAlias"], datePosted = post[1]["DatePosted"]) };
+	return { title: post[1]["Title"], url: postLink(arguments.postId, post[1]) };
 }
 
 public struct function getRsvp(submissionId="0", string token="") output="false" hint="One sign-up with its event, by id or by the token in its cancel link; empty when not found. { submissionId, eventId, postId, name, email, partySize, location (struct or empty), status (confirmed, cancelled, held while paying, expired), created, cancelledAt, manageToken, manageUrl, canCancel, paymentStatus, amountTotal, amountPaid, refundOnCancel, ev, title, postUrl, values }." {
@@ -550,7 +582,7 @@ public struct function getRsvp(submissionId="0", string token="") output="false"
 		amountPaid: val(valueOrEmpty(rows.AmountPaid)),
 		values: len(rows.ValuesJson) and isJSON(rows.ValuesJson) ? deserializeJSON(rows.ValuesJson) : {}
 	};
-	r.manageUrl = application.blogHostUrl & "/?manageRsvp=" & r.manageToken;
+	r.manageUrl = application.blog.getVisitorLink("manageRsvp=" & r.manageToken, application.blog.visitorLanguage("rsvp", r.submissionId));
 	r.ev = getEvent(r.postId);
 	info = getPostInfo(r.postId);
 	r.title = info.title;
@@ -633,9 +665,9 @@ public numeric function getRefundOnCancel(required struct rsvp) output="false" h
 
 public string function refundWindowText(required numeric hours) output="false" hint="eg. '24 hours', '2 days'." {
 	if (arguments.hours gte 48 and arguments.hours mod 24 eq 0) {
-		return (arguments.hours / 24) & " days";
+		return said("events.days", { count: arguments.hours / 24 });
 	}
-	return arguments.hours & (arguments.hours eq 1 ? " hour" : " hours");
+	return said("booking.hours", { count: arguments.hours });
 }
 
 public void function sendRsvpEmails(required struct rsvp hint="From getRsvp().", required string kind, refunded="0") output="false" hint="The emails for a sign-up: 'confirmed' (to the person, with the calendar file), 'ownerNew' (a paid sign-up, to the form's notify addresses, once paid), 'cancelledByPerson' (to the person and the owner), 'cancelledByOwner' (to the person) or 'eventCancelled' (to the person, from Cancel all and refund). refunded is shown when money went back. A mail problem is logged and never undoes the sign-up." {
@@ -649,24 +681,33 @@ public void function sendRsvpEmails(required struct rsvp hint="From getRsvp().",
 	var details = "";
 	var recipient = "";
 	var field = "";
-	var refundLine = val(arguments.refunded) gt 0 ? '<p>Refunded: ' & encodeForHtml(application.payments.formatMoney(arguments.refunded)) & '. It usually reaches your card within 5-10 days.</p>' : "";
+	var refundLine = "";
+	// The person's email is in the language they signed up in (5.35), the owner's in the admin's.
+	var language = application.blog.visitorLanguage("rsvp", r.submissionId);
+	var before = request.galaxieEventLanguage ?: "";
 	try {
+		request.galaxieEventLanguage = language;
+		if (val(arguments.refunded) gt 0) {
+			refundLine = '<p>' & encodeForHtml(said("email.rsvpRefunded", { amount: application.payments.formatMoney(arguments.refunded) })) & '</p>';
+		}
 		if (listFind("confirmed,cancelledByPerson,cancelledByOwner,eventCancelled", arguments.kind) and isValid("email", r.email)) {
 			emailBody = renderer.renderEmail(
 				email = r.email,
-				emailTitle = arguments.kind eq "confirmed" ? "You have a place" : (arguments.kind eq "eventCancelled" ? "This event is cancelled" : "Your place is cancelled"),
+				emailTitle = said(arguments.kind eq "confirmed" ? "email.rsvpHaveTitle" : (arguments.kind eq "eventCancelled" ? "email.rsvpEventCancelledTitle" : "email.rsvpCancelledTitle")),
 				emailDesc = r.title,
-				emailBody = rsvpEmailHtml(r, arguments.kind neq "confirmed", arguments.kind eq "cancelledByPerson") & (arguments.kind eq "cancelledByOwner" ? "<p>The organizer cancelled this sign-up. If you think that's a mistake, please reply to this email.</p>" : "") & (arguments.kind eq "eventCancelled" ? "<p>The event is cancelled, so your place is cancelled too. We're sorry for the change of plans.</p>" : "") & refundLine & (arguments.kind eq "confirmed" and structKeyExists(application, "members") ? application.members.invitationHtml(r.email) : ""),
-				callToActionText = "See the event",
-				callToActionLink = r.postUrl
+				emailBody = rsvpEmailHtml(r, arguments.kind neq "confirmed", arguments.kind eq "cancelledByPerson") & (arguments.kind eq "cancelledByOwner" ? "<p>" & encodeForHtml(said("email.rsvpByOrganizer")) & "</p>" : "") & (arguments.kind eq "eventCancelled" ? "<p>" & encodeForHtml(said("email.rsvpEventOff")) & "</p>" : "") & refundLine & (arguments.kind eq "confirmed" and structKeyExists(application, "members") ? application.members.invitationHtml(r.email, language) : ""),
+				callToActionText = said("email.rsvpSeeEvent"),
+				callToActionLink = r.postUrl,
+				language = language
 			);
 			if (arguments.kind eq "confirmed") {
-				utils.mail(to = r.email, cc = "", subject = "You have a place: #r.title#", body = emailBody, attachmentName = "event.ics", attachmentContent = buildIcs(eventForRsvp(r), r.title, r.postUrl), attachmentType = "text/calendar");
+				utils.mail(to = r.email, cc = "", subject = said("email.rsvpHaveSubject", { event: r.title }), body = emailBody, attachmentName = "event.ics", attachmentContent = buildIcs(eventForRsvp(r), r.title, r.postUrl), attachmentType = "text/calendar");
 			} else {
-				utils.mail(to = r.email, cc = "", subject = (arguments.kind eq "eventCancelled" ? "Event cancelled: " : "Cancelled: ") & r.title, body = emailBody);
+				utils.mail(to = r.email, cc = "", subject = said(arguments.kind eq "eventCancelled" ? "email.rsvpEventCancelledSubject" : "email.rsvpCancelledSubject", { event: r.title }), body = emailBody);
 			}
 		}
 		// The owner: a new paid sign-up (free ones come with the form's own notification), and cancellations by the person.
+		request.galaxieEventLanguage = application.blog.getAdminLanguage();
 		if (arguments.kind eq "ownerNew" or arguments.kind eq "cancelledByPerson") {
 			if (arguments.kind eq "ownerNew") {
 				details = '<table cellpadding="5" cellspacing="5" border="0" align="left">';
@@ -698,6 +739,8 @@ public void function sendRsvpEmails(required struct rsvp hint="From getRsvp().",
 		}
 	} catch (any cfcatch) {
 		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Event RSVP #r.submissionId# (#arguments.kind#): the email could not be sent: #cfcatch.message#");
+	} finally {
+		request.galaxieEventLanguage = before;
 	}
 }
 
@@ -779,17 +822,17 @@ public string function rsvpEmailHtml(required struct rsvp hint="From getRsvp()."
 	var html = "";
 	html = '<p><b>' & encodeForHtml(r.title) & '</b><br/>' & encodeForHtml(whenText(r.ev)) & '</p>';
 	if (arguments.cancelled) {
-		html = html & '<p>Your place is cancelled' & (r.partySize gt 1 ? ' (' & r.partySize & ' people)' : '') & '.' & (arguments.byPerson ? ' Thank you for letting us know.' : '') & '</p>';
+		html = html & '<p>' & encodeForHtml(said("email.rsvpCancelled", { count: r.partySize })) & (arguments.byPerson ? ' ' & encodeForHtml(said("email.rsvpThanks")) : '') & '</p>';
 		return html;
 	}
-	html = html & '<p>You have a place' & (r.partySize gt 1 ? ' for ' & r.partySize & ' people' : '') & '.' & (r.amountPaid gt 0 ? ' Paid: ' & encodeForHtml(application.payments.formatMoney(r.amountPaid)) & '.' : '') & '</p>';
+	html = html & '<p>' & encodeForHtml(said("email.rsvpHave", { count: r.partySize })) & (r.amountPaid gt 0 ? ' ' & encodeForHtml(said("email.rsvpPaid", { amount: application.payments.formatMoney(r.amountPaid) })) : '') & '</p>';
 	if (not structIsEmpty(r.location)) {
-		html = html & '<p><b>' & encodeForHtml(r.location.label) & '</b></p>' & application.locations.getDetailsHtml(r.location);
+		html = html & '<p><b>' & encodeForHtml(r.location.label) & '</b></p>' & application.locations.getDetailsHtml(r.location, language());
 	} else if (arrayLen(r.ev.locations)) {
-		html = html & application.locations.getDetailsHtml(r.ev.locations[1]);
+		html = html & application.locations.getDetailsHtml(r.ev.locations[1], language());
 	}
-	html = html & '<p><a href="' & encodeForHtmlAttribute(googleCalendarUrl(eventForRsvp(r), r.title, r.postUrl)) & '">Add to Google Calendar</a> - or open the attached calendar file (.ics) to add it to Outlook or Apple Calendar.</p>';
-	html = html & '<p>Can''t come after all? <a href="' & encodeForHtmlAttribute(r.manageUrl) & '">Cancel your place</a>, so someone else can have it.' & (r.amountPaid gt 0 ? (r.ev.refundHours gt 0 ? ' Cancel at least ' & refundWindowText(r.ev.refundHours) & ' before the start for a full refund.' : ' Payments aren''t refunded.') : '') & '</p>';
+	html = html & '<p>' & replace(encodeForHtml(said("email.rsvpCalendar")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(googleCalendarUrl(eventForRsvp(r), r.title, r.postUrl)) & '">' & encodeForHtml(said("events.googleCalendar")) & '</a>') & '</p>';
+	html = html & '<p>' & replace(encodeForHtml(said("email.rsvpCancelHow")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(r.manageUrl) & '">' & encodeForHtml(said("email.rsvpCancelLink")) & '</a>') & (r.amountPaid gt 0 ? ' ' & (r.ev.refundHours gt 0 ? encodeForHtml(said("events.refundRule", { time: refundWindowText(r.ev.refundHours) })) : encodeForHtml(said("email.rsvpNoRefund"))) : '') & '</p>';
 	return html;
 }
 
@@ -817,8 +860,14 @@ private string function csvCell(required value) output="false" {
 // *********************************************************************************************************************
 
 public array function getPublicEvents(string which="upcoming" hint="upcoming or past", numeric limit="0" hint="0 = all.") output="false" hint="Events visitors can see (released, not removed posts): upcoming (not ended yet, soonest first) or past (latest first). [{ postId, title, url, ev, isOver }]" {
+	/* With more than one language (5.35): the page's own events, and on another language's page the main language's too, unless one
+	of the page's events is its translation. Each links to its own post. */
+	var several = application.blog.languagesOn();
+	var pageCode = several ? application.blog.getPageLanguageCode() : "";
+	var translated = {};
+	var isMain = true;
 	var rows = queryExecute("
-		SELECT e.PostRef, e.EndUtc, p.Title, p.IsPage, p.PostAlias, p.DatePosted
+		SELECT e.PostRef, e.EndUtc, p.Title, p.IsPage, p.PostAlias, p.DatePosted#several ? ", p.Language, p.TranslationGroup" : ""#
 		FROM BlogEvent e INNER JOIN Post p ON p.PostId = e.PostRef
 		WHERE e.BlogRef = :blogId AND p.Released = #application.sqlTrue# AND p.Remove = #application.sqlFalse#
 		ORDER BY e.StartUtc", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
@@ -828,7 +877,20 @@ public array function getPublicEvents(string which="upcoming" hint="upcoming or 
 	var ev = {};
 	var reversed = [];
 	var n = 0;
+	if (len(pageCode)) {
+		cfloop(query="rows") {
+			if ((rows.Language ?: "") eq pageCode and len(rows.TranslationGroup ?: "")) {
+				translated[rows.TranslationGroup] = true;
+			}
+		}
+	}
 	cfloop(query="rows") {
+		if (several) {
+			isMain = application.blog.getTranslations().isMainCode(rows.Language ?: "");
+			if (len(pageCode) ? ((rows.Language ?: "") neq pageCode and (not isMain or (len(rows.TranslationGroup ?: "") and structKeyExists(translated, rows.TranslationGroup)))) : not isMain) {
+				continue;
+			}
+		}
 		try {
 			isOver = not nowInstant.isBefore(createObject("java", "java.time.Instant").parse(rows.EndUtc));
 		} catch (any cfcatch) {continue;}
@@ -840,7 +902,7 @@ public array function getPublicEvents(string which="upcoming" hint="upcoming or 
 		arrayAppend(list, {
 			postId: rows.PostRef,
 			title: rows.Title,
-			url: application.blog.makeLink(isPage = rows.IsPage, postAlias = rows.PostAlias, datePosted = rows.DatePosted),
+			url: application.blog.makeLink(isPage = rows.IsPage, postAlias = rows.PostAlias, datePosted = rows.DatePosted, language = several ? (isMain ? "main" : rows.Language) : ""),
 			ev: ev,
 			isOver: isOver
 		});
@@ -858,7 +920,7 @@ public array function getPublicEvents(string which="upcoming" hint="upcoming or 
 }
 
 public string function getEventsPageUrl() output="false" hint="The Events page, eg. https://example.com/events (a Page or Page Collection with the alias 'events' wins, so link to it the same way)." {
-	return application.blogHostUrl & (application.serverRewriteRuleInPlace ? "" : "/index.cfm") & "/events";
+	return application.blog.addLanguagePrefix(application.blogHostUrl & (application.serverRewriteRuleInPlace ? "" : "/index.cfm") & "/events");
 }
 
 public string function getFeedUrl() output="false" hint="The public calendar feed (iCal) of this blog's events." {
@@ -947,27 +1009,31 @@ public void function flushListings() output="false" hint="Clears the cached Upco
 	} catch (any cfcatch) {}
 }
 
-public string function shortWhenText(required struct ev) output="false" hint="eg. 'Sat, Oct 17, 7:00 PM PDT' or 'Oct 17 - 18 (all day)'." {
+public string function shortWhenText(required struct ev, string language="" hint="Empty is the page's.") output="false" hint="eg. 'Sat, Oct 17, 7:00 PM PDT' or 'Oct 17 - 18 (all day)'." {
 	var s = zoned(arguments.ev.startUtc, arguments.ev.timeZone);
 	var e = zoned(arguments.ev.endUtc, arguments.ev.timeZone);
+	var about = arguments.ev;
+	if (len(arguments.language)) {
+		return inLanguage(arguments.language, function() { return shortWhenText(about); });
+	}
 	if (arguments.ev.allDay) {
 		if (s.toLocalDate().equals(e.toLocalDate())) {
-			return s.format(formatter("EEE, MMM d")) & " (all day)";
+			return said("events.whenAllDay", { when: written(s, "EEE, MMM d") });
 		}
-		return s.format(formatter("MMM d")) & " - " & e.format(formatter("MMM d")) & " (all day)";
+		return said("events.whenAllDay", { when: written(s, "MMM d") & " - " & written(e, "MMM d") });
 	}
-	return s.format(formatter("EEE, MMM d, h:mm a z"));
+	return written(s, "EEE, MMM d, h:mm a z");
 }
 
 private string function dateBlockHtml(required struct ev) output="false" {
 	var s = zoned(arguments.ev.startUtc, arguments.ev.timeZone);
 	// The placard carries the date for screen readers too, as the text beside it may give only the weekday and time.
-	return '<div class="galaxieEventDate k-header" role="img" aria-label="' & encodeForHtmlAttribute(s.format(formatter("EEEE, MMMM d, yyyy"))) & '"><span class="galaxieEventMonth" aria-hidden="true">' & encodeForHtml(uCase(s.format(formatter("MMM")))) & '</span><span class="galaxieEventDay" aria-hidden="true">' & encodeForHtml(s.format(formatter("d"))) & '</span></div>';
+	return '<div class="galaxieEventDate k-header" role="img" aria-label="' & encodeForHtmlAttribute(written(s, "EEEE, MMMM d, yyyy")) & '"><span class="galaxieEventMonth" aria-hidden="true">' & encodeForHtml(uCase(written(s, "MMM"))) & '</span><span class="galaxieEventDay" aria-hidden="true">' & encodeForHtml(s.format(formatter("d"))) & '</span></div>';
 }
 
 private string function statusNote(required struct ev) output="false" {
-	if (arguments.ev.status eq "cancelled") {return "Cancelled";}
-	if (arguments.ev.status eq "postponed") {return "Postponed";}
+	if (arguments.ev.status eq "cancelled") {return said("events.cancelled");}
+	if (arguments.ev.status eq "postponed") {return said("events.postponed");}
 	return "";
 }
 
@@ -982,9 +1048,9 @@ public string function renderPodHtml(numeric limit="5") output="false" hint="The
 	html = '<ul class="galaxieEventPodList">';
 	for (item in list) {
 		note = statusNote(item.ev);
-		html = html & '<li class="galaxieEventPodItem">' & dateBlockHtml(item.ev) & '<div class="galaxieEventPodText"><a href="' & encodeForHtmlAttribute(item.url) & '">' & encodeForHtml(item.title) & '</a><br/><span class="galaxieEventPodWhen">' & encodeForHtml(placardWhenText(item.ev, true)) & '</span>' & (len(note) ? ' <strong>' & note & '</strong>' : '') & '</div></li>';
+		html = html & '<li class="galaxieEventPodItem">' & dateBlockHtml(item.ev) & '<div class="galaxieEventPodText"><a href="' & encodeForHtmlAttribute(item.url) & '">' & encodeForHtml(item.title) & '</a><br/><span class="galaxieEventPodWhen">' & encodeForHtml(placardWhenText(item.ev, true)) & '</span>' & (len(note) ? ' <strong>' & encodeForHtml(note) & '</strong>' : '') & '</div></li>';
 	}
-	html = html & '</ul><p class="galaxieEventPodLinks"><a href="' & encodeForHtmlAttribute(getEventsPageUrl()) & '">All events</a></p>';
+	html = html & '</ul><p class="galaxieEventPodLinks"><a href="' & encodeForHtmlAttribute(getEventsPageUrl()) & '">' & encodeForHtml(said("events.all")) & '</a></p>';
 	return html;
 }
 
@@ -998,8 +1064,8 @@ public string function renderEventsPageHtml() output="false" hint="The Events pa
 	var webcal = reReplace(feed, "^https?://", "webcal://");
 	// The blog page's thin dividers - topContent headings, a bottomContent foot (owner, 10-16) - without a post's box around the
 	// page (owner, 10-17: the box made it look crowded). The lines come from .galaxieEventsPage in blogContentCss.cfm.
-	html.append('<div class="galaxieEventsPage"><h1 class="topContent">Events</h1>');
-	local.feedHtml = ('<p class="galaxieEventsFeed bottomContent">Add every event to your own calendar: <a href="' & encodeForHtmlAttribute(webcal) & '">Subscribe in your calendar app</a> &middot; <a href="' & encodeForHtmlAttribute("https://calendar.google.com/calendar/render?cid=" & encodeForUrl(webcal)) & '" rel="noopener" target="_blank">Add to Google Calendar</a>. New events show up there by themselves.</p>');
+	html.append('<div class="galaxieEventsPage"><h1 class="topContent">' & encodeForHtml(said("events.title")) & '</h1>');
+	local.feedHtml = '<p class="galaxieEventsFeed bottomContent">' & replace(replace(encodeForHtml(said("events.feed")), encodeForHtml("{subscribe}"), '<a href="' & encodeForHtmlAttribute(webcal) & '">' & encodeForHtml(said("events.subscribe")) & '</a>'), encodeForHtml("{google}"), '<a href="' & encodeForHtmlAttribute("https://calendar.google.com/calendar/render?cid=" & encodeForUrl(webcal)) & '" rel="noopener" target="_blank">' & encodeForHtml(said("events.googleCalendar")) & '</a>') & '</p>';
 	// The month calendar: event days are highlighted; picking one jumps to its events.
 	for (item in upcoming) {
 		arrayAppend(days, zoned(item.ev.startUtc, item.ev.timeZone).toLocalDate().toString());
@@ -1008,16 +1074,16 @@ public string function renderEventsPageHtml() output="false" hint="The Events pa
 		arrayAppend(days, zoned(item.ev.startUtc, item.ev.timeZone).toLocalDate().toString());
 	}
 	html.append('<div id="galaxieEventsCalendar" class="galaxieEventsCalendar" data-days="' & encodeForHtmlAttribute(serializeJson(days)) & '"></div>');
-	html.append('<h2 class="topContent galaxieEventsHeading">Coming up</h2>');
+	html.append('<h2 class="topContent galaxieEventsHeading">' & encodeForHtml(said("events.comingUp")) & '</h2>');
 	// The events alternate k-content / k-alt so each one stands apart (owner, 10-16); each list starts on k-content.
 	var itemIndex = 0;
 	if (arrayLen(upcoming)) {
 		for (item in upcoming) {itemIndex++;html.append(listItemHtml(item, itemIndex));}
 	} else {
-		html.append('<p>No events are planned right now. Subscribe above to hear about the next one.</p>');
+		html.append('<p>' & encodeForHtml(said("events.nonePlanned")) & '</p>');
 	}
 	if (arrayLen(past)) {
-		html.append('<h2 class="topContent galaxieEventsHeading">Past events</h2>');
+		html.append('<h2 class="topContent galaxieEventsHeading">' & encodeForHtml(said("events.past")) & '</h2>');
 		itemIndex = 0;
 		for (item in past) {itemIndex++;html.append(listItemHtml(item, itemIndex));}
 	}
@@ -1036,16 +1102,16 @@ private string function listItemHtml(required struct item, numeric position="1" 
 	html = '<div class="galaxieEventCard galaxieEventsItem ' & (arguments.position mod 2 ? 'k-content' : 'k-alt') & (arguments.item.isOver ? ' galaxieEventIsOver' : '') & '" data-day="' & zoned(ev.startUtc, ev.timeZone).toLocalDate().toString() & '" data-start-utc="' & encodeForHtmlAttribute(ev.startUtc) & '" data-end-utc="' & encodeForHtmlAttribute(ev.endUtc) & '" data-zone="' & encodeForHtmlAttribute(ev.timeZone) & '" data-all-day="' & (ev.allDay ? "true" : "false") & '">';
 	html = html & dateBlockHtml(ev) & '<div class="galaxieEventBody">';
 	html = html & '<h3 class="galaxieEventsItemTitle"><a href="' & encodeForHtmlAttribute(arguments.item.url) & '">' & encodeForHtml(arguments.item.title) & '</a></h3>';
-	if (len(note)) {html = html & '<p class="galaxieEventStatus"><strong>' & note & '</strong></p>';}
+	if (len(note)) {html = html & '<p class="galaxieEventStatus"><strong>' & encodeForHtml(note) & '</strong></p>';}
 	html = html & '<p class="galaxieEventWhen">' & encodeForHtml(placardWhenText(ev)) & '<span class="galaxieEventYourTime"></span></p>';
-	if (arrayLen(ways)) {html = html & '<p>' & encodeForHtml(arrayToList(ways, " or ")) & '</p>';}
+	if (arrayLen(ways)) {html = html & '<p>' & encodeForHtml(arrayToList(ways, " " & said("events.or") & " ")) & '</p>';}
 	if (ev.price gt 0) {
-		html = html & '<p>' & encodeForHtml(application.payments.formatMoney(ev.price)) & ' per person</p>';
+		html = html & '<p>' & encodeForHtml(said("events.perPerson", { price: application.payments.formatMoney(ev.price) })) & '</p>';
 	} else if (len(ev.cost)) {
 		html = html & '<p>' & encodeForHtml(ev.cost) & '</p>';
 	}
 	if (not arguments.item.isOver and ev.status neq "cancelled") {
-		html = html & '<p><a class="k-button" href="' & encodeForHtmlAttribute(arguments.item.url) & '">' & (ev.webFormId gt 0 ? "Details and sign-up" : "Details") & '</a></p>';
+		html = html & '<p><a class="k-button" href="' & encodeForHtmlAttribute(arguments.item.url) & '">' & encodeForHtml(said(ev.webFormId gt 0 ? "events.detailsSignUp" : "events.details")) & '</a></p>';
 	}
 	return html & '</div></div>';
 }
@@ -1089,8 +1155,8 @@ private string function eventsPageScript() output="false" hint="The Events page'
 			& '			var c = $(this);' & local.crlf
 			& '			if (c.attr("data-all-day") === "true" || !mine || mine === c.attr("data-zone")) { return; }' & local.crlf
 			& '			try {' & local.crlf
-			& '				var t = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.attr("data-start-utc")));' & local.crlf
-			& '				c.find(".galaxieEventYourTime").text(" (your time: " + t + ")");' & local.crlf
+			& '				var t = new Intl.DateTimeFormat(' & scriptLocale() & ', { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(c.attr("data-start-utc")));' & local.crlf
+			& '				c.find(".galaxieEventYourTime").text(" " + ' & serializeJSON(said("events.yourTimeShort")) & '.replace("{time}", t));' & local.crlf
 			& '			} catch (e) {}' & local.crlf
 			& '		});' & local.crlf
 			& '	});' & local.crlf
@@ -1138,20 +1204,20 @@ public string function renderEmailSummary(required numeric postId, required stri
 	for (place in ev.locations) {arrayAppend(ways, place.kind eq "inPerson" and len(place.venueName) ? place.venueName : place.label);}
 	html = '<table cellpadding="8" cellspacing="0" border="0" width="100%" style="border: 1px solid ##dddddd; margin-bottom: 16px;"><tr><td>';
 	if (ev.status eq "cancelled") {
-		html = html & '<p><b>This event is cancelled.</b></p>';
+		html = html & '<p><b>' & encodeForHtml(said("events.isCancelled")) & '</b></p>';
 	} else if (ev.status eq "postponed") {
-		html = html & '<p><b>This event is postponed.</b> New details will follow.</p>';
+		html = html & '<p><b>' & encodeForHtml(said("events.isPostponed")) & '</b> ' & encodeForHtml(said("events.newDetails")) & '</p>';
 	}
 	html = html & '<p><b>' & encodeForHtml(whenText(ev)) & '</b>';
-	if (arrayLen(ways)) {html = html & '<br/>' & encodeForHtml(arrayToList(ways, " or "));}
+	if (arrayLen(ways)) {html = html & '<br/>' & encodeForHtml(arrayToList(ways, " " & said("events.or") & " "));}
 	if (ev.price gt 0) {
-		html = html & '<br/>' & encodeForHtml(application.payments.formatMoney(ev.price)) & ' per person';
+		html = html & '<br/>' & encodeForHtml(said("events.perPerson", { price: application.payments.formatMoney(ev.price) }));
 	} else if (len(ev.cost)) {
 		html = html & '<br/>' & encodeForHtml(ev.cost);
 	}
 	html = html & '</p>';
 	if (ev.status neq "cancelled") {
-		html = html & '<p>' & (ev.webFormId gt 0 ? '<a href="' & encodeForHtmlAttribute(arguments.postUrl) & '">Sign up on the website</a> &middot; ' : '') & '<a href="' & encodeForHtmlAttribute(googleCalendarUrl(ev, arguments.title, arguments.postUrl)) & '">Add to Google Calendar</a> &middot; <a href="' & encodeForHtmlAttribute(application.blogHostUrl & "/api/eventIcs.cfm?postId=" & arguments.postId) & '">Download for Outlook or Apple Calendar</a></p>';
+		html = html & '<p>' & (ev.webFormId gt 0 ? '<a href="' & encodeForHtmlAttribute(arguments.postUrl) & '">' & encodeForHtml(said("events.signUpOnSite")) & '</a> &middot; ' : '') & '<a href="' & encodeForHtmlAttribute(googleCalendarUrl(ev, arguments.title, arguments.postUrl)) & '">' & encodeForHtml(said("events.googleCalendar")) & '</a> &middot; <a href="' & encodeForHtmlAttribute(application.blogHostUrl & "/api/eventIcs.cfm?postId=" & arguments.postId) & '">' & encodeForHtml(said("events.downloadOutlook")) & '</a></p>';
 	}
 	return html & '</td></tr></table>';
 }
@@ -1208,15 +1274,15 @@ public string function renderCard(required numeric postId, required string title
 	html.append('<div id="galaxieEventCard" class="galaxieEventCard galaxieEventInfo k-content" data-postid="' & arguments.postId & '"' & eventDataAttributes(ev) & ' data-status="' & ev.status & '"' & ((not len(arguments.heroKind) or arguments.heroKind eq "none") ? '' : ' data-after-hero="true"') & '>');
 	// Status
 	if (ev.status eq "cancelled") {
-		html.append(rowHtml("fa-solid fa-circle-exclamation", '<p class="galaxieEventRowTitle">This event is cancelled.</p>', "galaxieEventStatus"));
+		html.append(rowHtml("fa-solid fa-circle-exclamation", '<p class="galaxieEventRowTitle">' & encodeForHtml(said("events.isCancelled")) & '</p>', "galaxieEventStatus"));
 	} else if (ev.status eq "postponed") {
-		html.append(rowHtml("fa-solid fa-circle-exclamation", '<p class="galaxieEventRowTitle">This event is postponed.</p><p class="galaxieEventRowNote">New details will follow.</p>', "galaxieEventStatus"));
+		html.append(rowHtml("fa-solid fa-circle-exclamation", '<p class="galaxieEventRowTitle">' & encodeForHtml(said("events.isPostponed")) & '</p><p class="galaxieEventRowNote">' & encodeForHtml(said("events.newDetails")) & '</p>', "galaxieEventStatus"));
 	}
-	html.append('<div class="galaxieEventRow galaxieEventEnded" hidden><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i><div class="galaxieEventRowBody"><p class="galaxieEventRowTitle">This event has ended.</p></div></div>');
+	html.append('<div class="galaxieEventRow galaxieEventEnded" hidden><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i><div class="galaxieEventRowBody"><p class="galaxieEventRowTitle">' & encodeForHtml(said("events.hasEnded")) & '</p></div></div>');
 	// When, with the visitor's own time and the calendar buttons
 	local.whenBody = '<p class="galaxieEventRowTitle galaxieEventWhen">' & encodeForHtml(infoWhenText(ev)) & '</p><p class="galaxieEventRowNote galaxieEventYourTime"></p>';
 	if (ev.status neq "cancelled") {
-		local.whenBody = local.whenBody & '<p class="galaxieEventButtons"><a class="k-button galaxieEventCalendarButton" href="' & encodeForHtmlAttribute(googleCalendarUrl(ev, arguments.title, arguments.postUrl)) & '" rel="noopener" target="_blank">Add to Google Calendar</a> <a class="k-button galaxieEventCalendarButton" href="' & encodeForHtmlAttribute(application.baseUrl & "/api/eventIcs.cfm?postId=" & arguments.postId) & '">Download .ics</a></p>';
+		local.whenBody = local.whenBody & '<p class="galaxieEventButtons"><a class="k-button galaxieEventCalendarButton" href="' & encodeForHtmlAttribute(googleCalendarUrl(ev, arguments.title, arguments.postUrl)) & '" rel="noopener" target="_blank">' & encodeForHtml(said("events.googleCalendar")) & '</a> <a class="k-button galaxieEventCalendarButton" href="' & encodeForHtmlAttribute(application.baseUrl & "/api/eventIcs.cfm?postId=" & arguments.postId) & '">' & encodeForHtml(said("events.downloadIcs")) & '</a></p>';
 	}
 	html.append(rowHtml("fa-regular fa-calendar", local.whenBody));
 	// Each way to attend
@@ -1225,7 +1291,7 @@ public string function renderCard(required numeric postId, required string title
 		html.append(rowHtml(placeIcon, locationHtml(place), "galaxieEventPlace"));
 	}
 	if (arrayLen(ev.locations) gt 1) {
-		html.append('<p class="galaxieEventChoice">Come whichever way suits you.</p>');
+		html.append('<p class="galaxieEventChoice">' & encodeForHtml(said("events.choice")) & '</p>');
 	}
 	// The host
 	if (left(ev.organizerUrl, 7) eq "person:") {
@@ -1239,23 +1305,23 @@ public string function renderCard(required numeric postId, required string title
 		organizerHtml = len(ev.organizerUrl) ? '<a href="' & encodeForHtmlAttribute(ev.organizerUrl) & '" rel="noopener">' & encodeForHtml(ev.organizerName) & '</a>' : encodeForHtml(ev.organizerName);
 	}
 	if (len(organizerHtml)) {
-		html.append(rowHtml("fa-solid fa-user", '<p class="galaxieEventRowTitle galaxieEventOrganizer">Hosted by ' & organizerHtml & '</p>'));
+		html.append(rowHtml("fa-solid fa-user", '<p class="galaxieEventRowTitle galaxieEventOrganizer">' & replace(encodeForHtml(said("events.hostedBy")), encodeForHtml("{name}"), organizerHtml) & '</p>'));
 	}
 	// The price and Sign up (or the outside tickets page). A price paid online wins over the Cost text, which is for events that aren't paid here.
 	if (ev.price gt 0) {
-		priceText = application.payments.formatMoney(ev.price) & " per person";
+		priceText = said("events.perPerson", { price: application.payments.formatMoney(ev.price) });
 	} else if (len(ev.cost)) {
 		priceText = ev.cost;
 	} else if (hasRsvp and not len(ev.ticketUrl)) {
 		// Sign-ups here, nothing to pay (owner, 10-16): say so, rather than a row with only a button.
-		priceText = "Free";
+		priceText = said("events.free");
 	}
 	if (len(priceText) or hasRsvp or (len(ev.ticketUrl) and ev.status neq "cancelled")) {
 		local.priceBody = len(priceText) ? '<p class="galaxieEventRowTitle galaxieEventCost">' & encodeForHtml(priceText) & '</p>' : '';
 		if (ev.status neq "cancelled" and (hasRsvp or len(ev.ticketUrl))) {
 			local.priceBody = local.priceBody & '<p class="galaxieEventButtons galaxieEventSignupButtons">';
-			if (hasRsvp) {local.priceBody = local.priceBody & '<a class="k-button k-primary" href="##galaxieEventRsvp">Sign up</a> ';}
-			if (len(ev.ticketUrl)) {local.priceBody = local.priceBody & '<a class="k-button' & (hasRsvp ? '' : ' k-primary') & '" href="' & encodeForHtmlAttribute(ev.ticketUrl) & '" rel="noopener" target="_blank">Tickets</a>';}
+			if (hasRsvp) {local.priceBody = local.priceBody & '<a class="k-button k-primary" href="##galaxieEventRsvp">' & encodeForHtml(said("events.signUp")) & '</a> ';}
+			if (len(ev.ticketUrl)) {local.priceBody = local.priceBody & '<a class="k-button' & (hasRsvp ? '' : ' k-primary') & '" href="' & encodeForHtmlAttribute(ev.ticketUrl) & '" rel="noopener" target="_blank">' & encodeForHtml(said("events.tickets")) & '</a>';}
 			local.priceBody = local.priceBody & '</p>';
 		}
 		html.append(rowHtml("fa-solid fa-ticket", local.priceBody));
@@ -1263,8 +1329,8 @@ public string function renderCard(required numeric postId, required string title
 	// The RSVP: webForms.js loads the form (with the places left, worked out fresh, as the page is cached) or says why sign-ups are closed.
 	if (hasRsvp) {
 		// The form's own title, unless it would only repeat the Sign up button (the blog's own sign-up form is called "Sign up").
-		local.rsvpHeading = (not len(trim(rsvpForm.title)) or listFindNoCase("Sign up,Signup,Sign-up", trim(rsvpForm.title))) ? "Your details" : rsvpForm.title;
-		html.append('<div id="galaxieEventRsvp" class="galaxieEventRsvp"><h4 class="galaxieEventRsvpHeading">' & encodeForHtml(local.rsvpHeading) & '</h4>' & (arguments.preview ? '<p class="k-form-hint">The sign-up form appears here on the post.</p>' : '') & '<div class="galaxieWebForm" data-webform="' & encodeForHtmlAttribute(rsvpForm.alias) & '" data-event-post="' & arguments.postId & '"></div></div>');
+		local.rsvpHeading = (not len(trim(rsvpForm.title)) or listFindNoCase("Sign up,Signup,Sign-up", trim(rsvpForm.title))) ? said("events.yourDetails") : rsvpForm.title;
+		html.append('<div id="galaxieEventRsvp" class="galaxieEventRsvp"><h4 class="galaxieEventRsvpHeading">' & encodeForHtml(local.rsvpHeading) & '</h4>' & (arguments.preview ? '<p class="k-form-hint">' & encodeForHtml(said("events.formHere")) & '</p>' : '') & '<div class="galaxieWebForm" data-webform="' & encodeForHtmlAttribute(rsvpForm.alias) & '" data-event-post="' & arguments.postId & '"></div></div>');
 	}
 	html.append('</div>');
 	// With a hero, the card goes just below it (the card is written before the post, the hero is the post's first element).
@@ -1285,14 +1351,14 @@ public string function infoWhenText(required struct ev) output="false" hint="The
 	var endDay = e.getYear() eq year(now()) ? "EEEE, MMM d" : "EEEE, MMM d, yyyy";
 	var sameDay = s.toLocalDate().equals(e.toLocalDate());
 	if (arguments.ev.allDay) {
-		if (sameDay) {return s.format(formatter(day)) & " " & chr(183) & " All day";}
-		return s.format(formatter(day)) & " to " & e.format(formatter(endDay)) & " " & chr(183) & " All day";
+		if (sameDay) {return written(s, day) & " " & chr(183) & " " & said("events.allDay");}
+		return said("events.fromTo", { from: written(s, day), to: written(e, endDay) }) & " " & chr(183) & " " & said("events.allDay");
 	}
 	if (sameDay) {
-		if (s.equals(e)) {return s.format(formatter(day)) & " " & chr(183) & " " & s.format(formatter("h:mm a z"));}
-		return s.format(formatter(day)) & " " & chr(183) & " " & s.format(formatter("h:mm a")) & " to " & e.format(formatter("h:mm a z"));
+		if (s.equals(e)) {return written(s, day) & " " & chr(183) & " " & written(s, "h:mm a z");}
+		return written(s, day) & " " & chr(183) & " " & said("events.fromTo", { from: written(s, "h:mm a"), to: written(e, "h:mm a z") });
 	}
-	return s.format(formatter(day & ", h:mm a")) & " to " & e.format(formatter(endDay & ", h:mm a z"));
+	return said("events.fromTo", { from: written(s, day & ", h:mm a"), to: written(e, endDay & ", h:mm a z") });
 }
 
 public string function placardWhenText(required struct ev, boolean short="false" hint="Short day names (Sat), for small places.") output="false" hint="The when text beside a date placard (2026-10-16, owner: the placard already shows the month and day, so the text gives the weekday and time, as other event sites do): eg. 'Saturday, 7:00 PM - 9:00 PM PDT', 'Saturday, all day', 'All day, through Sunday, November 15'. An event in another year than this one gets the full date (the placard has no year)." {
@@ -1306,33 +1372,37 @@ public string function placardWhenText(required struct ev, boolean short="false"
 	}
 	if (arguments.ev.allDay) {
 		if (sameDay) {
-			return s.format(formatter(day)) & ", all day";
+			return said("events.dayAllDay", { day: written(s, day) });
 		}
-		return "All day, through " & e.format(formatter(date));
+		return said("events.allDayThrough", { day: written(e, date) });
 	}
 	if (sameDay) {
 		if (s.equals(e)) {
-			return s.format(formatter(day & ", h:mm a z"));
+			return written(s, day & ", h:mm a z");
 		}
-		return s.format(formatter(day & ", h:mm a")) & " - " & e.format(formatter("h:mm a z"));
+		return written(s, day & ", h:mm a") & " - " & written(e, "h:mm a z");
 	}
-	return s.format(formatter(day & ", h:mm a")) & " - " & e.format(formatter(date & ", h:mm a z"));
+	return written(s, day & ", h:mm a") & " - " & written(e, date & ", h:mm a z");
 }
 
-public string function whenText(required struct ev) output="false" hint="eg. 'Saturday, October 17, 2026, 7:00 PM - 9:00 PM PDT', or 'Saturday, October 17 - Sunday, October 18, 2026 (all day)'." {
+public string function whenText(required struct ev, string language="" hint="Empty is the page's.") output="false" hint="eg. 'Saturday, October 17, 2026, 7:00 PM - 9:00 PM PDT', or 'Saturday, October 17 - Sunday, October 18, 2026 (all day)'." {
 	var s = zoned(arguments.ev.startUtc, arguments.ev.timeZone);
 	var e = zoned(arguments.ev.endUtc, arguments.ev.timeZone);
 	var sameDay = s.toLocalDate().equals(e.toLocalDate());
+	var about = arguments.ev;
+	if (len(arguments.language)) {
+		return inLanguage(arguments.language, function() { return whenText(about); });
+	}
 	if (arguments.ev.allDay) {
 		if (sameDay) {
-			return s.format(formatter("EEEE, MMMM d, yyyy")) & " (all day)";
+			return said("events.whenAllDay", { when: written(s, "EEEE, MMMM d, yyyy") });
 		}
-		return s.format(formatter("EEEE, MMMM d")) & " - " & e.format(formatter("EEEE, MMMM d, yyyy")) & " (all day)";
+		return said("events.whenAllDay", { when: written(s, "EEEE, MMMM d") & " - " & written(e, "EEEE, MMMM d, yyyy") });
 	}
 	if (sameDay) {
-		return s.format(formatter("EEEE, MMMM d, yyyy, h:mm a")) & " - " & e.format(formatter("h:mm a z"));
+		return written(s, "EEEE, MMMM d, yyyy, h:mm a") & " - " & written(e, "h:mm a z");
 	}
-	return s.format(formatter("EEEE, MMMM d, h:mm a")) & " - " & e.format(formatter("EEEE, MMMM d, yyyy, h:mm a z"));
+	return written(s, "EEEE, MMMM d, h:mm a") & " - " & written(e, "EEEE, MMMM d, yyyy, h:mm a z");
 }
 
 public string function googleCalendarUrl(required struct ev, required string title, required string postUrl) output="false" hint="A link that opens Google Calendar's new event page with this event filled in." {
@@ -1414,20 +1484,20 @@ private string function locationHtml(required struct place) output="false" hint=
 	switch (l.kind) {
 		case "online":
 			if (l.onlineLinkMode eq "fixed" and len(l.onlineUrl)) {
-				html = '<p>Online: <a href="' & encodeForHtmlAttribute(l.onlineUrl) & '" rel="noopener" target="_blank">Join online</a></p>';
+				html = '<p>' & replace(encodeForHtml(said("location.online")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(l.onlineUrl) & '" rel="noopener" target="_blank">' & encodeForHtml(said("events.joinOnline")) & '</a>') & '</p>';
 			} else {
-				html = "<p>Online. The link is sent before the event.</p>";
+				html = "<p>" & encodeForHtml(said("events.onlineBefore")) & "</p>";
 			}
 		break;
 		case "phone":
 			if (l.phoneDirection eq "youCall" and len(l.phoneNumber)) {
-				html = '<p>By phone: <a href="tel:' & encodeForHtmlAttribute(reReplace(l.phoneNumber, "[^0-9+]", "", "all")) & '">' & encodeForHtml(l.phoneNumber) & '</a></p>';
+				html = '<p>' & replace(encodeForHtml(said("events.byPhoneNumber")), encodeForHtml("{phone}"), '<a href="tel:' & encodeForHtmlAttribute(reReplace(l.phoneNumber, "[^0-9+]", "", "all")) & '">' & encodeForHtml(l.phoneNumber) & '</a>') & '</p>';
 			} else {
-				html = "<p>By phone.</p>";
+				html = "<p>" & encodeForHtml(said("events.byPhone")) & "</p>";
 			}
 		break;
 		default:
-			html = "<p>" & (len(l.venueName) ? encodeForHtml(l.venueName) & "<br>" : "") & replace(encodeForHtml(reReplace(l.address, "\r", "", "all")), "&##xa;", "<br>", "all") & (len(mapUrl) ? ' <a href="' & encodeForHtmlAttribute(mapUrl) & '" rel="noopener" target="_blank">Open in maps</a>' : "") & "</p>";
+			html = "<p>" & (len(l.venueName) ? encodeForHtml(l.venueName) & "<br>" : "") & replace(encodeForHtml(reReplace(l.address, "\r", "", "all")), "&##xa;", "<br>", "all") & (len(mapUrl) ? ' <a href="' & encodeForHtmlAttribute(mapUrl) & '" rel="noopener" target="_blank">' & encodeForHtml(said("location.maps")) & '</a>' : "") & "</p>";
 			// Lucee's encodeForHtml leaves newlines as they are.
 			html = replace(html, chr(10), "<br>", "all");
 	}
@@ -1444,9 +1514,9 @@ private string function locationText(required struct ev) output="false" hint="Wh
 		if (place.kind eq "inPerson") {
 			arrayAppend(parts, trim((len(place.venueName) ? place.venueName & ", " : "") & reReplace(place.address, "\s*\n\s*", ", ", "all")));
 		} else if (place.kind eq "online") {
-			arrayAppend(parts, place.onlineLinkMode eq "fixed" and len(place.onlineUrl) ? place.onlineUrl : "Online");
+			arrayAppend(parts, place.onlineLinkMode eq "fixed" and len(place.onlineUrl) ? place.onlineUrl : said("events.online"));
 		} else {
-			arrayAppend(parts, "By phone" & (place.phoneDirection eq "youCall" and len(place.phoneNumber) ? " " & place.phoneNumber : ""));
+			arrayAppend(parts, said("events.byPhoneWord") & (place.phoneDirection eq "youCall" and len(place.phoneNumber) ? " " & place.phoneNumber : ""));
 		}
 	}
 	return arrayToList(parts, " / ");
@@ -1519,15 +1589,15 @@ private string function sheetHtml(required struct ev) output="false" hint="The c
 	var note = statusNote(arguments.ev);
 	var timeLine = "";
 	if (len(note)) {
-		timeLine = note;
+		timeLine = encodeForHtml(note);
 	} else if (arguments.ev.allDay) {
-		timeLine = s.format(formatter("EEE")) & " &middot; All day";
+		timeLine = written(s, "EEE") & " &middot; " & encodeForHtml(said("events.allDay"));
 	} else {
-		timeLine = s.format(formatter("EEE h:mm a"));
+		timeLine = written(s, "EEE h:mm a");
 	}
-	return '<div class="galaxieEventSheet" aria-hidden="true"><span class="galaxieEventSheetMonth">' & encodeForHtml(s.format(formatter("MMM"))) & '</span>'
+	return '<div class="galaxieEventSheet" aria-hidden="true"><span class="galaxieEventSheetMonth">' & encodeForHtml(written(s, "MMM")) & '</span>'
 		& '<span class="galaxieEventSheetDay">' & encodeForHtml(s.format(formatter("d"))) & '</span>'
-		& '<span class="galaxieEventSheetTime">' & timeLine & '</span><span class="galaxieEventEnded" hidden>Ended</span></div>';
+		& '<span class="galaxieEventSheetTime">' & timeLine & '</span><span class="galaxieEventEnded" hidden>' & encodeForHtml(said("events.ended")) & '</span></div>';
 }
 
 public string function renderCardStripHtml(required struct ev, boolean compact="false" hint="Only the when line and a Postponed or Cancelled note, for the small Popular and Related cards.", boolean hasTile="false" hint="The card shows the date tile, so the when line gives the weekday and time, not the date again.") output="false" hint="The event under a post card's title: when (and the visitor's own time), a Postponed or Cancelled note, where, and the price and sign-up. Once the event is over it says Ended and drops the sign-up." {
@@ -1537,23 +1607,23 @@ public string function renderCardStripHtml(required struct ev, boolean compact="
 	var priceText = "";
 	var html = '<div class="galaxieEventStrip"' & eventDataAttributes(ev) & '>';
 	for (place in ev.locations) {arrayAppend(ways, place.label);}
-	html = html & '<p><i class="fa-regular fa-calendar" aria-hidden="true"></i><strong class="galaxieEventEnded" hidden>Ended:</strong> ' & encodeForHtml(arguments.hasTile ? placardWhenText(ev, true) : shortWhenText(ev)) & '<span class="galaxieEventYourTime"></span></p>';
+	html = html & '<p><i class="fa-regular fa-calendar" aria-hidden="true"></i><strong class="galaxieEventEnded" hidden>' & encodeForHtml(said("events.endedLabel")) & '</strong> ' & encodeForHtml(arguments.hasTile ? placardWhenText(ev, true) : shortWhenText(ev)) & '<span class="galaxieEventYourTime"></span></p>';
 	if (len(note)) {
-		html = html & '<p><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><strong>' & note & '</strong></p>';
+		html = html & '<p><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><strong>' & encodeForHtml(note) & '</strong></p>';
 	}
 	if (arguments.compact) {
 		return html & '</div>' & cardScript();
 	}
 	if (arrayLen(ways)) {
-		html = html & '<p><i class="fa-solid fa-location-dot" aria-hidden="true"></i>' & encodeForHtml(arrayToList(ways, " or ")) & '</p>';
+		html = html & '<p><i class="fa-solid fa-location-dot" aria-hidden="true"></i>' & encodeForHtml(arrayToList(ways, " " & said("events.or") & " ")) & '</p>';
 	}
 	if (ev.price gt 0) {
-		priceText = application.payments.formatMoney(ev.price) & " per person";
+		priceText = said("events.perPerson", { price: application.payments.formatMoney(ev.price) });
 	} else if (len(ev.cost)) {
 		priceText = ev.cost;
 	}
 	if (ev.status neq "cancelled" and (len(priceText) or ev.webFormId gt 0)) {
-		html = html & '<p class="galaxieEventStripSignup"><i class="fa-solid fa-ticket" aria-hidden="true"></i>' & encodeForHtml(priceText) & (len(priceText) and ev.webFormId gt 0 ? ' &middot; ' : '') & (ev.webFormId gt 0 ? 'Sign up' : '') & '</p>';
+		html = html & '<p class="galaxieEventStripSignup"><i class="fa-solid fa-ticket" aria-hidden="true"></i>' & encodeForHtml(priceText) & (len(priceText) and ev.webFormId gt 0 ? ' &middot; ' : '') & (ev.webFormId gt 0 ? encodeForHtml(said("events.signUp")) : '') & '</p>';
 	}
 	return html & '</div>' & cardScript();
 }
@@ -1665,7 +1735,11 @@ private void function ensureSettingTable() output="false" hint="Creates the Blog
 }
 
 private string function cardScript() output="false" hint="The card's own small script, worked out in the visitor's browser (the page is cached): 'This event has ended', and the time in the visitor's own time zone when it isn't the event's. Written once per page." {
-	return '<script>(function(){if(window.galaxieEventCards){return;}window.galaxieEventCards=true;function run(){var cards=document.querySelectorAll(".galaxieEventCard,.galaxieEventStrip,.galaxieEventTile,.galaxieEventSheetOverlay");for(var i=0;i<cards.length;i++){var c=cards[i];var end=new Date(c.getAttribute("data-end-utc"));if(!isNaN(end)&&end<new Date()){var ended=c.querySelector(".galaxieEventEnded");if(ended){ended.hidden=false;}c.classList.add("galaxieEventIsOver");}if(c.getAttribute("data-all-day")==="true"){continue;}try{var mine=Intl.DateTimeFormat().resolvedOptions().timeZone;if(mine&&mine!==c.getAttribute("data-zone")){var start=new Date(c.getAttribute("data-start-utc"));var text=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(start);var span=c.querySelector(".galaxieEventYourTime");if(span){span.textContent=span.tagName==="P"?"Your time: "+text:" (your time: "+text+")";}}}catch(e){}}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run);}else{run();}})();</script>';
+	return '<script>(function(){if(window.galaxieEventCards){return;}window.galaxieEventCards=true;function run(){var cards=document.querySelectorAll(".galaxieEventCard,.galaxieEventStrip,.galaxieEventTile,.galaxieEventSheetOverlay");for(var i=0;i<cards.length;i++){var c=cards[i];var end=new Date(c.getAttribute("data-end-utc"));if(!isNaN(end)&&end<new Date()){var ended=c.querySelector(".galaxieEventEnded");if(ended){ended.hidden=false;}c.classList.add("galaxieEventIsOver");}if(c.getAttribute("data-all-day")==="true"){continue;}try{var mine=Intl.DateTimeFormat().resolvedOptions().timeZone;if(mine&&mine!==c.getAttribute("data-zone")){var start=new Date(c.getAttribute("data-start-utc"));var text=new Intl.DateTimeFormat(' & scriptLocale() & ',{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(start);var span=c.querySelector(".galaxieEventYourTime");if(span){span.textContent=span.tagName==="P"?' & serializeJSON(said("events.yourTime")) & '.replace("{time}",text):" "+' & serializeJSON(said("events.yourTimeShort")) & '.replace("{time}",text);}}}catch(e){}}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run);}else{run();}})();</script>';
+}
+
+private string function scriptLocale() output="false" hint="For Intl in the page's scripts: undefined (the visitor's own region) in English, as it was, and the page's language otherwise." {
+	return application.blog.isEnglish(language()) ? "undefined" : serializeJSON(language());
 }
 
 private any function zoned(required string utc, required string zoneId) output="false" hint="A UTC instant in the event's time zone (java ZonedDateTime)." {

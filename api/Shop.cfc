@@ -277,7 +277,7 @@ component displayName="Shop" extends="ApiBase" output="false" hint="The shop: se
 		var recent = [];
 		var started = "";
 		if (not isArray(items) or not arrayLen(items) or arrayLen(items) gt 50) {
-			response[ "message" ] = "Your cart is empty.";
+			response[ "message" ] = application.blog.t("shop.cartEmpty");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		// At most 20 checkouts an hour from one address: each makes a pending order and a Stripe checkout.
@@ -294,7 +294,7 @@ component displayName="Shop" extends="ApiBase" output="false" hint="The shop: se
 			}
 			recent = structKeyExists(application.shopCheckoutRateLimit, ip) ? application.shopCheckoutRateLimit[ip] : [];
 			if (arrayLen(recent) gte 20) {
-				response[ "message" ] = "Too many checkouts have been started from your connection in the last hour. Please try again later.";
+				response[ "message" ] = application.blog.t("shop.error.tooMany");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 			if (not structKeyExists(application.shopCheckoutRateLimit, ip)) { application.shopCheckoutRateLimit[ip] = []; }

@@ -665,28 +665,28 @@ public struct function validateSubmission(required struct webForm hint="As retur
 		switch (field.fieldType) {
 			case "email":
 				if (len(value) and not isValid("email", value)) {
-					result.errors[field.fieldName] = "Please enter a valid email address.";
+					result.errors[field.fieldName] = application.blog.t("booking.error.email");
 				}
 			break;
 			case "number":
 				if (len(value) and not isNumeric(value)) {
-					result.errors[field.fieldName] = "Please enter a number.";
+					result.errors[field.fieldName] = application.blog.t("forms.error.number");
 				}
 			break;
 			case "date":
 				if (len(value) and not isDate(value)) {
-					result.errors[field.fieldName] = "Please enter a date.";
+					result.errors[field.fieldName] = application.blog.t("forms.error.date");
 				}
 			break;
 			case "phone":
 				if (len(value) and not reFind("^[0-9+().\-\s]{5,30}$", value)) {
-					result.errors[field.fieldName] = "Please enter a phone number.";
+					result.errors[field.fieldName] = application.blog.t("booking.error.phone");
 				}
 			break;
 			case "select": case "radio":
 				// Only one of the offered choices.
 				if (len(value) and not arrayFind(field.choices, value)) {
-					result.errors[field.fieldName] = "Please choose one of the options.";
+					result.errors[field.fieldName] = application.blog.t("forms.error.option");
 				}
 			break;
 			case "checkboxes":
@@ -705,7 +705,7 @@ public struct function validateSubmission(required struct webForm hint="As retur
 			break;
 		}
 		if (field.required and not len(value) and not structKeyExists(result.errors, field.fieldName)) {
-			result.errors[field.fieldName] = field.fieldType eq "consent" ? "Please check this box to continue." : "This field is required.";
+			result.errors[field.fieldName] = application.blog.t(field.fieldType eq "consent" ? "forms.error.checkBox" : "booking.required");
 		}
 		// Choice limits: refuse a picked choice that is already full.
 		if (len(value) and not structKeyExists(result.errors, field.fieldName) and structKeyExists(field, "choiceLimits") and not structIsEmpty(field.choiceLimits)) {
@@ -719,7 +719,7 @@ public struct function validateSubmission(required struct webForm hint="As retur
 				}
 			}
 			if (arrayLen(fullChoices)) {
-				result.errors[field.fieldName] = "Sorry, " & arrayToList(fullChoices, ", ") & (arrayLen(fullChoices) gt 1 ? " are" : " is") & " already full. Please choose another.";
+				result.errors[field.fieldName] = application.blog.t("forms.error.choiceFull", { count: arrayLen(fullChoices), choices: arrayToList(fullChoices, ", ") });
 			}
 		}
 		result.values[field.fieldName] = left(value, 10000);
@@ -890,6 +890,25 @@ public string function getSubmissionsCsv(required numeric webFormId) output="fal
 	// The form on the site
 // *********************************************************************************************************************
 
+/* The owner's button and thank-you message (5.35): theirs on pages in the main language; one that was never changed from the
+default, and any page in another language, has that language's words, which the owner rewords in Languages > Wording. */
+public string function getButtonLabel(required struct webForm) output="false" {
+	var saved = trim(arguments.webForm.buttonLabel);
+	var isSignUp = listFindNoCase("Sign up,Sign me up", saved) gt 0;
+	if (len(saved) and compare(saved, "Send") neq 0 and not len(application.blog.getPageLanguageCode()) and not (isSignUp and not application.blog.isEnglish())) {
+		return saved;
+	}
+	return application.blog.t(isSignUp ? "events.signUp" : "forms.error.send");
+}
+
+public string function getConfirmation(required struct webForm) output="false" {
+	var saved = trim(arguments.webForm.confirmationMessage);
+	if (len(saved) and compare(saved, "Thank you. Your form was sent.") neq 0 and not len(application.blog.getPageLanguageCode())) {
+		return saved;
+	}
+	return application.blog.t("forms.sent");
+}
+
 public string function renderFormHtml(required struct webForm hint="As returned by getForm().", boolean showCaptcha="false", struct choiceCounts={} hint="From getChoiceCounts(): limited choices then show how many spots are left, and a full one can't be picked.", string extraHtml="" hint="Already encoded HTML shown after the form's own fields, eg. an event RSVP's 'How many people?' (Events.cfc renderRsvpExtrasHtml).") output="false" hint="The HTML of a form for a post or page. Every label and value is encoded here. Kendo classes do the styling (k-textbox, k-checkbox, k-radio, k-button); assets/js/webForms.js turns the dropdowns and dates into Kendo widgets, fills in the captcha and sends the form." {
 	var html = createObject("java", "java.lang.StringBuilder").init();
 	// Not named "form": FORM is a ColdFusion scope.
@@ -904,18 +923,18 @@ public string function renderFormHtml(required struct webForm hint="As returned 
 	html.append(arguments.extraHtml);
 
 	// Spam protection: a field people never see. A bot that fills it in is told the form was sent, and nothing is kept.
-	html.append('<div class="galaxieWebFormHp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>');
+	html.append('<div class="galaxieWebFormHp" aria-hidden="true"><label>' & encodeForHtml(application.blog.t("forms.error.leaveEmpty")) & ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>');
 
 	if (arguments.showCaptcha) {
 		// webForms.js asks the server for the image (the same captcha as the comment form).
-		html.append('<div class="galaxieWebFormField galaxieWebFormCaptcha" data-field="captchaText"><label for="' & idPrefix & 'captchaText">Enter the text in the image *</label><div class="galaxieWebFormCaptchaImage"></div><input type="text" class="k-textbox" id="' & idPrefix & 'captchaText" name="captchaText" autocomplete="off" required="required" aria-required="true" aria-describedby="' & idPrefix & 'captchaText_error"><div class="galaxieWebFormError k-widget k-tooltip k-tooltip-validation k-invalid-msg" id="' & idPrefix & 'captchaText_error" role="alert" hidden="hidden"></div></div>');
+		html.append('<div class="galaxieWebFormField galaxieWebFormCaptcha" data-field="captchaText"><label for="' & idPrefix & 'captchaText">' & encodeForHtml(application.blog.t("forms.error.captchaLabel")) & ' *</label><div class="galaxieWebFormCaptchaImage"></div><input type="text" class="k-textbox" id="' & idPrefix & 'captchaText" name="captchaText" autocomplete="off" required="required" aria-required="true" aria-describedby="' & idPrefix & 'captchaText_error"><div class="galaxieWebFormError k-widget k-tooltip k-tooltip-validation k-invalid-msg" id="' & idPrefix & 'captchaText_error" role="alert" hidden="hidden"></div></div>');
 	}
 
 	if (webFormData.offerSubscribe) {
-		html.append('<div class="galaxieWebFormField galaxieWebFormChoice"><input type="checkbox" class="k-checkbox" id="' & idPrefix & 'subscribe" name="subscribeToBlog" value="yes"> <label for="' & idPrefix & 'subscribe">Email me new posts (you''ll get an email to confirm first)</label></div>');
+		html.append('<div class="galaxieWebFormField galaxieWebFormChoice"><input type="checkbox" class="k-checkbox" id="' & idPrefix & 'subscribe" name="subscribeToBlog" value="yes"> <label for="' & idPrefix & 'subscribe">' & encodeForHtml(application.blog.t("forms.error.subscribe")) & '</label></div>');
 	}
 
-	html.append('<div class="galaxieWebFormActions"><button type="submit" class="k-button k-primary">' & encodeForHtml(webFormData.buttonLabel) & '</button></div>');
+	html.append('<div class="galaxieWebFormActions"><button type="submit" class="k-button k-primary">' & encodeForHtml(getButtonLabel(webFormData)) & '</button></div>');
 	html.append('<div class="galaxieWebFormStatus" role="status" aria-live="polite"></div>');
 	html.append('</form>');
 	return html.toString();
@@ -958,7 +977,7 @@ public string function renderFieldsHtml(required array fields hint="A form's fie
 					break;
 					case "select":
 						// webForms.js makes this a Kendo DropDownList.
-						html.append('<select id="' & id & '" name="' & encodeForHtmlAttribute(field.fieldName) & '"' & required & describedBy & '><option value="">Select...</option>');
+						html.append('<select id="' & id & '" name="' & encodeForHtmlAttribute(field.fieldName) & '"' & required & describedBy & '><option value="">' & encodeForHtml(application.blog.t("forms.error.select")) & '</option>');
 						for (choice in field.choices) {
 							spotsLeft = choiceSpotsLeft(field, choice, arguments.choiceCounts);
 							html.append('<option value="' & encodeForHtmlAttribute(choice) & '"' & (spotsLeft eq 0 ? ' disabled="disabled"' : '') & '>' & encodeForHtml(choice & choiceSpotsText(spotsLeft)) & '</option>');
@@ -1142,7 +1161,7 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 			parts = [];
 			for (choice in field.choices) {
 				if (structKeyExists(field.choiceLimits, choice)) {
-					arrayAppend(parts, encodeForHtml(choice) & " " & counts[field.fieldName][choice] & "/" & field.choiceLimits[choice] & (counts[field.fieldName][choice] gte field.choiceLimits[choice] ? " (full)" : ""));
+					arrayAppend(parts, encodeForHtml(choice) & " " & counts[field.fieldName][choice] & "/" & field.choiceLimits[choice] & (counts[field.fieldName][choice] gte field.choiceLimits[choice] ? " " & application.blog.t("forms.error.full") : ""));
 				}
 			}
 			arrayAppend(summary, '<p class="galaxieWebFormListSummary"><b>' & encodeForHtml(field.label) & '</b> ' & arrayToList(parts, " &middot; ") & '</p>');
@@ -1160,7 +1179,7 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 		return html.toString();
 	}
 	if (not rows.recordCount) {
-		html.append('<p class="galaxieWebFormListEmpty">' & (isStruct(optInField) ? 'No one has signed yet.' : 'No one has signed up yet.') & '</p>');
+		html.append('<p class="galaxieWebFormListEmpty">' & encodeForHtml(application.blog.t(isStruct(optInField) ? "forms.error.noneSigned" : "forms.error.noneSignedUp")) & '</p>');
 		return html.toString();
 	}
 
@@ -1174,16 +1193,16 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 				listed = listed + 1;
 			}
 		}
-		html.append('<p class="galaxieWebFormListSummary"><b>' & numberFormat(rows.recordCount) & (rows.recordCount eq 1 ? ' person has' : ' people have') & ' signed' & (arguments.webForm.sendAccess eq "members" ? (rows.recordCount eq 1 ? ', signed in with their own account' : ', each one signed in with their own account') : '') & '.</b>' & (listed ? ' ' & numberFormat(listed) & ' asked to be listed by name.' : '') & '</p>');
+		html.append('<p class="galaxieWebFormListSummary"><b>' & encodeForHtml(application.blog.t(arguments.webForm.sendAccess eq "members" ? "forms.error.signedCountAccount" : "forms.error.signedCount", { count: rows.recordCount })) & '</b>' & (listed ? ' ' & encodeForHtml(application.blog.t("forms.error.askedListed", { number: listed })) : '') & '</p>');
 		if (not listed) {
 			return html.toString();
 		}
 	}
 
 	if (arguments.webForm.sendAccess eq "members" and not isStruct(optInField)) {
-		html.append('<p class="galaxieWebFormListSummary">Everyone on this list signed in with their own account.</p>');
+		html.append('<p class="galaxieWebFormListSummary">' & encodeForHtml(application.blog.t("forms.error.everyoneAccount")) & '</p>');
 	}
-	html.append('<div class="galaxieWebFormListTools"><input type="search" class="k-textbox galaxieWebFormListSearch" placeholder="Search the list" aria-label="Search the sign-up list"> <span class="galaxieWebFormListCount" aria-live="polite">' & (isStruct(optInField) ? listed & " listed" : rows.recordCount & (rows.recordCount eq 1 ? " sign-up" : " sign-ups")) & '</span></div>');
+	html.append('<div class="galaxieWebFormListTools"><input type="search" class="k-textbox galaxieWebFormListSearch" placeholder="' & encodeForHtmlAttribute(application.blog.t("forms.error.search")) & '" aria-label="' & encodeForHtmlAttribute(application.blog.t("forms.error.searchLabel")) & '"> <span class="galaxieWebFormListCount" aria-live="polite">' & encodeForHtml(isStruct(optInField) ? application.blog.t("forms.error.listed", { number: listed }) : application.blog.t("forms.error.signUps", { count: rows.recordCount })) & '</span></div>');
 	html.append('<table class="galaxieWebFormListTable k-content"><thead><tr>');
 	for (field in columns) {
 		// A button in each heading sorts by that column (webForms.js).
@@ -1202,7 +1221,7 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 			for (field in columns) {
 				value = structKeyExists(values, field.fieldName) and isSimpleValue(values[field.fieldName]) ? values[field.fieldName] : "";
 				if (field.fieldType eq "consent") {
-					value = len(value) ? "Yes" : "";
+					value = len(value) ? application.blog.t("forms.error.yes") : "";
 				}
 				// data-label: the column name, shown beside the value when the rows stack on a phone.
 				html.append('<td data-label="' & encodeForHtmlAttribute(field.label) & '">' & encodeLines(value) & '</td>');
@@ -1219,9 +1238,9 @@ public string function addPlacementLinks(required string html, required numeric 
 	var placement = "";
 	for (placement in getPlacementsForPost(arguments.postId)) {
 		if (placement.showForm) {
-			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">Fill in the form "' & encodeForHtml(placement.title) & '" on the website</a></p>';
+			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formOnSite", { name: placement.title })) & '</a></p>';
 		} else {
-			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">See the sign-up list "' & encodeForHtml(placement.title) & '" on the website</a></p>';
+			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formListOnSite", { name: placement.title })) & '</a></p>';
 		}
 	}
 	return result;
@@ -1367,9 +1386,9 @@ private string function choiceSpotsText(required numeric spotsLeft) output="fals
 	if (arguments.spotsLeft lt 0) {
 		return "";
 	} else if (arguments.spotsLeft eq 0) {
-		return " (full)";
+		return " " & application.blog.t("forms.error.full");
 	}
-	return " (" & arguments.spotsLeft & (arguments.spotsLeft eq 1 ? " spot" : " spots") & " left)";
+	return " " & application.blog.t("forms.error.spots", { count: arguments.spotsLeft });
 }
 
 private string function encodeLines(required string text) output="false" hint="Encodes text for HTML and keeps its line breaks as <br/>. Adobe ColdFusion's encodeForHtml turns a newline into &##xa;, Lucee's leaves it as it is (2026-10-14), so both are handled." {

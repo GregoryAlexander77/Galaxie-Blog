@@ -118,7 +118,12 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 	/* ********************************************************************************************************************
 		The common checks of clientDataJSON and authenticatorData. Returns "" when good, or the reason.
 	********************************************************************************************************************* */
+	private string function say(required string kind hint="member or user", required string key, struct values={}) output="false" hint="A message in the page's language for a member, and in the admin's for someone signing in to the admin site." {
+		return application.blog.t(arguments.key, arguments.values, arguments.kind eq "member" ? "" : application.blog.getAdminLanguage());
+	}
+
 	private string function checkCommon(
+		required string kind hint="member or user",
 		required binary clientDataBytes,
 		required binary authData,
 		required string type hint="webauthn.create or webauthn.get",
@@ -131,28 +136,28 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		try {
 			clientData = deserializeJSON(charsetEncode(arguments.clientDataBytes, "utf-8"));
 		} catch (any cfcatch) {
-			return "The browser's answer couldn't be read.";
+			return say(arguments.kind, "signin.error.passkeyUnreadable");
 		}
 		if (not isStruct(clientData) or (clientData.type ?: "") neq arguments.type) {
-			return "The browser's answer was for something else.";
+			return say(arguments.kind, "signin.error.passkeyOther");
 		}
 		if (not len(arguments.challenge) or compare(clientData.challenge ?: "", arguments.challenge) neq 0) {
-			return "The sign-in had expired. Please try again.";
+			return say(arguments.kind, "signin.error.passkeyExpired");
 		}
 		if (compare(lCase(clientData.origin ?: ""), site.origin) neq 0) {
-			return "The passkey was used on another address (" & left(clientData.origin ?: "", 80) & ").";
+			return say(arguments.kind, "signin.error.passkeyAddress", { address: left(clientData.origin ?: "", 80) });
 		}
 		if (len(arguments.authData) lt 37) {
-			return "The device's answer was too short.";
+			return say(arguments.kind, "signin.error.passkeyShort");
 		}
 		buffer = createObject("java", "java.nio.ByteBuffer").wrap(arguments.authData);
 		rpIdHash = firstBytes(arguments.authData, 32);
 		if (not createObject("java", "java.security.MessageDigest").isEqual(rpIdHash, sha256(utf8(site.rpId)))) {
-			return "The passkey belongs to another site.";
+			return say(arguments.kind, "signin.error.passkeyOtherSite");
 		}
 		// Flags byte: bit 0 = the person was present (touched or unlocked the device).
 		if (bitAnd(buffer.get(javacast("int", 32)), 1) eq 0) {
-			return "The device didn't confirm you were there.";
+			return say(arguments.kind, "signin.error.passkeyNotThere");
 		}
 		return "";
 	}
@@ -204,28 +209,28 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		var spki = "";
 		var authData = "";
 		if (structIsEmpty(c) or c.ownerId neq arguments.ownerId) {
-			return { success: false, message: "That took too long. Please try again." };
+			return { success: false, message: say(arguments.kind, "signin.error.passkeyTooLong") };
 		}
 		if (algorithm neq -7 and algorithm neq -257) {
-			return { success: false, message: "This device's kind of passkey isn't supported here. Please try another device." };
+			return { success: false, message: say(arguments.kind, "signin.error.passkeyKind") };
 		}
 		if (not reFind("^[A-Za-z0-9_-]{16,512}$", arguments.data.id ?: "")) {
-			return { success: false, message: "The passkey's id couldn't be read." };
+			return { success: false, message: say(arguments.kind, "signin.error.passkeyId") };
 		}
 		try {
 			authData = fromB64url(arguments.data.authenticatorData ?: "");
-			problem = checkCommon(fromB64url(arguments.data.clientDataJSON ?: ""), authData, "webauthn.create", c.value);
+			problem = checkCommon(arguments.kind, fromB64url(arguments.data.clientDataJSON ?: ""), authData, "webauthn.create", c.value);
 			if (len(problem)) {
 				return { success: false, message: problem };
 			}
 			spki = fromB64url(arguments.data.publicKey ?: "");
 			publicKeyFrom(spki, algorithm);
 		} catch (any cfcatch) {
-			return { success: false, message: "The passkey couldn't be read. Please try again." };
+			return { success: false, message: say(arguments.kind, "signin.error.passkeyNotRead") };
 		}
 		ensureTable();
 		if (queryExecute("SELECT PasskeyId FROM Passkey WHERE BlogRef = :blogId AND CredentialId = :id", { blogId: blogParam(), id: { value: arguments.data.id, cfsqltype: "cf_sql_varchar" } }).recordCount) {
-			return { success: false, message: "That passkey is already added." };
+			return { success: false, message: say(arguments.kind, "signin.error.passkeyThere") };
 		}
 		queryExecute("INSERT INTO Passkey (BlogRef, OwnerKind, OwnerRef, CredentialId, PublicKey, Algorithm, SignCount, Name, Created) VALUES (:blogId, :kind, :ownerId, :id, :key, :alg, :count, :name, :now)", {
 			blogId: blogParam(), kind: { value: arguments.kind, cfsqltype: "cf_sql_varchar" }, ownerId: { value: arguments.ownerId, cfsqltype: "cf_sql_integer" },
@@ -247,7 +252,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 
 	public struct function verifySignIn(required string kind, required struct data) output="false"
 			hint="Checks a passkey sign-in. data: { id, clientDataJSON, authenticatorData, signature } (base64url). { success, ownerId, message }. The caller signs the owner in." {
-		var result = { success: false, ownerId: 0, message: "That passkey couldn't sign you in." };
+		var result = { success: false, ownerId: 0, message: say(arguments.kind, "signin.passkeyNotAccepted") };
 		var c = takeChallenge("signin", arguments.kind);
 		var row = "";
 		var clientDataBytes = "";
@@ -256,7 +261,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		var verifier = "";
 		var count = 0;
 		if (structIsEmpty(c)) {
-			result.message = "That took too long. Please try again.";
+			result.message = say(arguments.kind, "signin.error.passkeyTooLong");
 			return result;
 		}
 		if (not reFind("^[A-Za-z0-9_-]{16,512}$", arguments.data.id ?: "")) {
@@ -266,13 +271,13 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		row = queryExecute("SELECT PasskeyId, OwnerRef, PublicKey, Algorithm, SignCount FROM Passkey WHERE BlogRef = :blogId AND OwnerKind = :kind AND CredentialId = :id",
 			{ blogId: blogParam(), kind: { value: arguments.kind, cfsqltype: "cf_sql_varchar" }, id: { value: arguments.data.id, cfsqltype: "cf_sql_varchar" } });
 		if (not row.recordCount) {
-			result.message = "This passkey isn't on this site any more. Please sign in another way.";
+			result.message = say(arguments.kind, "signin.error.passkeyGone");
 			return result;
 		}
 		try {
 			clientDataBytes = fromB64url(arguments.data.clientDataJSON ?: "");
 			authData = fromB64url(arguments.data.authenticatorData ?: "");
-			problem = checkCommon(clientDataBytes, authData, "webauthn.get", c.value);
+			problem = checkCommon(arguments.kind, clientDataBytes, authData, "webauthn.get", c.value);
 			if (len(problem)) {
 				result.message = problem;
 				return result;
@@ -292,7 +297,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		count = signCountOf(authData);
 		if ((count gt 0 or val(row.SignCount) gt 0) and count lte val(row.SignCount)) {
 			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A passkey's counter didn't go up (#count# after #val(row.SignCount)#): it may have been copied. Sign-in refused.");
-			result.message = "This passkey can't be used. Please sign in another way and add it again.";
+			result.message = say(arguments.kind, "signin.error.passkeyRefused");
 			return result;
 		}
 		queryExecute("UPDATE Passkey SET SignCount = :count, LastUsed = :now WHERE PasskeyId = :pid",

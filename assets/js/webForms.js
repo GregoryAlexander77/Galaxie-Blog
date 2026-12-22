@@ -66,6 +66,14 @@ var galaxieWebForms = (function($) {
 		));
 	}
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them. A text that
+	// depends on a count is { one, other }.
+	function tx(key, values, english) {
+		values = values || {};
+		if (window.galaxieT && window.galaxieText && window.galaxieText[key] != null) { return window.galaxieT(key, values); }
+		if (typeof english === "object") { english = values.count === 1 ? english.one : english.other; }
+		return String(english).replace(/\{(\w+)\}/g, function(all, name) { return values[name] != null ? values[name] : all; });
+	}
 	function init(options) {
 		baseUrl = (options && options.baseUrl) || "";
 		proxyUrl = baseUrl + "/api";
@@ -130,7 +138,7 @@ var galaxieWebForms = (function($) {
 				$(this).toggle(match);
 				if (match) { shown++; }
 			});
-			count.text(text.length ? shown + " of " + total : allText);
+			count.text(text.length ? tx("forms.shownOf", { shown: shown, total: total }, "{shown} of {total}") : allText);
 			stripe();
 		});
 		// Click a heading to sort by it; click again to reverse. Numbers sort as numbers.
@@ -165,8 +173,8 @@ var galaxieWebForms = (function($) {
 			}
 			// A form that needs a sign-in (2026-11-19): why, and a Sign in button. Once they've signed in, the form loads again.
 			if (response.signIn === true) {
-				var signInBox = $('<div class="galaxieWebFormSignIn"></div>').append($("<p></p>").text(response.message || "Please sign in first."));
-				var signInButton = $('<button type="button" class="k-button k-primary">Sign in</button>');
+				var signInBox = $('<div class="galaxieWebFormSignIn"></div>').append($("<p></p>").text(response.message || tx("forms.signInFirst", {}, "Please sign in first.")));
+				var signInButton = $('<button type="button" class="k-button k-primary"></button>').text(tx("forms.signIn", {}, "Sign in"));
 				signInButton.on("click", function() {
 					galaxieLoader.members(function() { galaxieMembers.openSignIn(); });
 				});
@@ -176,7 +184,7 @@ var galaxieWebForms = (function($) {
 			}
 			// An event whose sign-ups aren't open: only why (full, closed, postponed).
 			if (response.closed === true) {
-				placeholder.empty().removeAttr("hidden").append($('<p class="galaxieEventRsvpClosed"></p>').append($("<strong></strong>").text(response.message || "Sign-ups are closed.")));
+				placeholder.empty().removeAttr("hidden").append($('<p class="galaxieEventRsvpClosed"></p>').append($("<strong></strong>").text(response.message || tx("forms.closed", {}, "Sign-ups are closed."))));
 				return;
 			}
 			placeholder.html(response.html).removeAttr("hidden");
@@ -191,7 +199,7 @@ var galaxieWebForms = (function($) {
 			form.data("token", response.token);
 			// Signed in (a form that needs it): their name to start with, and their account's email address, which can't be changed.
 			if (response.signedInAs) {
-				form.prepend($('<p class="galaxieWebFormSignedInAs"></p>').text("Signed in as " + response.signedInAs + "."));
+				form.prepend($('<p class="galaxieWebFormSignedInAs"></p>').text(tx("forms.signedInAs", { name: response.signedInAs }, "Signed in as {name}.")));
 			}
 			$.each(response.prefill || {}, function(name, value) {
 				form.find(":input").filter(function() { return this.name === name; }).each(function() { if (!$(this).val()) { $(this).val(value); } });
@@ -262,7 +270,7 @@ var galaxieWebForms = (function($) {
 			var row = $.isArray(response) ? response[0] : response;
 			var url = row && (row.captchaImageUrl || row.CAPTCHAIMAGEURL);
 			if (url) {
-				form.find(".galaxieWebFormCaptchaImage").empty().append($('<img alt="Captcha: the text to type">').attr("src", url + "&reload=" + new Date().getTime()));
+				form.find(".galaxieWebFormCaptchaImage").empty().append($('<img>').attr("alt", tx("booking.captchaAlt", {}, "Captcha: the text to type")).attr("src", url + "&reload=" + new Date().getTime()));
 			}
 		});
 	}
@@ -301,7 +309,7 @@ var galaxieWebForms = (function($) {
 			field.find("input, textarea, select").attr("aria-invalid", "true");
 			if (!first) { first = field; }
 		});
-		form.find(".galaxieWebFormStatus").text(message || (first ? "Please check the highlighted fields." : ""));
+		form.find(".galaxieWebFormStatus").text(message || (first ? tx("forms.checkFields", {}, "Please check the highlighted fields.") : ""));
 		if (first) { first.find("input, textarea, select").first().focus(); }
 	}
 
@@ -331,7 +339,7 @@ var galaxieWebForms = (function($) {
 			if (response && response.success === true) {
 				// A paid event: on to Stripe's payment page; the place is confirmed when the payment arrives.
 				if (response.checkoutUrl) {
-					form.find(".galaxieWebFormStatus").text(response.confirmationMessage || "Taking you to the payment page...");
+					form.find(".galaxieWebFormStatus").text(response.confirmationMessage || tx("forms.toPayment", {}, "Taking you to the payment page..."));
 					window.location.href = response.checkoutUrl;
 					return;
 				}
@@ -340,7 +348,7 @@ var galaxieWebForms = (function($) {
 					window.location.href = response.confirmationUrl;
 					return;
 				}
-				var confirmation = $('<p class="galaxieWebFormConfirmation" role="status" tabindex="-1"></p>').text(response.confirmationMessage || "Thank you. Your form was sent.");
+				var confirmation = $('<p class="galaxieWebFormConfirmation" role="status" tabindex="-1"></p>').text(response.confirmationMessage || tx("forms.sent", {}, "Thank you. Your form was sent."));
 				placeholder.find(".galaxieEventPlaces").remove();
 				form.replaceWith(confirmation);
 				confirmation.focus();
@@ -358,7 +366,7 @@ var galaxieWebForms = (function($) {
 			}
 		}).fail(function() {
 			button.prop("disabled", false);
-			form.find(".galaxieWebFormStatus").text("The form could not be sent. Please try again in a moment.");
+			form.find(".galaxieWebFormStatus").text(tx("forms.notSent", {}, "The form could not be sent. Please try again in a moment."));
 		});
 	}
 
@@ -367,31 +375,31 @@ var galaxieWebForms = (function($) {
 		baseUrl = (options && options.baseUrl) || baseUrl;
 		proxyUrl = baseUrl + "/api";
 		var box = $('<div class="galaxieRsvpManage"></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your place", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		var dialog = box.kendoWindow({ title: tx("rsvp.yourPlace", {}, "Your place"), modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=getManagedRsvp", data: { token: token }, dataType: "json", cache: false })
 			.done(function(rsvp) {
 				if (!rsvp || rsvp.success !== true) {
-					box.append($("<p></p>").text("We couldn't find this sign-up. The link may be incomplete - please use the link in your confirmation email."));
+					box.append($("<p></p>").text(tx("rsvp.notFound", {}, "We couldn't find this sign-up. The link may be incomplete - please use the link in your confirmation email.")));
 				} else {
 					box.append($("<h4></h4>").append($("<a></a>").attr("href", rsvp.postUrl).text(rsvp.title)));
 					var details = $("<p></p>").appendTo(box);
 					details.append($("<b></b>").text(rsvp.when));
-					details.append("<br/>").append(document.createTextNode(rsvp.partySize > 1 ? rsvp.partySize + " people" : "1 person"));
+					details.append("<br/>").append(document.createTextNode(tx("rsvp.people", { count: Number(rsvp.partySize) || 1 }, { one: "{count} person", other: "{count} people" })));
 					if (rsvp.how) { details.append("<br/>").append(document.createTextNode(rsvp.how)); }
-					if (rsvp.paid) { details.append("<br/>").append(document.createTextNode("Paid: " + rsvp.paid)); }
+					if (rsvp.paid) { details.append("<br/>").append(document.createTextNode(tx("rsvp.paid", { amount: rsvp.paid }, "Paid: {amount}"))); }
 					var status = $('<p role="status" aria-live="polite"></p>').appendTo(box);
 					if (rsvp.status === "cancelled") {
-						status.text("This place is cancelled.");
+						status.text(tx("rsvp.isCancelled", {}, "This place is cancelled."));
 					} else if (!rsvp.canCancel) {
-						status.text("The event has started, so this can't be cancelled any more.");
+						status.text(tx("rsvp.started", {}, "The event has started, so this can't be cancelled any more."));
 					} else {
-						status.text("Can't come after all? Cancelling frees your place for someone else." + (rsvp.refundNote ? " " + rsvp.refundNote : ""));
-						$('<button type="button" class="k-button k-primary">Cancel my place</button>').appendTo(box).on("click", function() {
+						status.text(tx("rsvp.cantCome", {}, "Can't come after all? Cancelling frees your place for someone else.") + (rsvp.refundNote ? " " + rsvp.refundNote : ""));
+						$('<button type="button" class="k-button k-primary"></button>').text(tx("rsvp.cancelMine", {}, "Cancel my place")).appendTo(box).on("click", function() {
 							var button = $(this);
 							var go = function () { cancelPlace(button); };
 							// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; the browser's own box if it isn't there.
-							if (typeof window.galaxieConfirm === "function") { window.galaxieConfirm("Cancel your place?", "Your place goes to someone else.", go); }
-							else if (window.confirm("Cancel your place? Your place goes to someone else.")) { go(); }
+							if (typeof window.galaxieConfirm === "function") { window.galaxieConfirm(tx("rsvp.cancelAsk", {}, "Cancel your place?"), tx("rsvp.goesToOther", {}, "Your place goes to someone else."), go); }
+							else if (window.confirm(tx("rsvp.cancelAsk", {}, "Cancel your place?") + " " + tx("rsvp.goesToOther", {}, "Your place goes to someone else."))) { go(); }
 						});
 						var cancelPlace = function(button) {
 							button.prop("disabled", true);
@@ -399,15 +407,15 @@ var galaxieWebForms = (function($) {
 								.done(function(response) {
 									if (response && response.success === true) {
 										button.remove();
-										status.text("Your place is cancelled. We've emailed you to confirm." + (response.refunded ? " Refunded: " + response.refunded + "." : ""));
+										status.text(tx("rsvp.cancelledNow", {}, "Your place is cancelled. We've emailed you to confirm.") + (response.refunded ? " " + tx("rsvp.refunded", { amount: response.refunded }, "Refunded: {amount}.") : ""));
 									} else {
 										button.prop("disabled", false);
-										status.text((response && response.message) || "Your place could not be cancelled. Please try again.");
+										status.text((response && response.message) || tx("rsvp.notCancelled", {}, "Your place could not be cancelled. Please try again."));
 									}
 								})
 								.fail(function() {
 									button.prop("disabled", false);
-									status.text("Your place could not be cancelled. Please try again in a moment.");
+									status.text(tx("rsvp.notCancelledMoment", {}, "Your place could not be cancelled. Please try again in a moment."));
 								});
 						};
 					}
@@ -429,17 +437,17 @@ var galaxieWebForms = (function($) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
 		}
 		var box = $('<div class="galaxieRsvpManage" role="status" aria-live="polite"></div>').appendTo("body");
-		var dialog = box.kendoWindow({ title: "Your place", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
+		var dialog = box.kendoWindow({ title: tx("rsvp.yourPlace", {}, "Your place"), modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		if (params.cancelled) {
 			$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=cancelRsvpCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
 				.always(function() {
 					reloadEventForms();
-					box.empty().append($("<h4></h4>").text("Payment cancelled")).append($("<p></p>").text("You weren't signed up and nothing was charged, so the places are free again. You're welcome to sign up whenever you're ready."));
+					box.empty().append($("<h4></h4>").text(tx("booking.paymentCancelled", {}, "Payment cancelled"))).append($("<p></p>").text(tx("rsvp.notSignedUp", {}, "You weren't signed up and nothing was charged, so the places are free again. You're welcome to sign up whenever you're ready.")));
 					dialog.center().open();
 				});
 			return;
 		}
-		box.append($("<p></p>").text("Checking your payment..."));
+		box.append($("<p></p>").text(tx("booking.checkingPayment", {}, "Checking your payment...")));
 		dialog.center().open();
 		var tries = 0;
 		(function check() {
@@ -448,18 +456,18 @@ var galaxieWebForms = (function($) {
 				.done(function(result) {
 					if (result && result.success && result.paid) {
 						box.empty();
-						box.append($("<h4></h4>").text("You have a place"));
+						box.append($("<h4></h4>").text(tx("rsvp.havePlace", {}, "You have a place")));
 						var details = $("<p></p>").appendTo(box);
 						details.append($("<b></b>").text(result.title)).append("<br/>").append(document.createTextNode(result.when));
-						details.append("<br/>").append(document.createTextNode(result.partySize > 1 ? result.partySize + " people" : "1 person"));
+						details.append("<br/>").append(document.createTextNode(tx("rsvp.people", { count: Number(result.partySize) || 1 }, { one: "{count} person", other: "{count} people" })));
 						if (result.how) { details.append("<br/>").append(document.createTextNode(result.how)); }
-						box.append($("<p></p>").text("Thank you - your payment went through. A confirmation with a calendar file and a link to cancel is on its way by email."));
+						box.append($("<p></p>").text(tx("rsvp.paymentDone", {}, "Thank you - your payment went through. A confirmation with a calendar file and a link to cancel is on its way by email.")));
 						reloadEventForms();
 						dialog.center();
 					} else if (tries < 10) {
 						setTimeout(check, 2000);
 					} else {
-						box.empty().append($("<h4></h4>").text("Thank you")).append($("<p></p>").text("Your payment is being confirmed. Your confirmation email is on its way; if it hasn't arrived in a few minutes, please check your spam folder."));
+						box.empty().append($("<h4></h4>").text(tx("booking.thanks", {}, "Thank you"))).append($("<p></p>").text(tx("booking.beingConfirmed", {}, "Your payment is being confirmed. Your confirmation email is on its way; if it hasn't arrived in a few minutes, please check your spam folder.")));
 						dialog.center();
 					}
 				});

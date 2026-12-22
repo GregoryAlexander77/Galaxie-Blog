@@ -8,7 +8,7 @@ The id must be "blogContent" so it sits beside the sidebar, as on the Collection
 		<cftry>
 			<cfoutput>#application.events.renderEventsPageHtml()#</cfoutput>
 			<cfcatch type="any">
-				<h1 class="topContent">Events</h1>
+				<h1 class="topContent"><cfoutput>#encodeForHtml(application.blog.t("events.title"))#</cfoutput></h1>
 				<p><cfoutput>#application.blog.t("events.none")#</cfoutput></p>
 			</cfcatch>
 		</cftry>

@@ -197,7 +197,7 @@ not a grid: a small shop has a handful of products. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><span class="k-form-hint">{count}, {date}, {amount} and {email} are filled in for you.</span><br/><button id="shopLabelsSubmit" type="button" class="k-button k-primary">Save labels</button></td>
+		<td class="#blockClass#"><span class="k-form-hint">{count}, {date}, {amount} and {email} are filled in for you.<cfif application.blog.languagesOn()> These labels are for pages in the main language; the other languages have their own words, which you change in Languages > Wording (their keys start with shop.).</cfif></span><br/><button id="shopLabelsSubmit" type="button" class="k-button k-primary">Save labels</button></td>
 	</tr>
 </table>
 </cfoutput>

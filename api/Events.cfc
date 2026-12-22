@@ -70,7 +70,7 @@ component displayName="Events" extends="ApiBase" output="false" hint="Events and
 				// And the Upcoming Events pod and the Events page.
 				application.events.flushListings();
 				// The post editor shows a one-line summary beside its Event type (2026-10-16).
-				response[ "when" ] = application.events.shortWhenText(application.events.getEvent(val(arguments.postId)));
+				response[ "when" ] = application.events.shortWhenText(application.events.getEvent(val(arguments.postId)), application.blog.getAdminLanguage());
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -299,7 +299,7 @@ component displayName="Events" extends="ApiBase" output="false" hint="Events and
 				"status": rsvp.status,
 				"canCancel": rsvp.canCancel,
 				"paid": rsvp.amountPaid gt 0 ? application.payments.formatMoney(rsvp.amountPaid) : "",
-				"refundNote": rsvp.amountPaid gt 0 and rsvp.canCancel ? (rsvp.refundOnCancel gt 0 ? "If you cancel now, " & application.payments.formatMoney(rsvp.refundOnCancel) & " is refunded to your card." : "It's too close to the start for a refund, so cancelling now doesn't refund your payment.") : ""
+				"refundNote": rsvp.amountPaid gt 0 and rsvp.canCancel ? (rsvp.refundOnCancel gt 0 ? application.blog.t("events.error.refundNow", { amount: application.payments.formatMoney(rsvp.refundOnCancel) }) : application.blog.t("events.error.refundTooLate")) : ""
 			};
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -313,16 +313,16 @@ component displayName="Events" extends="ApiBase" output="false" hint="Events and
 		var refunded = 0;
 		var refund = {};
 		if (cgi.request_method neq "POST") {
-			response[ "message" ] = "Please use the button to cancel.";
+			response[ "message" ] = application.blog.t("events.error.useButton");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		rsvp = application.events.getRsvp(token = trim(arguments.token));
 		if (structIsEmpty(rsvp)) {
-			response[ "message" ] = "We couldn't find this sign-up.";
+			response[ "message" ] = application.blog.t("events.error.notFound");
 		} else if (rsvp.status eq "cancelled") {
 			response[ "success" ] = true;
 		} else if (not rsvp.canCancel) {
-			response[ "message" ] = "The event has started, so this can't be cancelled any more.";
+			response[ "message" ] = application.blog.t("rsvp.started");
 		} else {
 			// Inside the event form's lock, like signing up, so the freed places are counted correctly.
 			lock name="galaxieWebForm_#rsvp.ev.webFormId#" type="exclusive" timeout="20" {

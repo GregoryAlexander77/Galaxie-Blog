@@ -13,7 +13,7 @@
 		cfheader(statuscode="404");
 		cfcontent(type="text/html; charset=utf-8", reset="true");
 	</cfscript>
-	<cfoutput><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Download</title></head><body style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;line-height:1.5"><h1 style="font-size:22px">This download isn't available</h1><p>#encodeForHtml(shopDownload.message)#</p><p><a href="#encodeForHtmlAttribute(application.blogHostUrl)#">Back to #encodeForHtml(application.BlogDbObj.getBlogTitle())#</a></p></body></html></cfoutput>
+	<cfoutput><!doctype html><html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>#encodeForHtml(application.blog.t("shop.error.downloadTitle"))#</title></head><body style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;line-height:1.5"><h1 style="font-size:22px">#encodeForHtml(application.blog.t("shop.error.downloadHeading"))#</h1><p>#encodeForHtml(shopDownload.message)#</p><p><a href="#encodeForHtmlAttribute(len(application.blog.getPageLanguageCode()) ? application.blog.getHomeLink() : application.blogHostUrl)#">#encodeForHtml(application.blog.t("shop.error.backTo", { blog: application.BlogDbObj.getBlogTitle() }))#</a></p></body></html></cfoutput>
 	<cfabort>
 </cfif>
 <cfscript>

@@ -284,7 +284,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 		var meetLocation = "";
 
 		if (structIsEmpty(bookingType) or not bookingType.active) {
-			response[ "message" ] = "This can't be booked any more.";
+			response[ "message" ] = application.blog.t("booking.error.notBookable");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
@@ -295,11 +295,11 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			}
 		}
 		if (not isDate(issued) or dateDiff("h", issued, now()) gte 6) {
-			response[ "message" ] = "This page has been open for a long time, or the booking was already sent. Please reload the page and try again.";
+			response[ "message" ] = application.blog.t("booking.error.openLong");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		if (dateDiff("s", issued, now()) lt 3) {
-			response[ "message" ] = "That was very quick - please check the details and send them again.";
+			response[ "message" ] = application.blog.t("booking.error.quick");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
@@ -325,7 +325,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			}
 			recent = structKeyExists(application.webFormRateLimit, ip) ? application.webFormRateLimit[ip] : [];
 			if (arrayLen(recent) gte 10) {
-				response[ "message" ] = "Too many bookings and forms have been sent from your connection in the last hour. Please try again later.";
+				response[ "message" ] = application.blog.t("booking.error.tooMany");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -333,7 +333,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 		// The captcha (not for a signed-in user), as on the comment form.
 		if (captchaRequired()) {
 			if (not structKeyExists(session, "captchaText") or not len(session.captchaText) or not len(trim(arguments.captchaText)) or trim(arguments.captchaText) neq session.captchaText) {
-				response[ "errors" ][ "captchaText" ] = "The text from the image did not match. Please try again.";
+				response[ "errors" ][ "captchaText" ] = application.blog.t("booking.error.captcha");
 				if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 			}
 		}
@@ -350,9 +350,9 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 				if (not checked.valid) {
 					response[ "errors" ] = checked.errors;
 					// Point out the visitor's own details too, so every problem shows at once.
-					if (not len(trim(arguments.name))) { response[ "errors" ][ "name" ] = "Please enter your name."; }
-					if (not isValid("email", trim(arguments.email))) { response[ "errors" ][ "email" ] = "Please enter a valid email address."; }
-					response[ "message" ] = "Please check the highlighted details.";
+					if (not len(trim(arguments.name))) { response[ "errors" ][ "name" ] = application.blog.t("booking.error.name"); }
+					if (not isValid("email", trim(arguments.email))) { response[ "errors" ][ "email" ] = application.blog.t("booking.error.email"); }
+					response[ "message" ] = application.blog.t("booking.checkDetails");
 					if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 				}
 				intakeValues = checked.values;
@@ -375,12 +375,15 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			);
 		}
 		if (not booked.success) {
+			response[ "taken" ] = booked.taken ?: false;
 			response[ "errors" ] = booked.errors;
-			response[ "message" ] = len(booked.message) ? booked.message : "Please check the highlighted details.";
+			response[ "message" ] = len(booked.message) ? booked.message : application.blog.t("booking.checkDetails");
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 
 		// Booked: spend the token and the captcha word, count it, and send back what the confirmation shows.
+		// Their emails, now and later, are in the language they booked in.
+		application.blog.rememberLanguage("booking", booked.bookingId);
 		forgetBookingToken(arguments.token);
 		if (structKeyExists(session, "captchaText")) { structDelete(session, "captchaText"); }
 		lock name="galaxieWebFormRateLimit" type="exclusive" timeout="10" {
@@ -397,7 +400,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			checkout = application.payments.createBookingCheckout(
 				bookingId = booked.bookingId,
 				purpose = booked.paymentPurpose,
-				itemName = bookingType.name & (booked.paymentPurpose eq "deposit" ? " (deposit)" : ""),
+				itemName = booked.paymentPurpose eq "deposit" ? application.blog.t("booking.error.itemDeposit", { booking: bookingType.name }) : bookingType.name,
 				itemDescription = application.bookings.formatInZone(entityLoadByPK("Booking", booked.bookingId).getStartUtc(), application.blog.getBlogTimeZoneId()),
 				amount = booked.amountDueNow,
 				currencyCode = application.payments.getCurrency(),
@@ -478,22 +481,22 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			b = application.bookings.getBooking(manageToken = arguments.token);
 		}
 		if (structIsEmpty(b)) {
-			response[ "message" ] = "We couldn't find this booking. Please use the link in your most recent email.";
+			response[ "message" ] = application.blog.t("booking.error.findNot");
 		} else if (b.balanceDue lte 0 or b.paymentStatus eq "paid") {
-			response[ "message" ] = "Thank you - this booking is already paid in full.";
+			response[ "message" ] = application.blog.t("booking.error.alreadyPaid");
 		} else if (not application.bookings.canPayBalanceOnline(b)) {
-			response[ "message" ] = "This booking can't be paid online. Please pay at your session.";
+			response[ "message" ] = application.blog.t("booking.error.payAtSession");
 		} else {
 			checkout = application.payments.createBookingCheckout(
 				bookingId = b.bookingId,
 				purpose = "balance",
-				itemName = b.bookingType.name & " (the rest)",
+				itemName = application.blog.t("booking.error.itemRest", { booking: b.bookingType.name }),
 				itemDescription = application.bookings.formatInZone(b.startUtc, b.timeZone),
 				amount = b.balanceDue,
 				currencyCode = len(b.currency) ? b.currency : application.payments.getCurrency(),
 				email = b.email,
-				successUrl = application.blogHostUrl & "/?bookingCheckout={CHECKOUT_SESSION_ID}",
-				cancelUrl = application.blogHostUrl & "/?manageBooking=" & b.manageToken,
+				successUrl = application.blog.getVisitorLink("bookingCheckout={CHECKOUT_SESSION_ID}"),
+				cancelUrl = application.bookings.getManageUrl(b),
 				expiresInMinutes = 1440
 			);
 			response[ "success" ] = checkout.success;
@@ -618,11 +621,11 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			if (b.amountPaid gt 0 and application.bookings.canChange(b)) {
 				local.refundNow = application.bookings.getRefundOnCancel(b);
 				if (local.refundNow gt 0) {
-					response[ "refundNote" ] = "If you cancel now, " & application.payments.formatMoney(local.refundNow, b.currency) & " will be refunded to your card.";
+					response[ "refundNote" ] = application.blog.t("booking.error.refundNow", { amount: application.payments.formatMoney(local.refundNow, b.currency) });
 				} else if (b.bookingType.refundHours gt 0) {
-					response[ "refundNote" ] = "Cancelling less than " & b.bookingType.refundHours & " hours before isn't refunded automatically.";
+					response[ "refundNote" ] = application.blog.t("booking.error.refundLate", { count: b.bookingType.refundHours });
 				} else {
-					response[ "refundNote" ] = "Cancelling isn't refunded automatically.";
+					response[ "refundNote" ] = application.blog.t("booking.error.refundNever");
 				}
 			}
 		}
@@ -638,7 +641,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 		var b = application.bookings.getBooking(manageToken = left(trim(arguments.token), 64));
 
 		if (structIsEmpty(b) or not application.bookings.canChange(b)) {
-			response[ "message" ] = "This booking can't be cancelled any more.";
+			response[ "message" ] = application.blog.t("booking.error.cantCancel");
 		} else {
 			// Worked out before cancelling, while the booking still counts as upcoming (2026-10-15).
 			local.refundNow = application.bookings.getRefundOnCancel(b);
@@ -650,9 +653,9 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 					local.refund = application.payments.refundBooking(b.bookingId);
 					if (local.refund.success) {
 						application.bookings.refreshPaymentStatus(b.bookingId);
-						response[ "message" ] = application.payments.formatMoney(local.refund.refunded, b.currency) & " is being refunded to your card.";
+						response[ "message" ] = application.blog.t("booking.error.refunding", { amount: application.payments.formatMoney(local.refund.refunded, b.currency) });
 					} else {
-						response[ "message" ] = "Your refund couldn't be made automatically; the owner has been told and will sort it out.";
+						response[ "message" ] = application.blog.t("booking.error.refundFailed");
 					}
 				}
 				application.bookings.sendBookingEmails(b.bookingId, "cancelledByVisitor");
@@ -674,7 +677,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 		var moved = "";
 
 		if (structIsEmpty(b)) {
-			response[ "message" ] = "This booking can't be changed any more.";
+			response[ "message" ] = application.blog.t("booking.cantChange");
 		} else {
 			lock name="galaxieBookings_#application.BlogDbObj.getBlogId()#" type="exclusive" timeout="20" {
 				moved = application.bookings.rescheduleBooking(b.bookingId, left(trim(arguments.startLocal), 16));
@@ -792,7 +795,9 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 					// Member notifications (2026-11-16): the person who booked, if they are a member.
 					if (structKeyExists(application, "members")) {
 						local.when = b.startLocal;
-						if (isDate(local.when)) { local.when = dateFormat(local.when, "mmm d") & ", " & timeFormat(local.when, "h:mm tt"); }
+						// In the language they booked in.
+						local.language = application.blog.visitorLanguage("booking", b.bookingId);
+						if (isDate(local.when)) { local.when = application.blog.formatVisitorDate(local.when, "mmm d", "monthDay", local.language) & ", " & (application.blog.isEnglish(local.language) ? timeFormat(local.when, "h:mm tt") : application.blog.formatPageTime(local.when, local.language)); }
 						application.members.tellMember(b.email, { "kind": "bookingApproved", "what": isStruct(b.bookingType) ? (b.bookingType.name ?: "") : toString(b.bookingType), "when": local.when });
 					}
 				} else if (response.success and arguments.status eq "cancelled" and listFind("confirmed,pending", b.status)) {
