@@ -3267,12 +3267,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		string title="",
 		string description="",
 		string readAccess="" hint="Who can read it: empty = everyone, members, or groups:,1,4,."
-	) output="false" hint="Starts a new post or page (the New Post window). { success, errorMessage, postId }." {
+	) output="false" hint="Starts a new post or page (the New Post window). Needs Create Post (2026-12-22, owner: Editors edit and release the posts that are there; a translation of one is Translations.cfc's, not this). { success, errorMessage, postId }." {
 		var response = { "success": false, "errorMessage": "" };
 		var errorMessage = "";
 		var postId = 0;
 		var scriptRefusal = "";
-		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		requireCapability(arguments.actor, "AddPost");
 		// An Author's post is their own (2026-12-16).
 		if (variables.blog.users.onlyOwnPosts(arguments.actor)) {
 			arguments.author = arguments.actor.userId;

@@ -1303,7 +1303,10 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			// The user profile checks whose it is (adminWindowRefusal). 9 asks for a new password again, 35 uploads a picture (the server checks that too).
 			[ "7,9,35", "anyone" ],
 			// Posts and pages, their settings, page collections.
-			[ "5,6,15,22,23,24,42,43,44,46,56,57,69,108,109,119,120", "AddPost,EditPost,ReleasePost" ],
+			[ "5,6,15,22,23,42,43,44,46,56,57,69,108,109,119,120", "AddPost,EditPost,ReleasePost" ],
+			// New Post (2026-12-22, owner): starting a post, page, event, booking or shop page needs Create Post. Editors work on
+			// posts that are there. A page collection (otherArgs newPageCollection) isn't a post: Edit Posts, as savePageCollection asks.
+			[ "24", "AddPost" ],
 			// Page collections, and the library of scenes.
 			[ "68,71,72", "EditPost" ],
 			[ "106,107,121", "EditPost,ReleasePost" ],
@@ -1366,6 +1369,9 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			}
 			needs = "EditUser";
 		}
+		if (arguments.windowId eq "24" and arguments.otherArgs eq "newPageCollection") {
+			needs = "AddPost,EditPost";
+		}
 		// The two upload windows of a profile picture.
 		if (listFind("35,76", arguments.windowId) and arguments.otherArgs eq "profilePicture") {
 			return mayChangePicture(arguments.optArgs) ? "" : "You can change only your own picture. Someone else's needs Manage Users.";
@@ -1419,16 +1425,19 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		var buttons = [];
 		var links = [];
 		var ending = "";
+		var keep = "";
 		for (id in adminWindowCapabilities()) {
 			// The user profile (7) and one's own post depend on which one it is.
 			if (id eq "7" or windowOpens(id)) {
 				continue;
 			}
+			// New Post may still open for a page collection (an Editor's).
+			keep = (id eq "24" and windowOpens(24, "", "newPageCollection")) ? ':not([onclick*="newPageCollection"]):not([href*="newPageCollection"])' : "";
 			for (ending in [ ")", "," ]) {
-				arrayAppend(buttons, 'button[onclick*="createAdminInterfaceWindow(' & id & ending & '"]');
-				arrayAppend(buttons, 'a.k-button[href*="createAdminInterfaceWindow(' & id & ending & '"]');
-				arrayAppend(links, 'a:not(.k-button)[href*="createAdminInterfaceWindow(' & id & ending & '"]');
-				arrayAppend(links, 'a:not(.k-button)[onclick*="createAdminInterfaceWindow(' & id & ending & '"]');
+				arrayAppend(buttons, 'button[onclick*="createAdminInterfaceWindow(' & id & ending & '"]' & keep);
+				arrayAppend(buttons, 'a.k-button[href*="createAdminInterfaceWindow(' & id & ending & '"]' & keep);
+				arrayAppend(links, 'a:not(.k-button)[href*="createAdminInterfaceWindow(' & id & ending & '"]' & keep);
+				arrayAppend(links, 'a:not(.k-button)[onclick*="createAdminInterfaceWindow(' & id & ending & '"]' & keep);
 			}
 		}
 		if (not arrayLen(buttons)) {

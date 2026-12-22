@@ -675,7 +675,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('AddPost,EditPost,ReleasePost');
+		secureFunction('AddPost');
 
 		// The work is in application.blog.posts.insertNewPostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
