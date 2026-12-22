@@ -455,17 +455,18 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 		emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & arguments.token;
 		emailBody = RendererObj.renderEmail(
 			email = arguments.email,
-			emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation",
+			emailTitle = application.blog.t("email.subscriptionTitle", {blog: application.BlogDbObj.getBlogTitle()}),
 			emailTitleLink = emailTitleLink,
-			emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle(),
-			emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.",
-			callToActionText = "Confirm Subscription",
-			callToActionLink = emailTitleLink
+			emailDesc = application.blog.t("email.subscriptionDesc", {blog: application.BlogDbObj.getBlogTitle()}),
+			emailBody = encodeForHtml(application.blog.t("email.subscriptionBody")),
+			callToActionText = application.blog.t("email.subscriptionButton"),
+			callToActionLink = emailTitleLink,
+			language = application.blog.getPageLanguage()
 		);
 		// Email the subscriber asking them to confirm
 		UtilsObj.mail(
 			to=arguments.email,
-			subject="Subscription Confirmation",
+			subject=application.blog.t("email.subscriptionSubject"),
 			body=emailBody);
 		return true;
 	}

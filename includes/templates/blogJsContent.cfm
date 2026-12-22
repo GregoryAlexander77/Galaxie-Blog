@@ -2081,13 +2081,13 @@
 			// Handle specific uiInteface arguments
 			if (uiInterface == 'addComment'){
 				windowName = "addCommentWindow";
-				pleaseWaitMessage = "Posting Comment.";
+				pleaseWaitMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.postingComment'))#"</cfoutput>;
 			} else if (uiInterface == 'subscribe'){
 				windowName = "addCommentSubWindow";
-				pleaseWaitMessage = "Subscribing.";
+				pleaseWaitMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribing'))#"</cfoutput>;
 			} else if (uiInterface == 'contact'){
 				windowName = "contactWindow";
-				pleaseWaitMessage = "Sending Message.";
+				pleaseWaitMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.sendingMessage'))#"</cfoutput>;
 			}
 
 			// Submit form via AJAX.
@@ -2126,7 +2126,7 @@
 			});//..$.ajax({
 
 			// Open the please wait window. Note: the ExtWaitDialog's are based upon an open source project and not a part of the Kendo official library. I prefer this design over Kendo's dialog offerings. I have extended this library with some of my own designs.
-			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: pleaseWaitMessage, icon: "k-ext-information" }));
+			$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: pleaseWaitMessage, icon: "k-ext-information" }));
 			// Use a quick set timeout in order for the data to load.
 			setTimeout(function() {
 				// Close the wait window that was launched in the calling function.
@@ -2164,22 +2164,22 @@
 			// Catch errors
 			if (!success){
 				// Set the error message
-				var errorMessage = 'Errors were found.';
+				var errorMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.errorsFound'))#"</cfoutput>;
 				if (!validName){
-					var errorMessage = errorMessage + ' Name is required<br/>.';
+					var errorMessage = errorMessage + <cfoutput>"#encodeForJavaScript(application.blog.t('js.nameRequired'))#"</cfoutput>;
 				}
 				if (!validEmail){
-					var errorMessage = errorMessage + ' Valid email is required.<br/>';
+					var errorMessage = errorMessage + <cfoutput>"#encodeForJavaScript(application.blog.t('js.emailRequired'))#"</cfoutput>;
 				}
 				if (!validWebsite){
-					var errorMessage = errorMessage + ' Website URL is not valid.<br/>';
+					var errorMessage = errorMessage + <cfoutput>"#encodeForJavaScript(application.blog.t('js.websiteInvalid'))#"</cfoutput>;
 				}
 				if (!validComment){
-					var errorMessage = errorMessage + ' Comment required.<br/>';
+					var errorMessage = errorMessage + <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentRequired'))#"</cfoutput>;
 				}
 				// The captcha is checked again on the server when the form is sent (2026-10-12).
 				if (response.validCaptcha === false){
-					var errorMessage = errorMessage + ' The text from the image did not match. Please try again.<br/>';
+					var errorMessage = errorMessage + <cfoutput>"#encodeForJavaScript(application.blog.t('js.captchaMismatch'))#"</cfoutput>;
 				}
 				// Nothing could be saved, such as a comment on a post that isn't taking comments (2026-10-31).
 				if (dbSuccess === false && dbErrorMessage){
@@ -2189,7 +2189,7 @@
 					var errorMessage = errorMessage + ' ' + errorMessage + '<br/>';
 				}
 				// Raise the error message.
-				$.when(kendo.ui.ExtAlertDialog.show({ title: "Errors were found.", message: errorMessage, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
+				$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.errorsFound'))#"</cfoutput>, message: errorMessage, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
 					).done(function () {
 					// Do nothing
 				});		
@@ -2203,16 +2203,16 @@
 				if (uiInterface == 'addComment'){
 					if (moderateComments == 'YES' && !autoApproved){ // a signed-in admin's comment is approved straight away (2026-10-22)
 						// Waiting for approval, even when the email about it couldn't be sent (2026-12-04).
-						var successTitle = adminEmailedNewComment ? 'Email Sent to moderator' : 'Your comment has been sent';
-						var successMessage = 'Your comment has been sent to the administrator for approval.';
+						var successTitle = adminEmailedNewComment ? <cfoutput>"#encodeForJavaScript(application.blog.t('js.sentToModerator'))#"</cfoutput> : <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentSent'))#"</cfoutput>;
+						var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentForApproval'))#"</cfoutput>;
 					} else  {
-						var successTitle = 'Your comment has been posted';
+						var successTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentPostedTitle'))#"</cfoutput>;
 						// Live updates (2026-11-07) show it on the page in a moment; without them, the page has to be refreshed.
 						if (window.galaxiePulse && galaxiePulse.isOn()) {
-							var successMessage = 'Your comment has been posted.';
+							var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentPosted'))#"</cfoutput>;
 							galaxiePulse.check();
 						} else {
-							var successMessage = 'Your comment has been posted. Refresh the page to display.';
+							var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.commentPostedRefresh'))#"</cfoutput>;
 						}
 					}
 					// The Subscribe box (2026-12-10): a new address is asked to confirm by email before it gets the new comments.
@@ -2221,21 +2221,21 @@
 					}
 				} else if (uiInterface == 'addComment'){
 					var windowName = "addCommentWindow";
-					var successTitle = 'Subscribed';
-					var successMessage = 'You are now subscribed to this thread.';
+					var successTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribed'))#"</cfoutput>;
+					var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribedThread'))#"</cfoutput>;
 				} else if (uiInterface == 'contact'){
 					var windowName = "contactWindow";
-					var successTitle = 'Email Sent';
-					var successMessage = 'Your message was sent.';
+					var successTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('js.emailSent'))#"</cfoutput>;
+					var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.messageSent'))#"</cfoutput>;
 				} else if (uiInterface == 'subscribe'){
 					var windowName = "addCommentSubWindow";
 					// Determine the message based upon the data sent from the server
 					if (alreadySubscribed){
-						var successTitle = 'Subscribed';
-						var successMessage = 'Thank you for subscribing!';
+						var successTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribed'))#"</cfoutput>;
+						var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.thanksSubscribing'))#"</cfoutput>;
 					} else if (confirmationEmailSent){
-						var successTitle = 'Please check your email';
-						var successMessage = 'Please check your email to verify your subscription.';
+						var successTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('js.checkEmailTitle'))#"</cfoutput>;
+						var successMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.checkEmail'))#"</cfoutput>;
 					}
 				}
 
@@ -2281,7 +2281,7 @@
 			});//..$.ajax({
 
 			// Open the please wait window. Note: the ExtWaitDialog's are based upon an open source project and not a part of the Kendo official library. I prefer this design over Kendo's dialog offerings. I have extended this library with some of my own designs.
-			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Please wait", icon: "k-ext-information" }));
+			$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.pleaseWait'))#"</cfoutput>, icon: "k-ext-information" }));
 			// Use a quick set timeout in order for the data to load.
 			setTimeout(function() {
 				// Close the wait window that was launched in the calling function.
@@ -2304,8 +2304,8 @@
 		function confirmSubscription(token){
 			// Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension.
 			 $.when(kendo.ui.ExtYesNoDialog.show({ // Alert the user and ask them if they want to double opt in
-				title: "Please confirm your subscription",
-				message: "Do you want to subscribe to <cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput>?",
+				title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.confirmSubscription'))#"</cfoutput>,
+				message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribeTo', {blog: encodeForHTML(application.BlogDbObj.getBlogTitle())}))#"</cfoutput>,
 				icon: "k-ext-information",
 				width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", 
 				height: "215px"
@@ -2334,7 +2334,7 @@
 					});//..$.ajax({
 
 					// Open the please wait window. Note: the ExtWaitDialog's are based upon an open source project and not a part of the Kendo official library. I prefer this design over Kendo's dialog offerings. I have extended this library with some of my own designs.
-					$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Please wait", icon: "k-ext-information" }));
+					$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.pleaseWait'))#"</cfoutput>, icon: "k-ext-information" }));
 					// Use a quick set timeout in order for the data to load.
 					setTimeout(function() {
 						// Close the wait window that was launched in the calling function.
@@ -2350,9 +2350,9 @@
 		function confirmSubscriptionResponse(response){
 			//alert('confirmSubscription ' + uiInterface);
 			// Extract the data in the response.
-			var message = "Thank-you for subscribing to the blog!";
+			var message = <cfoutput>"#encodeForJavaScript(application.blog.t('js.thanksSubscribingBlog'))#"</cfoutput>;
 			// Display it.			  
-			$.when(kendo.ui.ExtAlertDialog.show({ title: "Subscribed", message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
+			$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.subscribed'))#"</cfoutput>, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
 		}
 
 	</cfif><!---<cfif isDefined("URL.email") and isDefined("URL.token")>--->	
@@ -2363,8 +2363,8 @@
 		
 			// Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension.
 			 $.when(kendo.ui.ExtYesNoDialog.show({ // Alert the user and ask them if they want to unsubscribe
-				title: "Are you sure that you want to unsubscribe?",
-				message: "You will no longer receive email from <cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput>",
+				title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.unsubscribeSure'))#"</cfoutput>,
+				message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.noMoreEmail', {blog: encodeForHTML(application.BlogDbObj.getBlogTitle())}))#"</cfoutput>,
 				icon: "k-ext-warning",
 				width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", 
 				height: "215px"
@@ -2397,7 +2397,7 @@
 					});//..$.ajax({
 
 					// Open the please wait window. Note: the ExtWaitDialog's are based upon an open source project and not a part of the Kendo official library. I prefer this design over Kendo's dialog offerings. I have extended this library with some of my own designs.
-					$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Please wait", icon: "k-ext-information" }));
+					$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.pleaseWait'))#"</cfoutput>, icon: "k-ext-information" }));
 					// Use a quick set timeout in order for the data to load.
 					setTimeout(function() {
 						// Close the wait window that was launched in the calling function.
@@ -2413,9 +2413,9 @@
 		function unsubscribeResponse(response){
 			//alert('unsubscribeResponse ' + uiInterface);
 			// Extract the data in the response.
-			var message = "You have unsubscribed";
+			var message = <cfoutput>"#encodeForJavaScript(application.blog.t('js.unsubscribed'))#"</cfoutput>;
 			// Display it.			  
-			$.when(kendo.ui.ExtAlertDialog.show({ title: "Unsubscribed", message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
+			$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.unsubscribedTitle'))#"</cfoutput>, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
 		}
 	</cfif><!---<cfif isDefined("URL.email") and isDefined("URL.token")>--->	
 	

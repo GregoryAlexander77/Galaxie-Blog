@@ -390,13 +390,14 @@ private void function sendAccountLinkEmail(required string to, required string l
 	var blogTitle = application.BlogDbObj.getBlogTitle();
 	var emailBody = renderer.renderEmail(
 		email = arguments.to,
-		emailTitle = "Finish signing in to " & blogTitle,
-		emailDesc = "Click the button to finish signing in with #arguments.providerLabel#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes.",
-		emailBody = "<p>If you didn't try to sign in with #encodeForHtml(arguments.providerLabel)#, you can ignore this email; nothing changes until the link is used.</p>",
-		callToActionText = "Finish signing in",
-		callToActionLink = arguments.link
+		emailTitle = application.blog.t("email.finishSignInTitle", {blog: blogTitle}),
+		emailDesc = application.blog.t("email.finishSignInDesc", {provider: arguments.providerLabel, minutes: variables.linkMinutes}),
+		emailBody = "<p>" & encodeForHtml(application.blog.t("email.finishSignInIgnore", {provider: arguments.providerLabel})) & "</p>",
+		callToActionText = application.blog.t("email.finishSignInButton"),
+		callToActionLink = arguments.link,
+		language = application.blog.getPageLanguage()
 	);
-	utils.mail(to = arguments.to, subject = "Finish signing in to " & blogTitle, body = emailBody, cc = "");
+	utils.mail(to = arguments.to, subject = application.blog.t("email.finishSignInTitle", {blog: blogTitle}), body = emailBody, cc = "");
 }
 
 private void function linkWaitingAccount(required string tokenHash, required numeric memberId, required string email hint="The address the link was sent to.") output="false" hint="After an emailed link is used: links the account that was waiting for it, if any. Never stops the sign-in." {
@@ -2115,13 +2116,14 @@ private void function sendSignInEmail(required string to, required string link) 
 	var blogTitle = application.BlogDbObj.getBlogTitle();
 	var emailBody = renderer.renderEmail(
 		email = arguments.to,
-		emailTitle = "Sign in to " & blogTitle,
-		emailDesc = "Click the button to sign in. The link works once, for #variables.linkMinutes# minutes.",
-		emailBody = "<p>If you didn't ask to sign in, you can ignore this email; nothing changes until the link is used.</p>",
-		callToActionText = "Sign in",
-		callToActionLink = arguments.link
+		emailTitle = application.blog.t("email.signInTitle", {blog: blogTitle}),
+		emailDesc = application.blog.t("email.signInDesc", {minutes: variables.linkMinutes}),
+		emailBody = "<p>" & encodeForHtml(application.blog.t("email.signInIgnore")) & "</p>",
+		callToActionText = application.blog.t("email.signInButton"),
+		callToActionLink = arguments.link,
+		language = application.blog.getPageLanguage()
 	);
-	utils.mail(to = arguments.to, subject = "Your sign-in link for " & blogTitle, body = emailBody, cc = "");
+	utils.mail(to = arguments.to, subject = application.blog.t("email.signInSubject", {blog: blogTitle}), body = emailBody, cc = "");
 }
 
 private boolean function allowRequest(required string email, required string ipAddress) output="false" hint="False when an address or IP asked for too many sign-in emails in the last 15 minutes." {

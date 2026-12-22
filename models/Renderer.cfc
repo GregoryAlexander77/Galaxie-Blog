@@ -825,10 +825,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		boolean signedIn="false" hint="A signed-in member who isn't in the post's groups: Ask for access instead of Sign in. Cached as its own copy (+teaserMember)."
 	) output="false" hint="The card under a members-only post's teaser (Kendo k-card, so every theme styles it), with Sign in to keep reading. The page reloads once the visitor has signed in (members.js triggers galaxieMemberChanged). Inside the cached teaser page, so nothing in it is about the visitor." {
 		var noun = arguments.isPage ? "page" : "post";
+		var forGroupCount = 1;
 		var canSignIn = structKeyExists(application, "members") and application.members.isEnabled();
 		var groupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(arguments.readAccess) : "";
 		var groupNames = len(groupIds) ? application.memberGroups.getGroupNames(groupIds) : "";
-		var forWhom = len(groupNames) ? groupNames : "members";
+		var forWhom = len(groupNames) ? groupNames : application.blog.t("members.membersWord");
+		forGroupCount = len(groupIds) ? listLen(groupIds) : 1;
 		var html = "";
 		savecontent variable="html" {
 			writeOutput('
@@ -843,27 +845,21 @@ component displayname="Renderer" hint="Functions to render client side code." na
 <div class="k-card galaxieMembersOnly">
 	<div class="k-card-body">
 		<i class="fa-solid fa-lock galaxieMembersOnlyLock" aria-hidden="true"></i>
-		<h3>The rest of this ' & noun & ' is for ' & encodeForHtml(forWhom) & '</h3>
+		<h3>' & encodeForHtml(application.blog.t(arguments.isPage ? "members.restOfPage" : "members.restOfPost", {who: forWhom})) & '</h3>
 		');
 			if (arguments.signedIn and len(groupIds)) {
 				writeOutput('
-		<p class="galaxieMembersOnlyText">You''re signed in, but you aren''t in ');
-				if (listLen(groupIds) gt 1) {
-					writeOutput('those groups');
-				} else {
-					writeOutput('that group');
-				}
-				writeOutput(' yet.</p>
-		<button type="button" class="k-button k-primary galaxieMembersOnlyAsk" data-post="' & int(arguments.postId) & '">Ask for access</button>
+		<p class="galaxieMembersOnlyText">' & encodeForHtml(application.blog.t("members.notInGroup", {count: forGroupCount})) & '</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlyAsk" data-post="' & int(arguments.postId) & '">' & encodeForHtml(application.blog.t("members.askAccess")) & '</button>
 		');
 			} else if (canSignIn) {
 				writeOutput('
-		<p>Sign in with your email address or an account you already have. No password needed.</p>
-		<button type="button" class="k-button k-primary galaxieMembersOnlySignIn">Sign in to keep reading</button>
+		<p>' & encodeForHtml(application.blog.t("members.signInHow")) & '</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlySignIn">' & encodeForHtml(application.blog.t("members.signInToRead")) & '</button>
 		');
 			} else {
 				writeOutput('
-		<p>Signing in isn''t available on this site right now.</p>
+		<p>' & encodeForHtml(application.blog.t("members.signInUnavailable")) & '</p>
 		');
 			}
 			writeOutput('
@@ -1665,12 +1661,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					} catch (any cfcatch) { request.galaxieBlogOwnerName = ""; }
 				}
 				local.pictureHref = len(request.galaxieBlogOwnerName) and fullName eq request.galaxieBlogOwnerName ? "javascript:createAboutWindow(2);" : application.blog.makeUserLink(fullName);
-				local.pictureHtml = '<a href="' & encodeForHtmlAttribute(local.pictureHref) & '" class="authorPictureLink" title="' & encodeForHtmlAttribute("About " & shownName) & '"><img src="' & encodeForHtmlAttribute(picture) & '" alt="' & encodeForHtmlAttribute(shownName) & '" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a>';
+				local.pictureHtml = '<a href="' & encodeForHtmlAttribute(local.pictureHref) & '" class="authorPictureLink" title="' & encodeForHtmlAttribute(application.blog.t("author.about", {name: shownName})) & '"><img src="' & encodeForHtmlAttribute(picture) & '" alt="' & encodeForHtmlAttribute(shownName) & '" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a>';
 			}
 			arrayAppend(parts, '<a href="' & encodeForHtmlAttribute(application.blog.makeUserLink(fullName)) & '" class="k-content">' & encodeForHtml(shownName) & '</a>');
 		}
 		if (not isPage and isDate(posted)) {
-			arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & dateFormat(posted, "mmmm d, yyyy") & '</time>');
+			arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & application.blog.formatPageDate(posted, "long") & '</time>');
 		}
 		if (not arrayLen(parts)) { return ""; }
 		/* With the picture (11-07, owner: "I would rather control the wrap"): the name and the date stacked beside it, two lines that
@@ -1678,10 +1674,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		one line again: "by Name · date" (blogContentCss.cfm .cardBylineWithPicture). */
 		if (len(fullName) and len(picture)) {
 			return '<p class="cardByline cardBylineWithPicture" style="margin: 0 0 8px; font-size: 13px; opacity: .8;">' & local.pictureHtml
-				& '<span class="cardBylineText"><span class="cardBylineName"><span class="authorBy">by </span>' & parts[1] & '</span>'
+				& '<span class="cardBylineText"><span class="cardBylineName"><span class="authorBy">' & encodeForHtml(application.blog.t("cards.by")) & ' </span>' & parts[1] & '</span>'
 				& (arrayLen(parts) gt 1 ? '<span class="cardBylineDot"> &middot; </span>' & parts[2] : '') & '</span></p>';
 		}
-		return '<p class="cardByline" style="margin: 0 0 8px; font-size: 13px; opacity: .8;">' & (len(fullName) ? 'by ' : '') & arrayToList(parts, " &middot; ") & '</p>';
+		return '<p class="cardByline" style="margin: 0 0 8px; font-size: 13px; opacity: .8;">' & (len(fullName) ? encodeForHtml(application.blog.t("cards.by")) & ' ' : '') & arrayToList(parts, " &middot; ") & '</p>';
 	}
 
 	public string function renderCardFooter(
@@ -3600,9 +3596,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		if (len(staticThumbnailUrl)) {
 			// Static image thumbnail.
 			if (renderKCardMediaClass) {
-				mapHtmlStr = '<img title="map route" data-type="mapRoute" data-id="' & arguments.mapId & '" src="' & staticThumbnailUrl & '" width="' & width & '" height="' & height & '" class="' & kCardMapClass & '" alt="Map preview">';
+				mapHtmlStr = '<img title="map route" data-type="mapRoute" data-id="' & arguments.mapId & '" src="' & staticThumbnailUrl & '" width="' & width & '" height="' & height & '" class="' & kCardMapClass & '" alt="' & encodeForHtmlAttribute(application.blog.t("media.mapPreview")) & '">';
 			} else {
-				mapHtmlStr = '<img title="map route" data-type="mapRoute" data-id="' & arguments.mapId & '" src="' & staticThumbnailUrl & '" width="' & width & '" height="' & height & '" alt="Map preview">';
+				mapHtmlStr = '<img title="map route" data-type="mapRoute" data-id="' & arguments.mapId & '" src="' & staticThumbnailUrl & '" width="' & width & '" height="' & height & '" alt="' & encodeForHtmlAttribute(application.blog.t("media.mapPreview")) & '">';
 			}
 			return mapHtmlStr;
 		}
@@ -4208,8 +4204,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required string emailBody,
 		string callToActionText="",
 		string callToActionLink="",
-		string unSubscribeLink=""
+		string unSubscribeLink="",
+		string language="" hint="The reader's language (5.35): the email's lang and its footer's words (lang/<code>/email.json). Empty is the blog's main language."
 	) output="false" hint="Renders an email with a title, description, and body." {
+		var emailLanguage = len(arguments.language) ? arguments.language : application.blog.getMainLanguage();
 			
 		// Set display properties
 		maxWidth = "720";
@@ -4583,7 +4581,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			</head>
 
 			<body id="body" class="darkmode body body-fix">
-			<div role="article" aria-roledescription="email" aria-label="' & application.BlogDbObj.getBlogTitle() & '" xml:lang="en" lang="en">
+			<div role="article" aria-roledescription="email" aria-label="' & application.BlogDbObj.getBlogTitle() & '" xml:lang="' & encodeForHtmlAttribute(emailLanguage) & '" lang="' & encodeForHtmlAttribute(emailLanguage) & '"' & (application.blog.getLanguage().getDirection(emailLanguage) eq "rtl" ? ' dir="rtl"' : '') & '>
 			  <table class="darkmode" cellpadding="0" cellspacing="0" border="0" align="center" role="presentation" style="width:100%; background: ##EEEEEE;">
 				<tr>
 				  <td class="topPadding-0" align="center" valign="top" style="padding-top: 10px;">
@@ -4697,7 +4695,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 							  <p style="font-family: Arial, sans-serif;font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:##0a080b;margin-bottom:20px;">' & application.BlogDbObj.getBlogTitle() & '<br>
 								<br>
-								<a href="' & application.blogHostUrl & '/?about" class="link" target="_blank" style="color: ##0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & application.blogHostUrl & '/?contact" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Contact</a>' & (len(arguments.unSubscribeLink) ? ' &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & arguments.unSubscribeLink & '" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Unsubscribe</a>' : '') & ' </p></td>
+								<a href="' & application.blogHostUrl & '/?about" class="link" target="_blank" style="color: ##0A080B; text-decoration: underline;">' & encodeForHtml(application.blog.t("email.about", {}, emailLanguage)) & '</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & application.blogHostUrl & '/?contact" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">' & encodeForHtml(application.blog.t("email.contact", {}, emailLanguage)) & '</a>' & (len(arguments.unSubscribeLink) ? ' &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & arguments.unSubscribeLink & '" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">' & encodeForHtml(application.blog.t("email.unsubscribe", {}, emailLanguage)) & '</a>' : '') & ' </p></td>
 						  </tr>
 						</table>
 					</td>
@@ -4873,7 +4871,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 			
 		if (not len(arguments.callToActionText)) {
-			callToActionText = "View on Web";
+			callToActionText = application.blog.t("email.viewOnWeb");
 		} else {
 			callToActionText =arguments.callToActionText;
 		}
@@ -4932,9 +4930,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// Now that we have the content body, pass it to the render component and render the rest of the email
 		emailBody = this.renderEmail(
 			email=application.BlogDbObj.getBlogEmail(),
-			emailTitle="Comment added to #postTitle#",
+			emailTitle=application.blog.t("email.commentAddedTitle", {post: postTitle}),
 			emailTitleLink="#application.blog.makeLink(postId)###c#commentId#",
-			emailDesc="#commenterName# added a comment",
+			emailDesc=application.blog.t("email.commentAddedDesc", {name: commenterName}),
 			emailBody=contentBody,
 			callToActionText=callToActionText,
 			callToActionLink=callToActionLink,

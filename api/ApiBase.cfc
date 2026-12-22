@@ -329,7 +329,7 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 		// new post email for everyone after it.
 		arguments.email = trim(arguments.email);
 		if (not isValid("email", arguments.email)) {
-			response[ "message" ] = "Please check your email address.";
+			response[ "message" ] = application.blog.t("subscribe.checkEmail");
 			return (application.serverProduct eq 'Lucee') ? response : serializeJSON( response );
 		}
 
@@ -343,11 +343,11 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 			// Send confirmation email to subscriber
 			// ************* Render email to new subscriber asking them to double opt in *************
 			email = arguments.email;
-			emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation";
+			emailTitle = application.blog.t("email.subscriptionTitle", {blog: application.BlogDbObj.getBlogTitle()});
 			emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & token;
-			emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle();
-			emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.";
-			callToActionText = "Confirm Subscription";
+			emailDesc = application.blog.t("email.subscriptionDesc", {blog: application.BlogDbObj.getBlogTitle()});
+			emailBody = encodeForHtml(application.blog.t("email.subscriptionBody"));
+			callToActionText = application.blog.t("email.subscriptionButton");
 			callToActionLink = emailTitleLink;
 
 			// Render the email
@@ -364,13 +364,13 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 			// Email the subscriber asking them to confirm
 			UtilsObj.mail(
 				to=email,
-				subject="Subscription Confirmation",
+				subject=application.blog.t("email.subscriptionSubject"),
 				body=emailBody);
 
-			message = "We have received your request. Please keep an eye on your email; we will send you a link to confirm your subscription.";
+			message = application.blog.t("subscribe.requestReceived");
 		} else {
 			// If there is no token, the email has already been subscribed.
-			message = " You're already subscribed.";
+			message = " " & application.blog.t("subscribe.already");
 		} // cfif token is not ""
 
 		// Prepare the response object.

@@ -1,0 +1,22 @@
+{
+	"email.about": "About",
+	"email.contact": "Contact",
+	"email.unsubscribe": "Unsubscribe",
+	"email.finishSignInTitle": "Finish signing in to {blog}",
+	"email.finishSignInDesc": "Click the button to finish signing in with {provider}. You only need to do this once. The link works once, for {minutes} minutes.",
+	"email.finishSignInIgnore": "If you didn't try to sign in with {provider}, you can ignore this email; nothing changes until the link is used.",
+	"email.finishSignInButton": "Finish signing in",
+	"email.signInTitle": "Sign in to {blog}",
+	"email.signInDesc": "Click the button to sign in. The link works once, for {minutes} minutes.",
+	"email.signInIgnore": "If you didn't ask to sign in, you can ignore this email; nothing changes until the link is used.",
+	"email.signInButton": "Sign in",
+	"email.signInSubject": "Your sign-in link for {blog}",
+	"email.subscriptionTitle": "{blog} subscription confirmation",
+	"email.subscriptionDesc": "Please confirm your subscription to {blog}",
+	"email.subscriptionBody": "Please click on the 'Confirm Subscription' button below to confirm your subscription.",
+	"email.subscriptionButton": "Confirm Subscription",
+	"email.subscriptionSubject": "Subscription Confirmation",
+	"email.viewOnWeb": "View on Web",
+	"email.commentAddedTitle": "Comment added to {post}",
+	"email.commentAddedDesc": "{name} added a comment"
+}
