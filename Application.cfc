@@ -928,6 +928,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					FROM
 						Theme as Theme
 				");
+				// The newest columns too (5.35, languages). A reinit after an update (galaxie-release) keeps the ORM the application
+				// started with, which doesn't know a column the update brought: every feed and every link made from a post's id failed.
+				ormExecuteQuery("SELECT new Map (Post.Language as Language, Post.TranslationGroup as TranslationGroup) FROM Post as Post WHERE Post.PostId = 0");
+				ormExecuteQuery("SELECT new Map (PageCollection.Language as Language) FROM PageCollection as PageCollection WHERE PageCollection.PageCollectionId = 0");
 			} catch (any cfcatch) {
 				ORMReload();
 			}
