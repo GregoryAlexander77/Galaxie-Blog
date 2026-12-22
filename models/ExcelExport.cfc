@@ -156,7 +156,8 @@ component output="false" {
 		while (found.pos[1] && guard < 100000) {
 			var code = inputBaseN(mid(result, found.pos[2], found.len[2]), arguments.radix);
 			var character = (code > 0 && code <= 1114111) ? chr(code) : "";
-			result = left(result, found.pos[1] - 1) & character & mid(result, found.pos[1] + found.len[1], len(result));
+			// left() with 0 is an error on Adobe ColdFusion: a comment starting with a symbol (@, saved as &##x40;) stopped the export (2026-12-21).
+			result = (found.pos[1] gt 1 ? left(result, found.pos[1] - 1) : "") & character & mid(result, found.pos[1] + found.len[1], len(result));
 			found = reFind(arguments.pattern, result, found.pos[1] + len(character), true);
 			guard++;
 		}

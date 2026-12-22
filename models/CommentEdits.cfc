@@ -144,6 +144,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		var entity = "";
 		var moderated = false;
 		var wasApproved = false;
+		var noApprovedValue = false;
 		if (not found.ok) {
 			answer.message = found.message;
 			return answer;
@@ -167,9 +168,11 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		}
 		moderated = editGoesToModeration(found.member.memberId);
 		ensureTable();
+		// An old comment with no Approved value is on the page. Saving it would write the property's default, false, and take it off (2026-12-21).
+		noApprovedValue = application.blog.comments.hasNoApprovedValue(found.commentId);
 		transaction {
 			entity = entityLoadByPK("Comment", javacast("int", found.commentId));
-			wasApproved = not isNull(entity.getApproved()) and isBoolean(entity.getApproved()) and entity.getApproved();
+			wasApproved = noApprovedValue or (not isNull(entity.getApproved()) and isBoolean(entity.getApproved()) and entity.getApproved());
 			queryExecute("INSERT INTO CommentEdit (BlogRef, CommentRef, MemberRef, EditedBy, Edited, WasApproved, PreviousComment) VALUES (:blogId, :commentId, :memberId, :editedBy, :edited, :wasApproved, :previous)", {
 				blogId = { value = blogId(), cfsqltype = "cf_sql_integer" },
 				commentId = { value = found.commentId, cfsqltype = "cf_sql_integer" },
@@ -182,6 +185,8 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			entity.setCommentString(encoded);
 			if (moderated) {
 				entity.setApproved(false);
+			} else if (noApprovedValue) {
+				entity.setApproved(true);
 			}
 			entitySave(entity);
 		}
