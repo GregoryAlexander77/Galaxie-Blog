@@ -198,19 +198,23 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		return structKeyExists(variables.text, code) and structKeyExists(variables.text[code], arguments.key);
 	}
 
-	public struct function getTextFor(required string language, string prefix = "") output="false" hint="Every key (or every key starting with prefix) in the language, English filling the gaps: the strings a page's own JavaScript needs, as window.galaxieText." {
-		var code = resolveLanguage(arguments.language);
+	public struct function getTextFor(required string language, string prefixes = "") output="false" hint="Every key starting with one of prefixes (a list: 'comments.,js.'), or every key, in the language with English filling the gaps: the strings a page's own JavaScript needs, as window.galaxieText." {
+		var words = getMerged(resolveLanguage(arguments.language));
 		var result = {};
 		var key = "";
-		for (key in variables.text[variables.defaultLanguage]) {
-			if (left(key, 1) neq "_" and (not len(arguments.prefix) or left(key, len(arguments.prefix)) eq arguments.prefix)) {
-				result[key] = variables.text[variables.defaultLanguage][key];
+		var prefix = "";
+		for (key in words) {
+			if (left(key, 1) eq "_") {
+				continue;
 			}
-		}
-		if (code neq variables.defaultLanguage) {
-			for (key in variables.text[code]) {
-				if (left(key, 1) neq "_" and (not len(arguments.prefix) or left(key, len(arguments.prefix)) eq arguments.prefix)) {
-					result[key] = variables.text[code][key];
+			if (not len(arguments.prefixes)) {
+				result[key] = words[key];
+				continue;
+			}
+			for (prefix in listToArray(arguments.prefixes)) {
+				if (left(key, len(prefix)) eq prefix) {
+					result[key] = words[key];
+					break;
 				}
 			}
 		}
@@ -411,7 +415,13 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 	}
 
 	private string function pluralText(required struct forms, required any count, required string code) output="false" {
-		var category = isNumeric(arguments.count) ? pluralCategory(arguments.count, arguments.code) : "other";
+		var category = "";
+		// "zero" is also the wording for exactly 0 in every language that writes one ("No comments yet"), as ICU's =0 is, even where
+		// CLDR files 0 under other (English) or one (French).
+		if (isNumeric(arguments.count) and arguments.count eq 0 and structKeyExists(arguments.forms, "zero")) {
+			return arguments.forms["zero"];
+		}
+		category = isNumeric(arguments.count) ? pluralCategory(arguments.count, arguments.code) : "other";
 		if (structKeyExists(arguments.forms, category)) {
 			return arguments.forms[category];
 		}

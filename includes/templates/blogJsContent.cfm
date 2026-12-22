@@ -32,7 +32,7 @@
 					// Add the up arrow.
 					$(spanElement).addClass("k-i-sort-asc-sm").addClass('k-i-sort-asc-sm');
 					// Change the text of the label
-					$(spanLabelElement).text("Hide Comments");
+					$(spanLabelElement).text(window.galaxieT ? galaxieT("comments.hide") : "Hide Comments");
 					// Expand the table. See 'fx effects' on the Terlik website.
 					kendo.fx($("#comment" + postId)).expand("vertical").play();
 				} catch(e){
@@ -2640,11 +2640,11 @@
 			var content = $("#comment" + postId);
 			var label = $("#commentControlLabel" + postId);
 			if (span.hasClass("k-i-sort-desc-sm")) {
-				label.text("Hide Comments");
+				label.text(window.galaxieT ? galaxieT("comments.hide") : "Hide Comments");
 				span.removeClass("k-i-sort-desc-sm").addClass("k-i-sort-asc-sm");
 				kendo.fx(content).expand("vertical").play();
 			} else {
-				label.text("Show Comments");
+				label.text(window.galaxieT ? galaxieT("comments.show") : "Show Comments");
 				span.removeClass("k-i-sort-asc-sm").addClass("k-i-sort-desc-sm");
 				kendo.fx(content).expand("vertical").stop().reverse();
 			}

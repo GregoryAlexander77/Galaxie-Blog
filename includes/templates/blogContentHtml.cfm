@@ -183,9 +183,9 @@
 						<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>" aria-label="Blog">Blog</a></li>
 						<cfoutput query="getParentCategories">
 						<cfif getParentCategories.recordcount>
-						<li><a href="#CategoryLink#" aria-label="#CategoryLink#" class="k-content" aria-label="Blog Category">#category#</a></li>
+						<li><a href="#CategoryLink#" aria-label="#CategoryLink#" class="k-content" aria-label="#encodeForHtmlAttribute(application.blog.t('nav.blogCategory'))#">#category#</a></li>
 						<cfelse>
-						<li class="current"><a href="#categoryLink#" aria-label="#categoryLink#" class="k-content" aria-label="Blog Category">#category#</a></li>
+						<li class="current"><a href="#categoryLink#" aria-label="#categoryLink#" class="k-content" aria-label="#encodeForHtmlAttribute(application.blog.t('nav.blogCategory'))#">#category#</a></li>
 						</cfif>	
 						</cfoutput>
 					</ol>
@@ -543,7 +543,7 @@
 							</table>
 							<p class="postAuthor">
 								<span class="info">
-									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)><cfif len(authorPicture)><a href="#encodeForHtmlAttribute(authorPictureHref)#" class="authorPictureLink" title="About <cfif len(displayName)>#encodeForHtmlAttribute(displayName)#<cfelse>#encodeForHtmlAttribute(fullName)#</cfif>"><img src="#encodeForHtmlAttribute(authorPicture)#" alt="" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a><span class="authorBy">by </span><cfelse>by </cfif><a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
+									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)><cfif len(authorPicture)><a href="#encodeForHtmlAttribute(authorPictureHref)#" class="authorPictureLink" title="#encodeForHtmlAttribute(application.blog.t('author.about', {name: len(displayName) ? displayName : fullName}))#"><img src="#encodeForHtmlAttribute(authorPicture)#" alt="" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a><span class="authorBy">by </span><cfelse>by </cfif><a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
 								</span>
 							</p>							
 						</cfif><!---<cfif session.isMobile>--->
@@ -890,7 +890,7 @@
 							<table align="center" class="k-content" width="100%" cellpadding="0" cellspacing="0" border="0">
 								<tr>
 									<td width="100">
-										<img src="<cfoutput>#authorData[1]['ProfilePicture']#</cfoutput>" title="<cfoutput>#authorData[1]['FullName']#</cfoutput> Profile" alt="<cfoutput>#authorData[1]['FullName']#</cfoutput> Profile" border="0" class="avatar avatar-64 photo" height="85" width="85" align="left">
+										<img src="<cfoutput>#authorData[1]['ProfilePicture']#</cfoutput>" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t('author.profile', {name: authorData[1]['FullName']}))#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t('author.profile', {name: authorData[1]['FullName']}))#</cfoutput>" border="0" class="avatar avatar-64 photo" height="85" width="85" align="left">
 									</td>
 									<td>
 										<div class="author-bio k-content flexItem">
@@ -983,19 +983,19 @@
 									<i class="fas fa-envelope-open-text" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Subscribe
 								</button>
 							</cfif>
-								<p>This entry was posted on #application.blog.formatPageDate(datePosted, "long")# at #application.blog.formatPageTime(datePosted)# and has received #numViews# views. </p>
+								<p>#application.blog.t("post.postedOnViews", {date: application.blog.formatPageDate(datePosted, "long"), time: application.blog.formatPageTime(datePosted), count: val(numViews)})# </p>
 						<cfif not application.includeDisqus> 
-								<h3 class="topContent">Comments</h3>
+								<h3 class="topContent">#application.blog.t("comments.heading")#</h3>
 								<!--- The count in words (2026-11-07, owner: "There are 1 comments" didn't make sense). Live updates rewrite the whole sentence
 								(assets/js/galaxieLiveComments.js commentSentence), so keep the two wordings the same. --->
 								<cfset commentCountNumber = val(commentCount)>
-								<p><span class="galaxieCommentCount" data-post-id="#postId#"><cfif commentCountNumber eq 0>No comments yet.<cfelseif commentCountNumber eq 1>There is 1 comment.<cfelse>There are #commentCountNumber# comments.</cfif></span></p> 
+								<p><span class="galaxieCommentCount" data-post-id="#postId#">#application.blog.t("comments.countSentence", {count: commentCountNumber})#</span></p> 
 							<cfif not allowComment>
-								<p>Comments are disabled.</p>
+								<p>#application.blog.t("comments.disabled")#</p>
 							</cfif>
 							<!--- Span to hold the little arrow. Note: the order of the spans in the code are different than the actual display. We need to reverse the order for proper display. We are not going to display this if there are no comments. --->
 							<cfif commentCount gt 0>
-								<span id="commentControl#postId#" class="collapse k-icon k-i-sort-desc-sm k-primary" style="width: 35px; height:35px; border-radius: 50%;" onClick="handleComments(this)"></span>&nbsp;&nbsp;<span id="commentControlLabel#postId#">Show Comments</span><br/><br/>
+								<span id="commentControl#postId#" class="collapse k-icon k-i-sort-desc-sm k-primary" style="width: 35px; height:35px; border-radius: 50%;" onClick="handleComments(this)"></span>&nbsp;&nbsp;<span id="commentControlLabel#postId#">#application.blog.t("comments.show")#</span><br/><br/>
 							</cfif><!---<cfif len(commentCount) gt 0>--->
 						</cfif><!---<cfif not application.includeDisqus>--->
 							<cfsilent>
@@ -1240,13 +1240,13 @@
 			<div class="blogPost widget k-content" style="font-weight: bold;">
 				<span class="innerContentContainer">
 					<h1 class="topContent">
-						<cfif url.mode is "notfound">Page not found<cfelse>No Entries</cfif>
+						<cfoutput><cfif url.mode is "notfound">#application.blog.t("notFound.heading")#<cfelse>#application.blog.t("notFound.noEntries")#</cfif></cfoutput>
 					</h1>
 					<span class="postContent">
 					<cfif url.mode is "notfound">
 						<!--- An address that isn't a post, page, category or collection (index.cfm, 2026-12-10): sent with status 404. --->
-						There's no page at this address. It may have moved, or the link may have a typo.
-						<cfoutput><a href="#encodeForHtmlAttribute(len(application.baseUrl) ? application.baseUrl & '/' : '/')#">Go to the home page</a>, or search the blog.</cfoutput>
+						<cfoutput>#application.blog.t("notFound.text")#
+						#replace(application.blog.t("notFound.homeOrSearch"), "{link}", '<a href="' & encodeForHtmlAttribute(len(application.baseUrl) ? application.baseUrl & '/' : '/') & '">' & application.blog.t("notFound.homeLink") & '</a>')#</cfoutput>
 					<cfelseif url.mode is "day">
 						There are no entries for the selected dates. Please select a highlighted date in the calendar control.
 						<!--- Kind of a hack. Fill the div, otherwise the side content will push to the left (see float left comment near the top of the page.)--->

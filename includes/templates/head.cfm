@@ -168,6 +168,7 @@ Analytics is not loaded until the visitor agrees. The choice is kept in their br
 <cfoutput><title>#titleMetaTagValue#</title>
 <meta http-equiv="content-type" content="text/html; charset=utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1">
+#application.blog.getPageTextScript()#
 <meta name="title" content="#titleMetaTagValue#" /><cfif reFind("[A-Za-z0-9]", application.BlogDbObj.getBlogMetaKeywords() ?: "")><!--- Not a placeholder such as a lone hash sign (galaxieblog.org, SEO audit 2026-12-10). --->
 <meta name="keywords" content="#application.BlogDbObj.getBlogMetaKeywords()#" /></cfif>
 <meta name="robots" content="<cfif noIndex>noindex<cfelse>index, follow</cfif>" />

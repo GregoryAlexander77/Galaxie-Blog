@@ -327,6 +327,34 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
 	}
 
+	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, in the page's language) and window.galaxieT(key, values), which works as t() does." {
+		var words = getLanguage().getTextFor(getPageLanguage(), "js.,comments.");
+		var key = "";
+		var json = [];
+		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
+		for (key in words) {
+			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));
+		}
+		return '<script>window.galaxieText={' & arrayToList(json, ",") & '};'
+			& 'window.galaxieT=function(k,v){var e=window.galaxieText[k];v=v||{};if(e==null){return k;}'
+			& 'if(typeof e==="object"){var n=Number(v.count);e=(n===0&&e.zero!=null)?e.zero:(e[new Intl.PluralRules(document.documentElement.lang||"en").select(n)]||e.other||e.one||"");}'
+			& 'return String(e).replace(/\{(\w+)\}/g,function(m,x){return v[x]!=null?v[x]:m;});};</script>';
+	}
+
+	private string function jsText(required string value) output="false" {
+		// A JSON string, safe inside a script tag: < and > and & as \u escapes, so text can't close the tag.
+		return '"' & replaceList(arguments.value, '\,",#chr(10)#,#chr(13)#,<,>,&,#chr(8232)#,#chr(8233)#', '\\,\",\n,\r,\u003c,\u003e,\u0026,\u2028,\u2029') & '"';
+	}
+
+	private string function jsPluralText(required struct forms) output="false" {
+		var parts = [];
+		var form = "";
+		for (form in arguments.forms) {
+			arrayAppend(parts, jsText(lCase(form)) & ":" & jsText(arguments.forms[form]));
+		}
+		return "{" & arrayToList(parts, ",") & "}";
+	}
+
 	public string function formatPageDate(required any value, string style = "long", string language = "") output="false" hint="A date in the page's language: short, medium, long or full." {
 		return getLanguage().formatDate(arguments.value, arguments.style, len(arguments.language) ? arguments.language : getPageLanguage());
 	}

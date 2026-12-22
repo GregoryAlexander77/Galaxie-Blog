@@ -93,11 +93,11 @@
 	// Set UI specific params.
 	if (URL.uiElement eq 'addComment') {
 		// I am keeping the localization labels if they exist. I may add in localization for the stuff that I coded in the next version.
-		submitButtonLabel = "Submit Comment";
+		submitButtonLabel = application.blog.t("comments.submit");
 	} else if (URL.uiElement eq 'subscribe') {
-		submitButtonLabel = "Subscribe";
+		submitButtonLabel = application.blog.t("subscribe.button");
 	} else if (URL.uiElement eq 'contact') {
-		submitButtonLabel = "Contact";
+		submitButtonLabel = application.blog.t("contact.button");
 	}
 	// Width of text forms
 	if (session.isMobile) {
@@ -234,7 +234,7 @@ This section has been completely redesigned by Gregory --->
 					<!--- Trigger by the input name and set up the logic that must be enforced. Note: you can make the logic as long as you want, but I typically apply a new rule for every discreet thing that I want to enforce in order to specify a unique message. The choice is up to you. --->
 					if (input.is("[id='commenterName']") && $.trim(input.val()).length < 6){
 						<!--- Display an error on the page. Currently, I am using 'validationMessage' as the common rule in the HTML, however, I used to use a different approach. I used to use input.attr 'data-' + name of custom rule + 'required-msg'. This will embed the custom message in the data-required-msg field on the form when there are errors. You can spedify as many rules as you want to on the form in order to show several messages at once. Remember that the data attributes that are dash separated become camel cased when retrieved using jQuery. For example, the string 'data-commenterNameRequired-msg' will be inserted into the following attribute: 'data-required-msg'. I am not sure why the rule name is inserted into this data-attr, but it is, and can be confusing at first. --->
-						input.attr("validationMessage", "Your name is required and must have at least 6 characters.");
+						input.attr("validationMessage", <cfoutput>"#encodeForJavaScript(application.blog.t('form.nameTooShort'))#"</cfoutput>);
 						<!--- Focus on the current element --->
 						$( "#commenterName" ).focus();
 						<!--- Abort processing the next rule. --->
@@ -247,7 +247,7 @@ This section has been completely redesigned by Gregory --->
 				function(input){
 					if (input.is("[id='commenterName']") && $.isNumeric(input.val())){
 						<!--- Display an error on the page. --->
-						input.attr("data-commenterNameNotNumeric-msg", "Your name can't be numeric.");
+						input.attr("data-commenterNameNotNumeric-msg", <cfoutput>"#encodeForJavaScript(application.blog.t('form.nameNumeric'))#"</cfoutput>);
 						<!--- Focus on the current element --->
 						$( "#commenterName" ).focus();
 						<!--- Abort processing the next rule. --->
@@ -452,7 +452,7 @@ This section has been completely redesigned by Gregory --->
 		</cfscript>
 		<div style="padding: 6px 10px 10px 10px;">
 			<input type="hidden" id="parentCommentId" name="parentCommentId" value="<cfoutput>#replyToComment["CommentId"]#</cfoutput>" />
-			<cfoutput><strong>Replying to #encodeForHtml(replyToComment["CommenterFullName"] ?: "")#</strong>
+			<cfoutput><strong>#encodeForHtml(application.blog.t("comments.replyingTo", {name: replyToComment["CommenterFullName"] ?: ""}))#</strong>
 			<div style="margin-top: 4px; padding: 4px 10px; border-left: 3px solid rgba(128,128,128,0.5);">#encodeForHtml(replyQuote)#</div></cfoutput>
 		</div>
 	</cfif>
@@ -473,13 +473,13 @@ This section has been completely redesigned by Gregory --->
 		<!-- Name -->
 		<tr class="k-content">
 			<td>
-				<label for="commenterName">Name:</label>
+				<label for="commenterName"><cfoutput>#application.blog.t("form.name")#</cfoutput></label>
 			</td>
 		</tr>
 		<tr class="k-content">
 			<td>
 				<!--- Important note: when using Kendo and Ajax, all forms should have both an ID and a name attribute! --->
-				<input type="text" id="commenterName" name="commenterName" data-member-fill="name" value="#commenterName#" class="k-textbox" style="width: <cfoutput>#textInputWidth#</cfoutput>;" required validationMessage="Enter your name." />
+				<input type="text" id="commenterName" name="commenterName" data-member-fill="name" value="#commenterName#" class="k-textbox" style="width: <cfoutput>#textInputWidth#</cfoutput>;" required validationMessage="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterName"))#</cfoutput>" />
 			</td>
 		</tr>
 		<!-- Border and spacer. -->
@@ -496,14 +496,14 @@ This section has been completely redesigned by Gregory --->
 		<!-- Email -->
 		<tr class="<cfif URL.uiElement neq 'subscribe'>k-alt<cfelse>k-content</cfif>">
 			<td>
-				<label for="commenterEmail">Email:</label>
+				<label for="commenterEmail"><cfoutput>#application.blog.t("form.email")#</cfoutput></label>
 			</td>
 		</tr>
 		<tr class="<cfif URL.uiElement neq 'subscribe'>k-alt<cfelse>k-content</cfif>">
 			<td>
 				<!--- Note that this forms type is 'email'. This is an HTML5 attribute and it will automatically be validated. --->
-				<input type="email" id="commenterEmail" name="commenterEmail" data-member-fill="email" value="#commenterEmail#"<cfif not structIsEmpty(cmtTrustedMember)> readonly title="Your account's email. Your comments appear straight away."</cfif> class="k-textbox" 
-					   required validationMessage="Enter your email." aria-label="Enter your email address"
+				<input type="email" id="commenterEmail" name="commenterEmail" data-member-fill="email" value="#commenterEmail#"<cfif not structIsEmpty(cmtTrustedMember)> readonly title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.memberEmail"))#</cfoutput>"</cfif> class="k-textbox" 
+					   required validationMessage="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmail"))#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmailAddress"))#</cfoutput>"
 					   style="width: <cfoutput>#textInputWidth#</cfoutput>;" />
 			</td>
 		</tr>
@@ -521,13 +521,13 @@ This section has been completely redesigned by Gregory --->
 		<!-- Comments -->
 		<tr height="35px" class="k-content">
 			<td>
-				<label for="comments"><cfif URL.uiElement eq 'contact'>Message:<cfelse>Comment:</cfif></label>
+				<label for="comments"><cfif URL.uiElement eq 'contact'><cfoutput>#application.blog.t("form.message")#</cfoutput><cfelse><cfoutput>#application.blog.t("form.comment")#</cfoutput></cfif></label>
 			</td>
 		</tr>
 		<tr height="35px" class="k-content">
 			<td>
 				<!--- Formatting buttons, hint and preview for comments (5.03), not for the contact form. --->
-				<textarea name="comments" id="comments" rows="5" cols="25" style="height: #textAreaHeight#; width:<cfoutput>#textInputWidth#</cfoutput>; font-family: 'Arial', Lucida Grande', 'Lucida Sans Unicode', 'Lucida Sans', 'DejaVu Sans', Verdana, 'sans-serif'" required validationMessage="<cfif URL.uiElement eq 'contact'>Enter your message.<cfelse>Enter comment.</cfif>"></textarea>
+				<textarea name="comments" id="comments" rows="5" cols="25" style="height: #textAreaHeight#; width:<cfoutput>#textInputWidth#</cfoutput>; font-family: 'Arial', Lucida Grande', 'Lucida Sans Unicode', 'Lucida Sans', 'DejaVu Sans', Verdana, 'sans-serif'" required validationMessage="<cfif URL.uiElement eq 'contact'><cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterMessage"))#</cfoutput><cfelse><cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterComment"))#</cfoutput></cfif>"></textarea>
 				<cfif URL.uiElement eq 'addComment'><cfinclude template="../templates/commentFormatting.cfm"></cfif>
 			</td>
 		</tr>
@@ -557,13 +557,13 @@ This section has been completely redesigned by Gregory --->
 					<!---Create a Kendo template. We will use this to refresh the captcha hash and image on the page.--->
 					<script type="text/x-kendo-template" id="captchaTemplate">
 						<tr class='k-alt'>
-							<td><label for="captchaText">Enter image text:</label></td>
+							<td><label for="captchaText"><cfoutput>#application.blog.t("form.captchaLabel")#</cfoutput></label></td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
 							<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 							<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
-								placeholder="Enter Captcha Text" required 
+								placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
 								data-required-msg="Captcha text is required." 
 								data-captcha-msg="The text does not match." />
 							</td>
@@ -599,13 +599,13 @@ This section has been completely redesigned by Gregory --->
 		<!-- Checkboxes -->
 		<tr class="k-content">
 			<td>
-				<input class="k-checkbox" type="checkbox" id="rememberMe" name="rememberMe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(rememberMe) and rememberMe)>checked="checked"</cfif> /> <label for="rememberMe">Remember my name, email and website for next time</label>
+				<input class="k-checkbox" type="checkbox" id="rememberMe" name="rememberMe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(rememberMe) and rememberMe)>checked="checked"</cfif> /> <label for="rememberMe"><cfoutput>#application.blog.t("form.rememberMe")#</cfoutput></label>
 			</td>
 		</tr>
 	<cfif URL.uiElement neq 'contact'>
 		<tr class="k-content">
 			<td>
-				<input class="k-checkbox" type="checkbox" id="subscribe" name="subscribe" aria-label="Subscribe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(subscribe) and subscribe)>checked="checked"</cfif> /> <label for="subscribe">Subscribe</label> 
+				<input class="k-checkbox" type="checkbox" id="subscribe" name="subscribe" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("subscribe.label"))#</cfoutput>" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(subscribe) and subscribe)>checked="checked"</cfif> /> <label for="subscribe"><cfoutput>#application.blog.t("subscribe.label")#</cfoutput></label> 
 			</td>
 		</tr>
 	</cfif><!---<cfif URL.uiElement neq 'contact'>--->
@@ -624,7 +624,7 @@ This section has been completely redesigned by Gregory --->
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
 				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
-				<input type="reset" id="reset" value="Cancel" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
+				<input type="reset" id="reset" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.cancel"))#</cfoutput>" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />
 				--->
@@ -644,30 +644,30 @@ This section has been completely redesigned by Gregory --->
 	<cfif URL.uiElement neq 'subscribe'>
 		<tr height="35px" class="k-content">
 			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>">
-				<label for="commenterName">Name:</label>
+				<label for="commenterName"><cfoutput>#application.blog.t("form.name")#</cfoutput></label>
 			</td>
 			<td width="5px"></td>
 			<td align="left" width="*">
 				<!---Important note: when using Kendo and Ajax, all forms must have both an ID and a name attribute!--->
 				<input type="text" id="commenterName" name="commenterName" data-member-fill="name" value="#commenterName#" class="k-textbox" style="width: <cfoutput>#textInputWidth#</cfoutput>;" 
-					   required data-required-msg="Enter your name." />
+					   required data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterName"))#</cfoutput>" />
 			</td>
 		</tr>
 	</cfif><!---<cfif URL.uiElement neq 'subscribe'>--->
 		<tr height="35px" class="k-content">
 			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>">
-				<label for="commenterEmail">Email:</label>
+				<label for="commenterEmail"><cfoutput>#application.blog.t("form.email")#</cfoutput></label>
 			</td>
 			<td width="5px"></td>
 			<td align="left">
 				<!--- Note that this forms type is 'email'. This is an HTML5 attribute and it will automatically be validated. --->
-				<input type="email" id="commenterEmail" name="commenterEmail" data-member-fill="email" value="#commenterEmail#"<cfif not structIsEmpty(cmtTrustedMember)> readonly title="Your account's email. Your comments appear straight away."</cfif> class="k-textbox" required validationMessage="Enter your email." aria-label="Enter your email address" style="width: <cfoutput>#textInputWidth#</cfoutput>;" />
+				<input type="email" id="commenterEmail" name="commenterEmail" data-member-fill="email" value="#commenterEmail#"<cfif not structIsEmpty(cmtTrustedMember)> readonly title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.memberEmail"))#</cfoutput>"</cfif> class="k-textbox" required validationMessage="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmail"))#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmailAddress"))#</cfoutput>" style="width: <cfoutput>#textInputWidth#</cfoutput>;" />
 			</td>
 		</tr>
 	<cfif URL.uiElement neq 'subscribe'>
 		<tr height="35px" class="k-content">
 			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>">
-				<label for="commenterWebSite">Website:</label>
+				<label for="commenterWebSite"><cfoutput>#application.blog.t("form.website")#</cfoutput></label>
 			</td>
 			<td width="5px"></td>
 			<td align="left">
@@ -689,13 +689,13 @@ This section has been completely redesigned by Gregory --->
 		</tr>
 		<tr height="35px" class="k-alt">
 			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>">
-				<label for="comments"><cfif URL.uiElement eq 'contact'>Message:<cfelse>Comment:</cfif></label>
+				<label for="comments"><cfif URL.uiElement eq 'contact'><cfoutput>#application.blog.t("form.message")#</cfoutput><cfelse><cfoutput>#application.blog.t("form.comment")#</cfoutput></cfif></label>
 			</td>
 			<td width="5px"></td>
 			<td align="left">
 				<!--- Formatting buttons, hint and preview for comments (5.03), not for the contact form. --->
 				<textarea name="comments" id="comments" rows="5" cols="45" style="height:250px; width:66%;" required 
-						  validationMessage="<cfif URL.uiElement eq 'contact'>Enter your message.<cfelse>Enter comments.</cfif>"></textarea>
+						  validationMessage="<cfif URL.uiElement eq 'contact'><cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterMessage"))#</cfoutput><cfelse><cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterComment"))#</cfoutput></cfif>"></textarea>
 				<cfif URL.uiElement eq 'addComment'><cfinclude template="../templates/commentFormatting.cfm"></cfif>
 			</td>
 		</tr>
@@ -714,12 +714,12 @@ This section has been completely redesigned by Gregory --->
 					<!---Create a Kendo template. We will use this to refresh the captcha hash and image on the page.--->
 					<script type="text/x-kendo-template" id="captchaTemplate">
 					 <tr height="35px" class='k-alt'>
-						<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="captchaText">Enter image text:</label></td>
+						<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="captchaText"><cfoutput>#application.blog.t("form.captchaLabel")#</cfoutput></label></td>
 						<td width="5px"></td>
 						<td align="left" width="*">
 						<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 						<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
-							placeholder="Enter Captcha Text" required 
+							placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
 							data-required-msg="Captcha text is required." 
 							data-captcha-msg="The text does not match." />
 						</td>
@@ -756,18 +756,18 @@ This section has been completely redesigned by Gregory --->
 			<td colspan="3" height="5px"></td>
 		</tr>
 		<tr height="35px" class="k-content">
-			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="rememberMe">Remember me:</label></td>
+			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="rememberMe"><cfoutput>#application.blog.t("form.rememberMeLabel")#</cfoutput></label></td>
 			<td></td>
 			<td>
-				<input class="k-checkbox" type="checkbox" id="rememberMe" name="rememberMe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(rememberMe) and rememberMe)>checked="checked"</cfif> /> <label for="rememberMe">Remember my name, email and website for next time</label>
+				<input class="k-checkbox" type="checkbox" id="rememberMe" name="rememberMe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(rememberMe) and rememberMe)>checked="checked"</cfif> /> <label for="rememberMe"><cfoutput>#application.blog.t("form.rememberMe")#</cfoutput></label>
 			</td>
 		</tr>
 	<cfif URL.uiElement neq 'contact'>
 		<tr  height="35px" class="k-content">
-			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="subscribe">Subscribe:</label></td>
+			<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="subscribe"><cfoutput>#application.blog.t("subscribe.labelColon")#</cfoutput></label></td>
 			<td></td>
 			<td>
-				<input class="k-checkbox" type="checkbox" id="subscribe" name="subscribe" aria-label="Subscribe" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(subscribe) and subscribe)>checked="checked"</cfif> />
+				<input class="k-checkbox" type="checkbox" id="subscribe" name="subscribe" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("subscribe.label"))#</cfoutput>" value="1" <cfif URL.uiElement eq 'subscribe' or (isBoolean(subscribe) and subscribe)>checked="checked"</cfif> />
 			</td>
 		</tr>
 	</cfif><!---<cfif URL.uiElement neq 'contact'>--->
@@ -786,7 +786,7 @@ This section has been completely redesigned by Gregory --->
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
 				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
-				<input type="reset" id="reset" value="Cancel" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
+				<input type="reset" id="reset" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.cancel"))#</cfoutput>" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />
 				--->
@@ -802,7 +802,7 @@ This section has been completely redesigned by Gregory --->
 	</cfif>
 	<cfelse><!---<cfif allowComment>--->
 		<cfoutput>
-		<p>Comments are not allowed</p>
+		<p><cfoutput>#application.blog.t("comments.notAllowed")#</cfoutput></p>
 		</cfoutput>
 	</cfif><!---<cfif allowComment>--->
 </table>

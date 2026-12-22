@@ -78,21 +78,21 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 										 <!--- Note: the URL is appended with an extra 'c' in front of the commentId. --->
 										 <tr id="c#commentId#" name="" class="#rowClass#">
 											<td class="fixedCommentTableContent<cfif isReply> galaxieCommentReply</cfif>">
-												 <cfif isReply>&##8627;<cfelse><a class="comment-id" href="#commentLink#" aria-label="Comment by #commenterFullName#" class="k-content">###i#</a></cfif> by <b>
+												 <cfif isReply>&##8627;<cfelse><a class="comment-id" href="#commentLink#" aria-label="#encodeForHtmlAttribute(application.blog.t('comments.by', {name: commenterFullName}))#" class="k-content">###i#</a></cfif> #application.blog.t("comments.byWord")# <b>
 												 <cfif len(commenterWebsite)>
 													<a href="#commenterWebsite#" aria-label="#commenterFullName#" rel="nofollow">#commenterFullName#</a>
 												 <cfelse>
 													#commenterFullName#
-												 </cfif></b><cfif commentByAuthor> &middot; Author</cfif>
-												 on #application.blog.formatPageDate(commentDatePosted, "long")# at #application.blog.formatPageTime(commentDatePosted)#<cfif structKeyExists(commentEdited, commentId) and isDate(commentEdited[commentId])> &middot; <span class="galaxieCommentEdited" title="Edited #dateFormat(commentEdited[commentId], "mmmm d, yyyy")# at #timeFormat(commentEdited[commentId], "h:mm tt")#">edited</span></cfif></p>
+												 </cfif></b><cfif commentByAuthor> &middot; #application.blog.t("comments.author")#</cfif>
+												 #application.blog.t("comments.onDateAtTime", {date: application.blog.formatPageDate(commentDatePosted, "long"), time: application.blog.formatPageTime(commentDatePosted)})#<cfif structKeyExists(commentEdited, commentId) and isDate(commentEdited[commentId])> &middot; <span class="galaxieCommentEdited" title="#encodeForHtmlAttribute(application.blog.t('comments.editedOn', {date: application.blog.formatPageDate(commentEdited[commentId], 'long'), time: application.blog.formatPageTime(commentEdited[commentId])}))#">#application.blog.t("comments.edited")#</span></cfif></p>
 											</td>
 										 </tr>
 										 <tr class="#rowClass#">
 											<td<cfif isReply> class="galaxieCommentReply"</cfif>>
 												<cfif structKeyExists(commentPictures, commentId)>
-												<img src="#encodeForHtmlAttribute(commentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
+												<img src="#encodeForHtmlAttribute(commentPictures[commentId])#" title="#commenterFullName#" alt="#encodeForHtmlAttribute(application.blog.t('comments.picture', {name: commenterFullName}))#" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
 												<cfelse>
-												<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+												<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#encodeForHtmlAttribute(application.blog.t('comments.gravatar', {name: commenterFullName}))#" alt="#encodeForHtmlAttribute(application.blog.t('comments.gravatar', {name: commenterFullName}))#" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
 												</cfif>
 												<!--- Its own div (2026-12-12), so a member's edit can show at once (assets/js/galaxieCommentEdit.js). --->
 												<div class="galaxieCommentText" data-comment-id="#commentId#">#application.Udf.formatComment(comment)#</div>
@@ -100,14 +100,14 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												choice aren't in this html (it's cached and shared); assets/js/galaxieCommentReactions.js fills them in. --->
 												<div class="galaxieCommentFooter">
 													<span class="galaxieCommentReactions" data-post-id="#postId#" data-comment-id="#commentId#">
-														<button type="button" class="k-button galaxieReact" data-vote="1" aria-label="Thumbs up" aria-pressed="false"><i class="far fa-thumbs-up" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="1">0</span>
-														<button type="button" class="k-button galaxieReact" data-vote="-1" aria-label="Thumbs down" aria-pressed="false"><i class="far fa-thumbs-down" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="-1">0</span>
+														<button type="button" class="k-button galaxieReact" data-vote="1" aria-label="#encodeForHtmlAttribute(application.blog.t('comments.thumbsUp'))#" aria-pressed="false"><i class="far fa-thumbs-up" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="1">0</span>
+														<button type="button" class="k-button galaxieReact" data-vote="-1" aria-label="#encodeForHtmlAttribute(application.blog.t('comments.thumbsDown'))#" aria-pressed="false"><i class="far fa-thumbs-down" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="-1">0</span>
 													</span>
 													<!--- Reply (2026-10-22): a reply to a reply joins the same thread. --->
 													<!--- Edit (2026-12-12): hidden in this html (it's cached and shared); assets/js/galaxieCommentEdit.js shows it to the
 													comment's writer, signed in, while they can still change it, and to an admin. --->
-													<button type="button" class="k-button galaxieCommentEditLink" data-post-id="#postId#" data-comment-id="#commentId#" aria-label="Edit this comment" style="display: none;">Edit</button>
-													<cfif allowComment><button type="button" class="k-button galaxieCommentReplyLink" onclick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#, #topComments[i]["CommentId"]#);" aria-label="Reply to #commenterFullName#">Reply</button></cfif>
+													<button type="button" class="k-button galaxieCommentEditLink" data-post-id="#postId#" data-comment-id="#commentId#" aria-label="#encodeForHtmlAttribute(application.blog.t('comments.editThis'))#" style="display: none;">#application.blog.t("comments.edit")#</button>
+													<cfif allowComment><button type="button" class="k-button galaxieCommentReplyLink" onclick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#, #topComments[i]["CommentId"]#);" aria-label="#encodeForHtmlAttribute(application.blog.t('comments.replyTo', {name: commenterFullName}))#">#application.blog.t("comments.reply")#</button></cfif>
 												</div>
 											</td>
 										 </tr>

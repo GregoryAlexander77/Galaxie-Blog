@@ -42,7 +42,9 @@
 			return ids;
 		}
 		// The same wording as the page (includes/templates/blogContentHtml.cfm).
-		function commentSentence(n) { return n === 0 ? "No comments yet." : n === 1 ? "There is 1 comment." : "There are " + n + " comments."; }
+		// The words come from the page (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
+		function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+		function commentSentence(n) { return tx("comments.countSentence", { count: n }, n === 0 ? "No comments yet." : n === 1 ? "There is 1 comment." : "There are " + n + " comments."); }
 		function isOpen(box) { return !!box && window.getComputedStyle(box).display !== "none"; }
 		function addControl(postId, countEl) {
 			// The "Show Comments" arrow only exists once a post has comments: add it for a post's first comment.
@@ -52,7 +54,7 @@
 			// Matching the list as it is: a post's own page shows its comments open.
 			var open = isOpen(document.getElementById("comment" + postId));
 			var wrap = document.createElement("span");
-			wrap.innerHTML = '<span id="commentControl' + postId + '" class="collapse k-icon ' + (open ? 'k-i-sort-asc-sm' : 'k-i-sort-desc-sm') + ' k-primary" style="width: 35px; height:35px; border-radius: 50%;" onClick="handleComments(this)"></span>&nbsp;&nbsp;<span id="commentControlLabel' + postId + '">' + (open ? 'Hide Comments' : 'Show Comments') + '</span><br/><br/>';
+			wrap.innerHTML = '<span id="commentControl' + postId + '" class="collapse k-icon ' + (open ? 'k-i-sort-asc-sm' : 'k-i-sort-desc-sm') + ' k-primary" style="width: 35px; height:35px; border-radius: 50%;" onClick="handleComments(this)"></span>&nbsp;&nbsp;<span id="commentControlLabel' + postId + '">' + (open ? tx('comments.hide', {}, 'Hide Comments') : tx('comments.show', {}, 'Show Comments')) + '</span><br/><br/>';
 			var after = p;
 			while (after.nextElementSibling && after.nextElementSibling.tagName === "P") { after = after.nextElementSibling; }
 			after.parentNode.insertBefore(wrap, after.nextSibling);
@@ -85,7 +87,7 @@
 					// A closed list says how many are new.
 					var label = document.getElementById("commentControlLabel" + postId);
 					if (label && newCount && box && !isOpen(box)) {
-						label.textContent = "Show Comments (" + newCount + " new)";
+						label.textContent = tx("comments.showNew", { count: newCount }, "Show Comments (" + newCount + " new)");
 					}
 				})
 				.catch(function () {});
