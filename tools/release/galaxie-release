@@ -441,10 +441,17 @@ json_num() { sed -nE "s/.*\"$1\":[[:space:]]*([0-9]+).*/\1/p" <<< "$2" | head -1
 json_str() { sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" <<< "$2" | head -1; }
 errors_before() { local js; js=$(status_json) && json_num last24Hours "$js" > "$STATE/errors-before" || rm -f "$STATE/errors-before"; }
 ERROR_PAGE='An unexpected error occurred'   # the blog's error page (Application.cfc onError) answers 200
-fetch_url() {   # fetch_url <address>: sets code and secs, and leaves the page in the file $PAGE
-  local out; PAGE=$(mktemp)
-  out=$(curl -s -o "$PAGE" -w '%{http_code} %{time_total}' -L --max-time 60 "$1" 2>/dev/null) || out="000 60"
-  code=${out%% *}; secs=${out#* }
+fetch_url() {   # fetch_url <address>: sets code and secs, and leaves the page in the file $PAGE. A 5xx is asked again twice,
+  # 5 seconds apart, before it counts: on the first start after a build that adds an ORM column, two blogs sharing a database
+  # can both try the same alter table, and one request gets a 503 while the next one works (2026-12-22).
+  local out try
+  for try in 1 2 3; do
+    PAGE=$(mktemp)
+    out=$(curl -s -o "$PAGE" -w '%{http_code} %{time_total}' -L --max-time 60 "$1" 2>/dev/null) || out="000 60"
+    code=${out%% *}; secs=${out#* }
+    [[ "$code" =~ ^5 ]] && [ $try -lt 3 ] || break
+    rm -f "$PAGE"; sleep 5
+  done
 }
 postcheck() {   # postcheck <tag>: the blog really works after an update. Prints POSTCHECK lines; exit 1 on a FAIL
   local tag=$1 fails=0 warns=0 r code secs ms last post root host refs ref n js b before

@@ -633,10 +633,16 @@ function Save-ErrorsBefore {
 }
 $ErrorPage = 'An unexpected error occurred'   # the blog's error page (Application.cfc onError) answers 200
 function Get-Page([string]$u) {
-	# @{ code; ms; text } for one address (a page that answers with an error still gives its code)
-	$sw = [Diagnostics.Stopwatch]::StartNew()
-	try { $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 60; return @{ code = [int]$r.StatusCode; ms = $sw.ElapsedMilliseconds; text = [string]$r.Content } }
-	catch { $c = 0; try { $c = [int]$_.Exception.Response.StatusCode } catch {}; return @{ code = $c; ms = $sw.ElapsedMilliseconds; text = '' } }
+	# @{ code; ms; text } for one address (a page that answers with an error still gives its code). A 5xx is asked again twice,
+	# 5 seconds apart, before it counts: on the first start after a build that adds an ORM column, two blogs sharing a database
+	# can both try the same alter table, and one request gets a 503 while the next one works (2026-12-22).
+	for ($try = 1; $try -le 3; $try++) {
+		$sw = [Diagnostics.Stopwatch]::StartNew()
+		try { $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 60; $page = @{ code = [int]$r.StatusCode; ms = $sw.ElapsedMilliseconds; text = [string]$r.Content } }
+		catch { $c = 0; try { $c = [int]$_.Exception.Response.StatusCode } catch {}; $page = @{ code = $c; ms = $sw.ElapsedMilliseconds; text = '' } }
+		if ($page.code -lt 500 -or $try -eq 3) { return $page }
+		Start-Sleep -Seconds 5
+	}
 }
 function Invoke-Postcheck([string]$t) {
 	# The blog really works after an update. POSTCHECK lines; returns $true when nothing failed
