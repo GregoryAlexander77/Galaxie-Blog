@@ -27,7 +27,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	#sw h4 { margin: 18px 0 6px; }
 	#sw .swError { max-width: 28em; overflow-wrap: anywhere; }
 	/* A narrow window (700 pixels, 2026-12-22): the table scrolls sideways instead of squeezing Health, and the buttons stack. */
-	#sw .swTable { overflow-x: auto; }
+	#sw .swTable, #sw .swScroll { overflow-x: auto; }
 	#sw .swUrl { overflow-wrap: anywhere; }
 	#sw table.swSites td.swHealth { min-width: 14em; }
 	#sw table.swSites td.swActions .k-button { display: block; margin: 0 0 6px; white-space: nowrap; }
@@ -186,7 +186,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 				html += '<div style="margin: 0 0 12px"><b>' + esc(a.server) + '</b> <span class="' + (a.late ? 'swWarn' : 'swDim') + '">' + (a.lastSeen ? 'last heard from ' + esc(when(a.lastSeen)) + (a.late ? ': more than 5 minutes ago' : '') : 'not heard from yet') + '</span>'
 					+ ' <button type="button" class="k-button swAgentRemove" data-i="' + i + '">Remove</button>';
 				if (a.sites && a.sites.length) {
-					html += '<div class="swTable"><table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
+					html += '<div class="swScroll"><table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
 					for (j = 0; j < a.sites.length; j++) {
 						st = a.sites[j];
 						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim swUrl">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + esc(st.remote) + '</td><td class="swActions">'
@@ -205,7 +205,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 				html += '<tr><td>' + esc(when(jb.at)) + '<br><span class="swDim">' + esc(jb.by) + '</span></td><td>' + esc(jb.server) + '</td><td>' + esc(jb.site) + '</td><td>' + esc(jb.action) + (jb.tag ? ' ' + esc(jb.tag) : '') + '</td><td><span class="' + (jb.status === "done" ? "swGood" : (jb.status === "failed" || jb.status === "refused" ? "swBad" : "swWarn")) + '">' + esc(jb.status) + '</span>'
 					+ (jb.output ? '<details><summary class="swDim">output</summary><pre style="white-space: pre-wrap; max-height: 24em; overflow: auto">' + esc(jb.output) + '</pre></details>' : '') + '</td></tr>';
 			}
-			root.find(".swJobs").html(html ? '<div class="swTable"><table class="swSites"><tr><th>When</th><th>Server</th><th>Site</th><th>Job</th><th>Result</th></tr>' + html + '</table></div>' : '<p class="swDim">None yet.</p>');
+			root.find(".swJobs").html(html ? '<div class="swScroll"><table class="swSites"><tr><th>When</th><th>Server</th><th>Site</th><th>Job</th><th>Result</th></tr>' + html + '</table></div>' : '<p class="swDim">None yet.</p>');
 			root.find(".swCode").closest("p").toggle(!!r.hasCode); root.find(".swCodeButton").toggle(!!r.hasCode); root.find(".swKeyButton").toggle(!!r.hasPasskey && !!window.PublicKeyCredential);
 			root.find(".swNoStep").toggle(!r.hasCode && !(r.hasPasskey && window.PublicKeyCredential));
 		}

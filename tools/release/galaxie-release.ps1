@@ -74,6 +74,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
 $script:Bound = @{} + $PSBoundParameters   # the settings given on the command line (agent-setup repeats them in the task's command)
+# With -HomeDir and no -SitesConf, the site list is the one in that folder
+if ($script:Bound.ContainsKey('HomeDir') -and -not $script:Bound.ContainsKey('SitesConf')) { $SitesConf = Join-Path $HomeDir 'sites.conf' }
 $GitDir = Join-Path $HomeDir 'galaxie.git'
 $State = Join-Path $HomeDir 'state'
 $Backups = Join-Path $HomeDir 'backups'
@@ -823,8 +825,10 @@ function Set-Agent {
 	# The task's command carries every setting given here that isn't the default, so the task finds the same folders
 	$more = ''
 	foreach ($k in @('HomeDir', 'SitesConf', 'Remote', 'Signers', 'AgentReleases')) { if ($script:Bound.ContainsKey($k)) { $v = "$((Get-Variable $k).Value)"; if ($v -match '\s') { $v = '\"' + $v + '\"' }; $more += " -$k $v" } }
-	Write-Host "  schtasks /Create /TN ""Galaxie agent"" /SC MINUTE /MO 1 /RU $env:USERDOMAIN\$env:USERNAME /RP * /TR ""powershell -NoProfile -ExecutionPolicy Bypass -File $(if ($PSCommandPath -match '\s') { '\"' + $PSCommandPath + '\"' } else { $PSCommandPath }) agent$more"""
-	if ($more.Length -gt 200) { Write-Host '  (schtasks takes a command of up to 261 characters: if it refuses this one, make the task in Task Scheduler with the same command)' }
+	$tr = "powershell -NoProfile -ExecutionPolicy Bypass -File $(if ($PSCommandPath -match '\s') { '\"' + $PSCommandPath + '\"' } else { $PSCommandPath }) agent$more"
+	Write-Host 'Paste it in a Command Prompt (cmd), not in PowerShell, which reads the \" in it differently:'
+	Write-Host "  schtasks /Create /TN ""Galaxie agent"" /SC MINUTE /MO 1 /RU $env:USERDOMAIN\$env:USERNAME /RP * /TR ""$tr"""
+	if ($tr.Length -gt 261) { Write-Host "  The task's command is $($tr.Length) characters and schtasks takes at most 261: make the task in Task Scheduler instead (Action: Start a program, powershell, with the arguments after powershell above, without the \ before each quote)." -ForegroundColor Yellow }
 }
 function Invoke-AgentCall([hashtable]$a, [string]$op, [hashtable]$body) {
 	$u = "$($a.url)/api/sitesAgent.cfm?op=$op"
