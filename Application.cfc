@@ -1440,8 +1440,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//		Kendo Settings
 		//****************************************************************************************
 
-		// 2026-12-22: the first page after a cold restart could find this getter empty ("KENDOCOMMERCIAL is undefined" below, as a
-		// null leaves the variable undefined). Then the column is read directly; false only when that fails too.
+		// 2026-12-22: "Element KENDOCOMMERCIAL is undefined" was seen at the first page after a restart: an applicationStop() in
+		// another request (a restart or ?appStop=1) can empty the application scope while this one is starting. So the setting is
+		// tested from a local copy below, and a missing value (ORM gives a null for an empty column) is read from the table.
 		local.kendoCommercialSetting = application.BlogOptionDbObj.getKendoCommercial();
 		if (isNull(local.kendoCommercialSetting) or not isBoolean(local.kendoCommercialSetting)) {
 			try {
@@ -1467,7 +1468,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 
 		// Kendo version (is Kendo the open source or commercial version?) default on the open source blog, Kendo Core, is true.
-		if (application.kendoCommercial) {
+		if (local.kendoCommercialSetting) {
 			// The location of the commercial Kendo is the application.kendoFolderPath.
 			kendoSourceLocation = application.kendoFolderPath;
 		} else {
