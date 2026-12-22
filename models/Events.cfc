@@ -116,17 +116,18 @@ public array function getLocationIds(required numeric postId) output="false" hin
 }
 
 /* The language of what is written here (5.35): the page's, or another for an email that something else sends (Stripe's webhook,
-the owner). inLanguage() sets it while its work runs, in the request, so visitors at the same time don't share it. */
-private string function language() output="false" {
+the owner). inLanguage() sets it while its work runs, in the request, so visitors at the same time don't share it. (Not called language():
+Lucee would find an argument of that name first, from inside a closure.) */
+private string function eventLanguage() output="false" {
 	return len(request.galaxieEventLanguage ?: "") ? request.galaxieEventLanguage : application.blog.getPageLanguage();
 }
 
 private string function said(required string key, struct values={}) output="false" hint="The text for a key (lang/<code>/public.json) in that language." {
-	return application.blog.t(arguments.key, arguments.values, language());
+	return application.blog.t(arguments.key, arguments.values, eventLanguage());
 }
 
 private string function written(required any moment, required string pattern) output="false" hint="A date and time for people, in that language. formatter() is for calendar files and addresses." {
-	return application.blog.formatZoned(arguments.moment, arguments.pattern, language());
+	return application.blog.formatZoned(arguments.moment, arguments.pattern, eventLanguage());
 }
 
 private any function inLanguage(required string code, required any work) output="false" {
@@ -827,9 +828,9 @@ public string function rsvpEmailHtml(required struct rsvp hint="From getRsvp()."
 	}
 	html = html & '<p>' & encodeForHtml(said("email.rsvpHave", { count: r.partySize })) & (r.amountPaid gt 0 ? ' ' & encodeForHtml(said("email.rsvpPaid", { amount: application.payments.formatMoney(r.amountPaid) })) : '') & '</p>';
 	if (not structIsEmpty(r.location)) {
-		html = html & '<p><b>' & encodeForHtml(r.location.label) & '</b></p>' & application.locations.getDetailsHtml(r.location, language());
+		html = html & '<p><b>' & encodeForHtml(r.location.label) & '</b></p>' & application.locations.getDetailsHtml(r.location, eventLanguage());
 	} else if (arrayLen(r.ev.locations)) {
-		html = html & application.locations.getDetailsHtml(r.ev.locations[1], language());
+		html = html & application.locations.getDetailsHtml(r.ev.locations[1], eventLanguage());
 	}
 	html = html & '<p>' & replace(encodeForHtml(said("email.rsvpCalendar")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(googleCalendarUrl(eventForRsvp(r), r.title, r.postUrl)) & '">' & encodeForHtml(said("events.googleCalendar")) & '</a>') & '</p>';
 	html = html & '<p>' & replace(encodeForHtml(said("email.rsvpCancelHow")), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(r.manageUrl) & '">' & encodeForHtml(said("email.rsvpCancelLink")) & '</a>') & (r.amountPaid gt 0 ? ' ' & (r.ev.refundHours gt 0 ? encodeForHtml(said("events.refundRule", { time: refundWindowText(r.ev.refundHours) })) : encodeForHtml(said("email.rsvpNoRefund"))) : '') & '</p>';
@@ -1739,7 +1740,7 @@ private string function cardScript() output="false" hint="The card's own small s
 }
 
 private string function scriptLocale() output="false" hint="For Intl in the page's scripts: undefined (the visitor's own region) in English, as it was, and the page's language otherwise." {
-	return application.blog.isEnglish(language()) ? "undefined" : serializeJSON(language());
+	return application.blog.isEnglish(eventLanguage()) ? "undefined" : serializeJSON(eventLanguage());
 }
 
 private any function zoned(required string utc, required string zoneId) output="false" hint="A UTC instant in the event's time zone (java ZonedDateTime)." {
