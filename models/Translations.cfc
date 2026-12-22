@@ -9,7 +9,7 @@ component displayName="Translations" output="false" hint="Translated posts and p
 			IsMain         1 on the main language's row, whose pages have no prefix
 			Active         0 keeps a language set up but hidden from readers
 			SortOrder      the switcher's order
-		The main language needs no row: without one, it is the blog's locale (blog.cfc getMainLanguage). The Languages window
+		The main language needs no row: without one, it is the blog's locale (blog.cfc getLocaleLanguage). The Languages window
 		writes one when the owner adds a language.
 	*/
 
@@ -363,7 +363,8 @@ component displayName="Translations" output="false" hint="Translated posts and p
 				}
 			}
 			if (not hasMain) {
-				mainCode = application.blog.getMainLanguage();
+				// The blog's locale, never getMainLanguage(): that asks this function.
+				mainCode = application.blog.getLocaleLanguage();
 				mainEntry = { code: mainCode, locale: replace(mainCode, "-", "_"), name: application.blog.getLanguage().t("_language", {}, mainCode), direction: application.blog.getLanguage().getDirection(mainCode), isMain: true, active: true, sortOrder: 0, prefix: "" };
 				if (mainEntry.name eq "_language") {
 					mainEntry.name = mainCode;

@@ -342,7 +342,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.languageObj;
 	}
 
-	public string function getMainLanguage() output="false" hint="The blog's main language as a BCP 47 tag (en-US), from Blog Settings' locale (Blog.BlogLocale, a Java locale name such as en_US). en-US when it is empty." {
+	public string function getMainLanguage() output="false" hint="The blog's main language as a BCP 47 tag: the Main one in the Languages window (BlogLanguage.IsMain), or the blog's locale when the owner hasn't saved any languages." {
+		return getTranslations().getMain().code;
+	}
+
+	public string function getLocaleLanguage() output="false" hint="The language of the blog's locale (Blog.BlogLocale, a Java locale name such as en_US) as a BCP 47 tag (en-US). en-US when it is empty. Translations.cfc uses it as the main language when none is saved; everything else asks getMainLanguage()." {
 		var blogLocale = trim(application.BlogDbObj.getBlogLocale() ?: "");
 		if (not len(blogLocale) or not reFindNoCase("^[a-z]{2,3}([_-][a-z0-9]{2,8})*$", blogLocale)) {
 			return "en-US";
@@ -355,6 +359,15 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			return request.galaxieLanguage;
 		}
 		return getMainLanguage();
+	}
+
+	public string function getLanguageLocale(string language = "" hint="A language code, or empty for the page's language.") output="false" hint="The locale a language's dates and numbers are written in: the one the owner gave it in the Languages window (fr_CA for fr), or the language itself." {
+		var code = len(arguments.language) ? arguments.language : getPageLanguage();
+		var saved = getTranslations().findLanguage(code, false);
+		if (structIsEmpty(saved) or not reFindNoCase("^[a-z]{2,3}([_-][a-z0-9]{2,8})*$", saved.locale)) {
+			return code;
+		}
+		return replace(saved.locale, "_", "-", "all");
 	}
 
 	public string function getPageDirection() output="false" hint="rtl or ltr, for the page's dir attribute." {
@@ -623,7 +636,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public string function formatPageDate(required any value, string style = "long", string language = "") output="false" hint="A date in the page's language: short, medium, long or full." {
-		return getLanguage().formatDate(arguments.value, arguments.style, len(arguments.language) ? arguments.language : getPageLanguage());
+		return getLanguage().formatDate(arguments.value, arguments.style, getLanguageLocale(arguments.language));
 	}
 
 	public string function formatPageShortDate(required any value, string language = "") output="false" hint="A short date in the page's language, its year left out when it is this year (Dec 19; Dec 19, 2025), as the side bar's lists show them." {
@@ -634,19 +647,19 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public string function formatPageMonth(required any value, string language = "") output="false" hint="A date's short month name in the page's language (Dec), for the date badges on cards." {
-		return getLanguage().formatMonth(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
+		return getLanguage().formatMonth(arguments.value, getLanguageLocale(arguments.language));
 	}
 
 	public string function formatPageMonthYear(required any value, string language = "") output="false" hint="A month and its year in the page's language (December 2026, décembre 2026), for the monthly archives." {
-		return getLanguage().formatDate(arguments.value, "monthYear", len(arguments.language) ? arguments.language : getPageLanguage());
+		return getLanguage().formatDate(arguments.value, "monthYear", getLanguageLocale(arguments.language));
 	}
 
 	public string function formatPageTime(required any value, string language = "") output="false" hint="A time of day in the page's language." {
-		return getLanguage().formatTime(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
+		return getLanguage().formatTime(arguments.value, getLanguageLocale(arguments.language));
 	}
 
 	public string function formatPageNumber(required any value, numeric decimals = -1, string language = "") output="false" hint="A number with the page language's separators." {
-		return getLanguage().formatNumber(arguments.value, arguments.decimals, len(arguments.language) ? arguments.language : getPageLanguage());
+		return getLanguage().formatNumber(arguments.value, arguments.decimals, getLanguageLocale(arguments.language));
 	}
 
 	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {

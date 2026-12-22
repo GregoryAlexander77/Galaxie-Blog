@@ -944,10 +944,8 @@ private string function decryptSecret(required string storedValue) output="false
 	}
 }
 
-private any function getBlogJavaLocale() output="false" hint="The blog's locale (Blog Settings) as a java.util.Locale." {
-	var tag = replace(trim(application.BlogDbObj.getBlogLocale()), "_", "-", "all");
-	if (not len(tag)) { tag = "en-US"; }
-	return createObject("java", "java.util.Locale").forLanguageTag(tag);
+private any function getBlogJavaLocale() output="false" hint="The main language's locale (Languages window, or the blog's own locale) as a java.util.Locale." {
+	return createObject("java", "java.util.Locale").forLanguageTag(application.blog.getLanguageLocale(application.blog.getMainLanguage()));
 }
 
 private string function formatPercent(required any value) output="false" hint="8.250 as 8.25, 10.000 as 10." {
