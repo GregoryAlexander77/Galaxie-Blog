@@ -52,6 +52,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 			<cfif len(geoStatus.lastError) and not geoStatus.updating><li class="geoLast geoError">#encodeForHtml(geoStatus.lastError)#</li></cfif>
 			<li>Kept in #encodeForHtml(geoStatus.folder)#</li>
 			<cfif not geoStatus.inboxReady><li class="geoError">The server can't make the folder #encodeForHtml(geoStatus.inbox)#, so a file can't be uploaded there. Downloads don't need it.</li></cfif>
+			<cfif geoStatus.placesWaiting><li class="geoError">Some places were saved with a question mark instead of a letter, and the blog's database can't keep those letters yet. They're looked up again by themselves when it can. With SQL Server on Adobe ColdFusion, turn on "Enable High ASCII characters and Unicode" in the datasource's advanced settings.</li></cfif>
 			<cfif not geoStatus.timersRunning><li>The blog's timers aren't running on a schedule, so the daily check waits for the next page view.</li></cfif>
 		</ul>
 		<div class="geoProgress" id="geoProgress">

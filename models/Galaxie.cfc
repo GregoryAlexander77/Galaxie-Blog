@@ -286,6 +286,13 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.visitorPathsObj;
 	}
 
+	public any function getPlaceNames() output="false" hint="Looks up visitors' place names saved with a question mark again (models/services/PlaceNames.cfc, 2026-12-22), created on first use like getStatistics." {
+		if (not structKeyExists(variables, "placeNamesObj")) {
+			variables.placeNamesObj = createObject("component", application.modelsComponentPath & ".services.PlaceNames").init();
+		}
+		return variables.placeNamesObj;
+	}
+
 	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {
 		if (not structKeyExists(variables, "statisticsObj")) {
 			lock name="galaxieStatisticsCreate_#application.applicationName#" type="exclusive" timeout="10" {
