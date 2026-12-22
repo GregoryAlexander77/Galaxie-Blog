@@ -28,6 +28,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	#sw .swError { max-width: 28em; overflow-wrap: anywhere; }
 	/* A narrow window (700 pixels, 2026-12-22): the table scrolls sideways instead of squeezing Health, and the buttons stack. */
 	#sw .swTable { overflow-x: auto; }
+	#sw .swUrl { overflow-wrap: anywhere; }
 	#sw table.swSites td.swHealth { min-width: 14em; }
 	#sw table.swSites td.swActions .k-button { display: block; margin: 0 0 6px; white-space: nowrap; }
 </style>
@@ -74,6 +75,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	<div class="swAgentToken" style="display:none"><blockquote class="k-notification-warning"><p><b>Copy this token now</b>, it isn't shown again. On that server (tools/release/README.md, Remote jobs):</p><pre class="swTokenText" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre></blockquote></div>
 	<div class="swFresh" style="display:none">
 		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> Applying a build or rolling back on a server needs a fresh second step.</p>
+		<p class="swNoStep" style="display:none"><b>You have no second step yet.</b> Set up an authenticator app or a passkey for your account first (your profile, Two-step sign-in), then try again.</p>
 		<p><label>Code from your authenticator app<br><input type="text" class="k-textbox swCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="width: 10em"></label></p>
 		<p class="swButtons"><button type="button" class="k-button swCodeButton">Confirm with the code</button><button type="button" class="k-button swKeyButton"><i class="fontAwesomeIcon fas fa-fingerprint"></i> Use a passkey</button><button type="button" class="k-button swFreshCancel">Cancel</button></p></blockquote>
 	</div>
@@ -184,15 +186,15 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 				html += '<div style="margin: 0 0 12px"><b>' + esc(a.server) + '</b> <span class="' + (a.late ? 'swWarn' : 'swDim') + '">' + (a.lastSeen ? 'last heard from ' + esc(when(a.lastSeen)) + (a.late ? ': more than 5 minutes ago' : '') : 'not heard from yet') + '</span>'
 					+ ' <button type="button" class="k-button swAgentRemove" data-i="' + i + '">Remove</button>';
 				if (a.sites && a.sites.length) {
-					html += '<table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
+					html += '<div class="swTable"><table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
 					for (j = 0; j < a.sites.length; j++) {
 						st = a.sites[j];
-						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + esc(st.remote) + '</td><td class="swActions">'
+						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim swUrl">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + esc(st.remote) + '</td><td class="swActions">'
 							+ (st.remote !== "off" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="check">Check a build</button>' : '<span class="swDim">off on that server</span>')
 							+ (st.remote === "apply" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="apply">Apply a build</button><button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="rollback">Roll back</button>' : '')
 							+ '</td></tr>';
 					}
-					html += '</table>';
+					html += '</table></div>';
 				}
 				html += '</div>';
 			}
@@ -203,8 +205,9 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 				html += '<tr><td>' + esc(when(jb.at)) + '<br><span class="swDim">' + esc(jb.by) + '</span></td><td>' + esc(jb.server) + '</td><td>' + esc(jb.site) + '</td><td>' + esc(jb.action) + (jb.tag ? ' ' + esc(jb.tag) : '') + '</td><td><span class="' + (jb.status === "done" ? "swGood" : (jb.status === "failed" || jb.status === "refused" ? "swBad" : "swWarn")) + '">' + esc(jb.status) + '</span>'
 					+ (jb.output ? '<details><summary class="swDim">output</summary><pre style="white-space: pre-wrap; max-height: 24em; overflow: auto">' + esc(jb.output) + '</pre></details>' : '') + '</td></tr>';
 			}
-			root.find(".swJobs").html(html ? '<table class="swSites"><tr><th>When</th><th>Server</th><th>Site</th><th>Job</th><th>Result</th></tr>' + html + '</table>' : '<p class="swDim">None yet.</p>');
+			root.find(".swJobs").html(html ? '<div class="swTable"><table class="swSites"><tr><th>When</th><th>Server</th><th>Site</th><th>Job</th><th>Result</th></tr>' + html + '</table></div>' : '<p class="swDim">None yet.</p>');
 			root.find(".swCode").closest("p").toggle(!!r.hasCode); root.find(".swCodeButton").toggle(!!r.hasCode); root.find(".swKeyButton").toggle(!!r.hasPasskey && !!window.PublicKeyCredential);
+			root.find(".swNoStep").toggle(!r.hasCode && !(r.hasPasskey && window.PublicKeyCredential));
 		}
 		function loadAgents() { return post("getAgents").then(function (r) { if (r && r.success) { renderAgents(r); } }, function () {}); }
 		function queue(i, site, action, tag) {

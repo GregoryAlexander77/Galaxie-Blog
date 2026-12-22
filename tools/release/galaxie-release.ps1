@@ -73,6 +73,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
+$script:Bound = @{} + $PSBoundParameters   # the settings given on the command line (agent-setup repeats them in the task's command)
 $GitDir = Join-Path $HomeDir 'galaxie.git'
 $State = Join-Path $HomeDir 'state'
 $Backups = Join-Path $HomeDir 'backups'
@@ -819,7 +820,11 @@ function Set-Agent {
 	[pscustomobject]@{ url = $AgentUrl.TrimEnd('/'); token = $tok; cfadmin = $cf; user = "$env:USERDOMAIN\$env:USERNAME" } | Export-Clixml -LiteralPath (Get-AgentFile)
 	Write-Host "Kept in $(Get-AgentFile), readable only by $env:USERDOMAIN\$env:USERNAME on this computer."
 	Write-Host 'Next, the scheduled task (as this same account):'
-	Write-Host "  schtasks /Create /TN ""Galaxie agent"" /SC MINUTE /MO 1 /RU $env:USERDOMAIN\$env:USERNAME /RP * /TR ""powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath agent"""
+	# The task's command carries every setting given here that isn't the default, so the task finds the same folders
+	$more = ''
+	foreach ($k in @('HomeDir', 'SitesConf', 'Remote', 'Signers', 'AgentReleases')) { if ($script:Bound.ContainsKey($k)) { $v = "$((Get-Variable $k).Value)"; if ($v -match '\s') { $v = '\"' + $v + '\"' }; $more += " -$k $v" } }
+	Write-Host "  schtasks /Create /TN ""Galaxie agent"" /SC MINUTE /MO 1 /RU $env:USERDOMAIN\$env:USERNAME /RP * /TR ""powershell -NoProfile -ExecutionPolicy Bypass -File $(if ($PSCommandPath -match '\s') { '\"' + $PSCommandPath + '\"' } else { $PSCommandPath }) agent$more"""
+	if ($more.Length -gt 200) { Write-Host '  (schtasks takes a command of up to 261 characters: if it refuses this one, make the task in Task Scheduler with the same command)' }
 }
 function Invoke-AgentCall([hashtable]$a, [string]$op, [hashtable]$body) {
 	$u = "$($a.url)/api/sitesAgent.cfm?op=$op"

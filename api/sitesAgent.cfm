@@ -30,7 +30,7 @@ Only with sitesPage=yes in config/galaxie.ini.cfm. A wrong or missing token gets
 		} else if (sitesAgentOp eq "start" and cgi.request_method eq "POST") {
 			sitesAgentText = sitesAgentObj.agentJobStart(sitesAgent, reReplace(form.id ?: "", "[^a-z0-9]", "", "all")) ? "ok" : "gone";
 		} else if (sitesAgentOp eq "result" and cgi.request_method eq "POST") {
-			sitesAgentObj.agentJobResult(sitesAgent, reReplace(form.id ?: "", "[^a-z0-9]", "", "all"), reReplace(form.rc ?: "1", "[^0-9]", "", "all"), form.output ?: "");
+			sitesAgentObj.agentJobResult(sitesAgent, reReplace(form.id ?: "", "[^a-z0-9]", "", "all"), reReplace(structKeyExists(form, "rc") ? form.rc : "1", "[^0-9]", "", "all"), structKeyExists(form, "output") ? form.output : "");   // not ?:, which on ColdFusion turns an rc of 0 into 1
 			sitesAgentText = "ok";
 		} else {
 			sitesAgentCode = 400;

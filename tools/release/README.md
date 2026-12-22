@@ -190,7 +190,8 @@ Set it up on a server:
    ```
    It asks for the token and the ColdFusion Administrator password, keeps them in `C:\galaxie-release\agent.xml`, encrypted by
    Windows for that account on that computer, and prints the `schtasks` line that runs `galaxie-release.ps1 agent` every
-   minute. Pass `-AgentReleases` there too, in the task's command, for live blogs.
+   minute, with the same `-HomeDir`, `-SitesConf`, `-Remote`, `-Signers` and `-AgentReleases` you gave agent-setup. Give
+   `-AgentReleases https://updates.galaxieblog.org/releases.txt` there when the server has live blogs.
 4. Set `remote = check` for a blog, see it report in the window, run a check, then `remote = apply` when you're happy.
 
 One blog by hand: `sites check <tag> --site NAME`, `sites apply <tag> --site NAME`, `sites rollback --site NAME`
