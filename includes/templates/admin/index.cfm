@@ -22,7 +22,7 @@ at most once a day, one at a time, in the background. --->
 					try {
 						application.blog.visitors.cleanUpLogs();
 					} catch (any cfcatch) {
-						cflog(file="galaxieBlogErrors", type="warning", text="cleanUpLogs failed: #cfcatch.message#");
+						cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "cleanUpLogs failed: #cfcatch.message#");
 					}
 				</cfscript>
 			</cfthread>
@@ -46,7 +46,7 @@ at most once a day, one at a time, in the background. --->
 		try {
 			application.blog.getPrivacy().ensurePage(val(session.userId ?: 0));
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Privacy page not made: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Privacy page not made: #cfcatch.message#");
 		}
 	}
 	// Determine if the post should be shown

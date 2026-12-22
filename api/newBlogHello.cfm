@@ -32,7 +32,7 @@
 		for (key in fields) {
 			fields[key] = reReplace(left(trim(fields[key]), 300), "[#chr(13)##chr(10)##chr(9)#""]", " ", "all");
 		}
-		cflog(file="galaxieHello", type="information", text="result=#arguments.result# cfblogs=#cfblogs# site=""#fields.site#"" url=#fields.url# version=#fields.version# engine=""#fields.engine#"" database=#fields.database# from=#cgi.remote_addr#");
+		cflog(file="galaxieHello", type="information", text=(request.galaxieLogSite ?: "") & "result=#arguments.result# cfblogs=#cfblogs# site=""#fields.site#"" url=#fields.url# version=#fields.version# engine=""#fields.engine#"" database=#fields.database# from=#cgi.remote_addr#");
 	}
 
 	// At most 5 notes a day from one address, and 100 a day in all.

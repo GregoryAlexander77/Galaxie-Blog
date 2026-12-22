@@ -18,7 +18,7 @@ component displayName="Statistics" extends="ApiBase" output="false" hint="The St
 				response["geoCredit"] = application.blog.plugins.geoCredit();
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Statistics could not be worked out: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Statistics could not be worked out: #cfcatch.message# #cfcatch.detail#");
 			response = { "error": "The statistics could not be worked out. The error is in the galaxieBlogErrors log." };
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -40,7 +40,7 @@ component displayName="Statistics" extends="ApiBase" output="false" hint="The St
 		try {
 			response = application.blog.getStatistics().getPostSeries(postId = isNumeric(arguments.postId) ? max(0, int(arguments.postId)) : 0, fromDay = toString(arguments.fromDay), toDay = toString(arguments.toDay), grain = toString(arguments.grain));
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Statistics: a post's reads could not be worked out: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Statistics: a post's reads could not be worked out: #cfcatch.message# #cfcatch.detail#");
 			response = { "error": "The post's reads could not be worked out." };
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -63,7 +63,7 @@ component displayName="Statistics" extends="ApiBase" output="false" hint="The St
 		try {
 			response = application.blog.getStatistics().getDrill(kind = left(toString(arguments.kind), 20), key = left(toString(arguments.key), 255), fromDay = toString(arguments.fromDay), toDay = toString(arguments.toDay), grain = toString(arguments.grain));
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Statistics: a drill-down could not be worked out: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Statistics: a drill-down could not be worked out: #cfcatch.message# #cfcatch.detail#");
 			response = { "error": "This could not be worked out. The error is in the galaxieBlogErrors log." };
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

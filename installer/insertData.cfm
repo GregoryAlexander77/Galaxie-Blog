@@ -150,7 +150,7 @@ Populate the blog table.
 				}, { datasource = application.dsn });
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogInstaller", type="warning", text="Member accounts could not be switched on for the new blog (they can be turned on in Blog Options): #cfcatch.message#");
+			cflog(file="galaxieBlogInstaller", type="warning", text=(request.galaxieLogSite ?: "") & "Member accounts could not be switched on for the new blog (they can be turned on in Blog Options): #cfcatch.message#");
 		}
 	</cfscript>
 

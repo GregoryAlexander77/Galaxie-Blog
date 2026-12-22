@@ -27,7 +27,7 @@ everywhere), Galaxie.cfc itself as variables.blog, announce() for the hooks, and
 			}
 		} catch (any cfcatch) {
 			try {
-				cflog(file="galaxieHooks", type="error", text="Announcing #arguments.name# failed: #cfcatch.message#");
+				cflog(file="galaxieHooks", type="error", text=(request.galaxieLogSite ?: "") & "Announcing #arguments.name# failed: #cfcatch.message#");
 			} catch (any cfcatch) {
 			}
 		}

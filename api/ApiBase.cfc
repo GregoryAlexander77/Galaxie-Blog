@@ -844,7 +844,7 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 		} else if (len(arguments.data)) {
 			text = text & " | " & arguments.data;
 		}
-		cflog(file="galaxieDebugTrace", type="information", text=text);
+		cflog(file="galaxieDebugTrace", type="information", text=(request.galaxieLogSite ?: "") & text);
 	}
 
 	private boolean function captchaRequired() output="false" hint="Whether the captcha is asked for: Use Captcha is on, and nobody is signed in - neither an admin user nor (2026-10-15) a member. Comments, bookings and forms all use this one rule, and so does the comment window (includes/windows/addCommentSubscribe.cfm)." {

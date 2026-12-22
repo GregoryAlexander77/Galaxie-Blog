@@ -28,7 +28,7 @@
 				postAutosaveB64 = toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title ?: "", "description": postAutosave.description ?: "", "body": postAutosave.body ?: "", "clientStamp": postAutosave.clientStamp ?: 0 }), "utf-8"));
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#");
 			postAutosaveB64 = "";
 		}
 		// Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
@@ -1972,7 +1972,7 @@
 			<cfoutput>#postEditorSectionHtml#</cfoutput>
 			<cfcatch type="any">
 				<cfset thisContentClass = postEditorClassBefore>
-				<cflog file="galaxiePlugins" type="error" text="#postEditorSection.name# postEditor.cfm (post #getPost[1]['PostId']#): #cfcatch.message#">
+				<cflog file="galaxiePlugins" type="error" text="#(request.galaxieLogSite ?: '')##postEditorSection.name# postEditor.cfm (post #getPost[1]['PostId']#): #cfcatch.message#">
 			</cfcatch>
 		</cftry>
 	</cfloop>

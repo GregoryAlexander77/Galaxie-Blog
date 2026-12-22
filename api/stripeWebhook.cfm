@@ -152,7 +152,7 @@
 	<cfcatch type="any">
 		<!--- Stripe tries again later when it doesn't get a 2xx. --->
 		<cfscript>
-			cflog(file="galaxieBlogErrors", type="error", text="Stripe webhook: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Stripe webhook: #cfcatch.message#");
 			cfheader(statuscode="500");
 		</cfscript>
 		<cfoutput>error</cfoutput>

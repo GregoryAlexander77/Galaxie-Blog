@@ -603,7 +603,7 @@ public void function syncBookingGroups(
 			if (not structKeyExists(want, have.GroupRef)) { removeMembership(have.MemberGroupMemberId); }
 		}
 		structDelete(request, "galaxieMemberGroupIds" & member);
-	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text="Groups from bookings weren't updated: #cfcatch.message#"); }
+	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "Groups from bookings weren't updated: #cfcatch.message#"); }
 }
 
 private void function noteWant(

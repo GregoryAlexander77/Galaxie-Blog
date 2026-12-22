@@ -200,7 +200,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			application.blog.getAdminHome().changed();
 		} catch (any cfcatch) {
 		}
-		cflog(file="galaxieMembers", type="information", text="Member #found.member.memberId# edited comment #found.commentId#" & (moderated ? " (waiting for approval again)." : "."));
+		cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #found.member.memberId# edited comment #found.commentId#" & (moderated ? " (waiting for approval again)." : "."));
 		answer.success = true;
 		answer.moderated = moderated;
 		answer.html = application.Udf.formatComment(encoded);

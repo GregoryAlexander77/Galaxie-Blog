@@ -55,7 +55,7 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			}
 			response[ "recorded" ] = len(anonymousUserId) gt 0;
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="recordFirstVisit: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "recordFirstVisit: #cfcatch.message#");
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

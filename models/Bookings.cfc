@@ -1277,14 +1277,14 @@ public void function sendBookingEmails(required numeric bookingId, required stri
 			sendOneEmail(b.email, visitorSubject & " - " & blogTitle, visitorSubject, visitorIntro, bookingDetailsHtml(b, false, arguments.ownerMessage) & (showManageLink and canPayBalanceOnline(b) ? '<p style="clear: both;"><a href="' & encodeForHtmlAttribute(getPayBalanceUrl(b)) & '">Pay the rest online (' & encodeForHtml(application.payments.formatMoney(b.balanceDue, b.currency)) & ')</a></p>' : "") & (listFind("booked,approved", arguments.event) and structKeyExists(application, "members") ? application.members.invitationHtml(b.email) : ""), showManageLink ? getManageUrl(b) : "", false, len(visitorCalendar) ? buildIcs(b, false, visitorCalendar eq "cancel") : "");
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="Booking #arguments.bookingId# (#arguments.event#): the email to the visitor could not be sent: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Booking #arguments.bookingId# (#arguments.event#): the email to the visitor could not be sent: #cfcatch.message#");
 	}
 	try {
 		if (len(ownerSubject) and isValid("email", ownerAddress)) {
 			sendOneEmail(ownerAddress, ownerSubject, ownerSubject, ownerIntro, bookingDetailsHtml(b, true, ""), "", true, len(ownerCalendar) ? buildIcs(b, true, ownerCalendar eq "cancel") : "");
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="Booking #arguments.bookingId# (#arguments.event#): the email to the owner could not be sent: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Booking #arguments.bookingId# (#arguments.event#): the email to the owner could not be sent: #cfcatch.message#");
 	}
 }
 
@@ -1530,7 +1530,7 @@ public numeric function sendDueReminders() output="false" hint="Emails a reminde
 				sent = sent + 1;
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Booking reminder #rows.BookingId#: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Booking reminder #rows.BookingId#: #cfcatch.message#");
 		}
 	}
 	return sent;
@@ -1552,7 +1552,7 @@ public void function ensureReminderTask() output="false" hint="Creates the recur
 			cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/api/bookingReminders.cfm", interval="900");
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="The booking reminder task could not be created: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "The booking reminder task could not be created: #cfcatch.message#");
 	}
 }
 

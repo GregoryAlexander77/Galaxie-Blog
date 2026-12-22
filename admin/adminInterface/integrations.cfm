@@ -204,7 +204,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 				<cfset apClass = igBlockClass>
 				<cfinclude template="../../plugins/#igPlugin.name#/settings.cfm">
 				<cfcatch type="any">
-					<cflog file="galaxiePlugins" type="error" text="#igPlugin.name# settings in Integrations: #cfcatch.message#">
+					<cflog file="galaxiePlugins" type="error" text="#(request.galaxieLogSite ?: '')##igPlugin.name# settings in Integrations: #cfcatch.message#">
 					<cfoutput><tr data-ig="plugin-#igPlugin.name#"><td colspan="2" class="#igBlockClass#">
 						<h4 class="adminBlockHeading">#encodeForHtml(igPlugin.title)#</h4>
 						Its settings have a problem: #encodeForHtml(cfcatch.message)#

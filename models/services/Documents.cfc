@@ -89,7 +89,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 				application.galaxieManageDocumentsChecked = now();
 			}
 		} catch (any capabilityError) {
-			cflog(file="galaxieBlogErrors", type="error", text="The Manage Documents capability couldn't be made: #capabilityError.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "The Manage Documents capability couldn't be made: #capabilityError.message#");
 		}
 	}
 
@@ -132,7 +132,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 						{ name: "IX_DocumentDownload_Document", table: "DocumentDownload", columns: [ { name: "BlogRef" }, { name: "DocumentRef" } ] }
 					]);
 				} catch (any indexError) {
-					cflog(file="galaxieBlogErrors", type="warning", text="Documents: an index wasn't made: #indexError.message#");
+					cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Documents: an index wasn't made: #indexError.message#");
 				}
 				application.documentTablesReady = true;
 			}
@@ -952,7 +952,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 		try {
 			if (fileExists(arguments.path)) { fileDelete(arguments.path); }
 		} catch (any dropError) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Documents: a file couldn't be deleted: #dropError.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Documents: a file couldn't be deleted: #dropError.message#");
 		}
 	}
 
@@ -1009,7 +1009,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 			}
 		} catch (any saveError) {
 			dropFile(getFileFolder() & stored);
-			cflog(file="galaxieBlogErrors", type="error", text="Documents: #arguments.name# couldn't be saved: #saveError.message# #saveError.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Documents: #arguments.name# couldn't be saved: #saveError.message# #saveError.detail#");
 			return no(arguments.name & " couldn't be saved. The error log says why.");
 		}
 		return { "success": true, "id": whole(id), "version": whole(number), "isNew": isNew, "message": isNew ? arguments.name & " added." : arguments.name & " is now version " & number & "." };
@@ -1221,7 +1221,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 			return notHere;
 		}
 		if (not reFind("^[a-f0-9]{64}\.bin$", v.stored) or not fileExists(getFileFolder() & v.stored)) {
-			cflog(file="galaxieBlogErrors", type="error", text="Documents: the stored file of #doc.name# (document #doc.id#, version #v.number#) is missing from the private folder.");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Documents: the stored file of #doc.name# (document #doc.id#, version #v.number#) is missing from the private folder.");
 			return { "status": 500, "path": "", "name": "", "message": "The file is missing from the server. Please tell the site's administrator." };
 		}
 		if (not writeDownload(doc, v.number, "sent", me)) {
@@ -1237,7 +1237,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 				  kind: txt(arguments.me.kind), person: num(arguments.me.id), personName: txt(left(arguments.me.name, 125)), email: txt(left(arguments.me.email, 255)), ip: txt(ipAddress()), now: stampParam() });
 			return true;
 		} catch (any logError) {
-			cflog(file="galaxieBlogErrors", type="error", text="Documents: a download couldn't be logged: #logError.message# #logError.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Documents: a download couldn't be logged: #logError.message# #logError.detail#");
 			return false;
 		}
 	}

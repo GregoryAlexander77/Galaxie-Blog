@@ -111,7 +111,7 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 				ran++;
 			} catch (any listenerError) {
 				try {
-					cflog(file="galaxieHooks", type="error", text="A listener of #key# failed: #listenerError.message# #left(listenerError.detail ?: '', 300)#");
+					cflog(file="galaxieHooks", type="error", text=(request.galaxieLogSite ?: "") & "A listener of #key# failed: #listenerError.message# #left(listenerError.detail ?: '', 300)#");
 				} catch (any logError) {}
 			}
 		}

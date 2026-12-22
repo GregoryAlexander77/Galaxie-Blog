@@ -65,7 +65,7 @@ A failure is logged and skipped: the themes then simply keep their header pictur
 			}
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="Site Wizard: the built-in themes' solid headers couldn't be set (they keep their header pictures): #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Site Wizard: the built-in themes' solid headers couldn't be set (they keep their header pictures): #cfcatch.message#");
 	}
 </cfscript>
 <cfif isDefined("debug") and debug><cfoutput>Solid headers set on #shippedHeadersSet# built-in themes.<br/></cfoutput></cfif>

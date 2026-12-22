@@ -43,7 +43,7 @@ public void function add(required string to, required string subject, required s
 		});
 		pruneDaily();
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="warning", text="Email log not written: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Email log not written: #cfcatch.message#");
 	}
 }
 

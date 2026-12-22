@@ -430,13 +430,13 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 					try {
 						deliver(deliveryId);
 					} catch (any threadError) {
-						cflog(file="galaxieHooks", type="error", text="Webhook delivery #deliveryId# failed: #threadError.message#");
+						cflog(file="galaxieHooks", type="error", text=(request.galaxieLogSite ?: "") & "Webhook delivery #deliveryId# failed: #threadError.message#");
 					}
 				}
 			}
 		} catch (any startError) {
 			// No thread (some hosts turn them off): the recurring task sends them within a minute.
-			cflog(file="galaxieHooks", type="error", text="Webhook thread not started (the task sends them): #startError.message#");
+			cflog(file="galaxieHooks", type="error", text=(request.galaxieLogSite ?: "") & "Webhook thread not started (the task sends them): #startError.message#");
 		}
 	}
 
@@ -584,7 +584,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 				cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/api/webhooksRun.cfm", interval="60");
 			}
 		} catch (any taskError) {
-			cflog(file="galaxieBlogErrors", type="error", text="The webhook task could not be made: #taskError.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "The webhook task could not be made: #taskError.message#");
 		}
 	}
 

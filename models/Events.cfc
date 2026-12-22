@@ -697,7 +697,7 @@ public void function sendRsvpEmails(required struct rsvp hint="From getRsvp().",
 			}
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="Event RSVP #r.submissionId# (#arguments.kind#): the email could not be sent: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Event RSVP #r.submissionId# (#arguments.kind#): the email could not be sent: #cfcatch.message#");
 	}
 }
 
@@ -879,7 +879,7 @@ public void function ensurePodTemplate() output="false" hint="Makes sure the Upc
 			addContentTemplateRow("upcomingEventsPod", "The upcoming events pod", "includes/templates/sideBar.cfm", "includes/layers/sideBar.cfm", 2);
 		}
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="error", text="Events: the Upcoming Events pod template could not be added: #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Events: the Upcoming Events pod template could not be added: #cfcatch.message#");
 	}
 }
 

@@ -945,7 +945,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				} else {
 					message = "The page collection '" & change["title"] & "' had the same address as an older page collection (/" & change["oldAlias"] & "), so its link opened the other one. Its address is now /" & change["newAlias"] & ".";
 				}
-				cflog(file="galaxieBlog", type="information", text="Page collection alias changed: #change['oldAlias']# -> #change['newAlias']#");
+				cflog(file="galaxieBlog", type="information", text=(request.galaxieLogSite ?: "") & "Page collection alias changed: #change['oldAlias']# -> #change['newAlias']#");
 				transaction {
 					queryExecute("INSERT INTO PageCollectionDissolveNotice (BlogRef, Message, Created, Dismissed)
 						VALUES (

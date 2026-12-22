@@ -38,7 +38,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.keepChangesDays = 90;
 	// The changes that can be tried first with ?dryRun=1 (2026-12-10): every check runs, nothing changes, nothing is logged or counted.
 	variables.dryRunHandlers = "routeDraftCreate,routeDraftUpdate,routeTermCreate,routeTermUpdate,routePostTerms,routeCollectionCreate,routeCollectionUpdate,routeCollectionPagesAdd,routeCollectionPagesRemove,routeCollectionOrder,routeHomeOrder,routeRequestCreate";
-	variables.scopeList = "comments,changes,stats,errors,visitors,visitors:ip,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
+	variables.scopeList = "sites,comments,changes,stats,errors,visitors,visitors:ip,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
 	// The log of changes made with tokens (AiAction) is kept this long.
 	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
@@ -197,6 +197,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "note", "about": "A few words for the person who decides: why." }
 				] },
 			{ "path": "/requests/{id}", "method": "DELETE", "handler": "routeRequestWithdraw", "scope": "requests", "about": "Withdraws a request that is still waiting.", "options": [] },
+			{ "path": "/status", "handler": "routeStatus", "scope": "sites", "about": "How this site is doing, for multi-site management: its build, Galaxie and database versions, the server software, errors in the last 24 hours and the newest one, the last time it could not start, and memory.", "options": [] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -374,7 +375,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 		} catch (any apiError) {
 			try {
-				cflog(file="galaxieApi", type="error", text="#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
+				cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
 			} catch (any logError) {}
 			return problem(response, 500, "server_error", "Something went wrong on the blog. Try again later.");
 		}
@@ -500,7 +501,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			});
 		} catch (any pluginError) {
 			try {
-				cflog(file="galaxiePlugins", type="error", text="#arguments.params.plugin# API: #pluginError.message#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.params.plugin# API: #pluginError.message#");
 			} catch (any logError) {}
 			return problem(arguments.response, 500, "plugin_error", "The plugin couldn't answer.");
 		}
@@ -671,6 +672,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	 */
 	public array function getScopeList() output="false" {
 		return [
+			{ "name": "sites", "group": "read", "label": "Site status", "about": "The build, versions, error count, last error and memory, for watching several sites from one place. Nothing about posts, people or visitors." },
 			{ "name": "comments", "group": "read", "label": "Comments", "about": "The approved comments of each post." },
 			{ "name": "changes", "group": "read", "label": "Changes", "about": "What was published, changed or deleted since a time." },
 			{ "name": "drafts", "group": "read", "label": "Drafts", "about": "Posts and pages that aren't released yet." },
@@ -1028,7 +1030,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					yes: { value: 1, cfsqltype: "cf_sql_bit" }, no: { value: 0, cfsqltype: "cf_sql_bit" }, isPage: { value: type eq "page" ? 1 : 0, cfsqltype: "cf_sql_bit" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {
-			cflog(file="galaxieApi", type="warning", text="/stats: #statsError.message#");
+			cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "/stats: #statsError.message#");
 			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
 		}
 		cfloop(query = "data") {
@@ -1063,7 +1065,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				{ postId: { value: post.getPostId(), cfsqltype: "cf_sql_integer" }, since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {
-			cflog(file="galaxieApi", type="warning", text="/stats/#post.getPostId()#: #statsError.message#");
+			cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "/stats/#post.getPostId()#: #statsError.message#");
 			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
 		}
 		cfloop(query = "data") {
@@ -1160,6 +1162,66 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			arguments.response.body.paging["searched"] = javaCast("int", variables.errorSearchMost);
 			arguments.response.body.paging["note"] = "q looked at the newest " & variables.errorSearchMost & " errors with these words. Add since or until to look further back.";
 		}
+		return arguments.response;
+	}
+
+	/**
+	 * @hint GET /status (2026-12-22, multi-site management step 2): one site's health for the status page that watches every site.
+	 */
+	public struct function routeStatus(required struct response, required struct params, required struct query) output="false" {
+		var stamp = {};
+		var latest = [];
+		var since = dateAdd("d", -1, now());
+		var errors24 = 0;
+		var secrets = knownSecrets();
+		var engine = { "name": "", "version": "" };
+		var memory = { "serverUsedMB": javaCast("null", ""), "serverMaxMB": javaCast("null", ""), "siteStartMB": javaCast("null", ""), "siteStartedAt": "" };
+		var runtime = "";
+		var startError = { "time": "", "error": "" };
+		var startText = "";
+		try { stamp = createObject("component", application.modelsComponentPath & ".services.BuildStamps").init().getCurrent(); } catch (any e) { stamp = {}; }
+		try {
+			if (structKeyExists(server, "lucee")) {
+				engine = { "name": "Lucee", "version": toString(server.lucee.version) };
+			} else {
+				engine = { "name": toString(server.coldfusion.productName), "version": toString(server.coldfusion.productVersion) };
+			}
+		} catch (any e) {}
+		try {
+			errors24 = val(ormExecuteQuery("SELECT COUNT(e.ErrorLogId) FROM ErrorLog e WHERE e.Date >= :since", { since: since }, true));
+			latest = ormExecuteQuery("FROM ErrorLog e ORDER BY e.Date DESC, e.ErrorLogId DESC", {}, false, { maxresults: 1 });
+		} catch (any e) {}
+		// The Java heap is shared by every site on the server, so the server's figures are exact and the site's is an estimate:
+		// what the heap grew by while this site built its components when it started (Application.cfc buildServices).
+		try {
+			runtime = createObject("java", "java.lang.Runtime").getRuntime();
+			memory.serverUsedMB = javaCast("int", int((runtime.totalMemory() - runtime.freeMemory()) / 1048576));
+			memory.serverMaxMB = javaCast("int", int(runtime.maxMemory() / 1048576));
+		} catch (any e) {}
+		// structKeyExists, not ?: : Adobe ColdFusion's ?: takes a stored 0 for "not there" (msTest, 2026-12-22).
+		if (structKeyExists(application, "galaxieStartMemory") and isStruct(application.galaxieStartMemory) and structKeyExists(application.galaxieStartMemory, "mb") and isNumeric(application.galaxieStartMemory.mb)) {
+			memory.siteStartMB = javaCast("int", application.galaxieStartMemory.mb);
+			memory.siteStartedAt = isoDate(application.galaxieStartMemory.at, true);
+		}
+		try {
+			if (fileExists(application.rootDirectoryPath & "cache/lastStartupError.txt")) {
+				startText = fileRead(application.rootDirectoryPath & "cache/lastStartupError.txt");
+				startError = { "time": listFirst(startText, chr(10)), "error": trim(replaceNoCase(listGetAt(startText & chr(10) & " ", 2, chr(10)), "Error ", "")) };
+			}
+		} catch (any e) {}
+		arguments.response.body = { "data": {
+			"blog": blogInfo(),
+			"time": isoDate(now(), true),
+			"galaxie": { "version": toString(application.blog.getVersion()), "versionName": toString(application.blog.getVersionName()), "databaseVersion": toString(application.dbBlogVersion ?: "") },
+			"build": structIsEmpty(stamp) ? {} : { "build": stamp.build, "package": stamp.package, "commit": stamp.commit },
+			"engine": engine,
+			"errors": {
+				"last24Hours": javaCast("int", errors24),
+				"latest": arrayLen(latest) ? { "time": isNull(latest[1].getDate()) ? "" : isoDate(latest[1].getDate(), true), "type": left(redactSecrets(toString(latest[1].getErrorType() ?: ""), secrets), 200), "message": left(redactSecrets(toString(latest[1].getErrorMessage() ?: ""), secrets), 300) } : {}
+			},
+			"lastStartupError": startError,
+			"memory": memory
+		} };
 		return arguments.response;
 	}
 
@@ -1743,7 +1805,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			}
 		} catch (any logError) {
 			try {
-				cflog(file="galaxieApi", type="error", text="The change #arguments.method# #arguments.path# by token #arguments.token.tokenId ?: 0# was not logged: #logError.message#");
+				cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "The change #arguments.method# #arguments.path# by token #arguments.token.tokenId ?: 0# was not logged: #logError.message#");
 			} catch (any cfcatch) {}
 		}
 		pruneActionsDaily();
@@ -2216,7 +2278,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			createObject("component", application.utilsComponentPath).mail(to = to, subject = left(summary, 150), body = body, cc = "", kind = "Draft under your name");
 		} catch (any mailError) {
 			try {
-				cflog(file="galaxieApi", type="warning", text="The email to author #arguments.authorId# about draft #arguments.postId# wasn't sent: #mailError.message#");
+				cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "The email to author #arguments.authorId# about draft #arguments.postId# wasn't sent: #mailError.message#");
 			} catch (any cfcatch) {}
 		}
 	}

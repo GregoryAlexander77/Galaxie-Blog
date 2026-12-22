@@ -1055,7 +1055,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 		} catch (any statisticsError) {
 			// The log tidy goes on as before: a visitor log that grows without end slowed every page (2026-10-27).
-			cflog(file="galaxieBlogErrors", type="warning", text="Statistics: the daily summary could not be added up before the log tidy: #statisticsError.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Statistics: the daily summary could not be added up before the log tidy: #statisticsError.message#");
 		}
 		adminLogRetentionDate = createDateTime(year(adminLogRetentionDate), month(adminLogRetentionDate), 1, 0, 0, 0);
 		// 1. Old visits. Nothing points at a visit, so these can go first; then the referrers, visitors, addresses and browsers
@@ -1065,7 +1065,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		try {
 			deleted += application.blog.getVisitorPaths().tidy(visitorLogRetentionDate, arguments.batchSize, deadline);
 		} catch (any pathsError) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Visitor paths: the tidy did not run: #pathsError.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Visitor paths: the tidy did not run: #pathsError.message#");
 		}
 		// 2. The admin and error logs.
 		deleted += deleteLogBatches("AdminLog", "AdminLogId", "e.Date <= :before", { before = adminLogRetentionDate }, arguments.batchSize, deadline);
@@ -1109,7 +1109,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="cleanUpLogs: #arguments.entityName# stopped after #total# rows: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "cleanUpLogs: #arguments.entityName# stopped after #total# rows: #cfcatch.message#");
 		}
 		return total;
 	}

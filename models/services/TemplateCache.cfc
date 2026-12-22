@@ -114,7 +114,7 @@ component displayName="TemplateCache" output="false" hint="Clears the compiled c
 			result.message = (result.engine eq "adobe" ? "Cleared " & arrayLen(templates) & " template" & (arrayLen(templates) eq 1 ? "" : "s") : "The engine checks every template again on its next request (" & arrayLen(templates) & " named)")
 				& (arrayLen(skipped) ? "; skipped, not found in the blog folder: " & arrayToList(skipped, ", ") : "") & ".";
 		}
-		cflog(file="galaxiePlugins", type="information", text="TemplateCache clear (#result.engine#): #result.success ? result.cleared & ' templates' : result.message# by #session.userName ?: '?'#");
+		cflog(file="galaxiePlugins", type="information", text=(request.galaxieLogSite ?: "") & "TemplateCache clear (#result.engine#): #result.success ? result.cleared & ' templates' : result.message# by #session.userName ?: '?'#");
 		if (arguments.reloadPlugins and result.success) {
 			this.reloadPlugins();
 			result.message = result.message & " The plugins are made again on the next request.";

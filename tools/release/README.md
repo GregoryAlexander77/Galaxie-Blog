@@ -78,9 +78,81 @@ galaxie-release unpromote build-20261219i    # takes it back, for blogs that hav
 with the commit the list names, and `galaxie-release latest` shows them; `apply latest` takes the newest. The files still come
 from GitHub. A blog without `CHANNEL` (galaxieblog.org, gregoryalexander.com) may take any tag.
 
+## Before an update: the pre-checks
+
+`galaxie-release precheck <tag>` (Windows: `galaxie-release.ps1 precheck <tag>`) looks for what broke savewoodcreek.org on
+2026-12-20 before anything is written. It changes nothing. Each line starts with `PRECHECK STOP` or `PRECHECK WARN`:
+
+| Check | Result |
+| --- | --- |
+| An Application file from an older version is still on the blog | WARN (`apply` offers to move it) |
+| The site around the blog (`ROOT`, `-Root`) has an Application file that extends or includes the blog's | STOP |
+| A page of that site uses a blog file that the new release moves or deletes | STOP |
+| A page of that site uses a blog file that isn't there now either | WARN (already a 404; not the release) |
+| Less than 200 MB free where the blog is | STOP (less than 1 GB: WARN) |
+| With a status token (`STATUS_TOKEN`, `-StatusToken`): more than 20 errors in the last 24 hours, or no answer | WARN |
+
+The status token is an API token with only the "Site status" part (`sites` in [API.md](../../API.md)). It reads
+`GET /api/v1/index.cfm/status`: the blog's version, build, engine, its errors and its memory.
+
+## Every blog on a server (multi-site management)
+
+A server with more than one blog lists them in `sites.conf`, next to the settings (`/root/galaxie-release/sites.conf`;
+Windows: `C:\galaxie-release\sites.conf`, or `-SitesConf`). Each blog keeps its own release folder, history and backups.
+
+```
+galaxie-release sites add savewoodcreek /home/swc/public_html/blog https://www.savewoodcreek.org/blog /home/swc/public_html
+galaxie-release sites list                    # every blog, its channel and its release
+galaxie-release sites check build-20261222b   # the pre-checks and check on every blog, in order, then a summary; changes nothing
+```
+
+A block in `sites.conf`:
+
+```
+[savewoodcreek]
+path     = /home/swc/public_html/blog          # the blog's folder (SITE, -Site)
+url      = https://www.savewoodcreek.org/blog  # its address (URL, -Url)
+root     = /home/swc/public_html               # the site around it, when the blog is in a subfolder (optional)
+home     = /root/galaxie-release/sites/savewoodcreek   # its release folder (HOME_DIR, -HomeDir)
+channel  = live                                # early, live or hold; a blog on hold is skipped
+order    = 30                                  # lower goes first
+token    = ...                                 # a status token (optional)
+releases = https://updates.galaxieblog.org/releases.txt   # a customer blog's release list (CHANNEL, -Channel; optional)
+owner    = swc                                 # Linux: the user that owns its files
+cfadminuser = admin                            # Windows: if its ColdFusion Administrator asks for a user name
+```
+
+For a blog that already has a release folder, such as the first blog in `/root/galaxie-release` or `C:\galaxie-release`, set
+`home` to that folder instead of the one `sites add` makes. `sites check` ends with `Every site is OK to apply` or with the
+blogs marked STOP.
+
+`galaxie-release sites apply <tag>` updates every blog in order, after one "Go?" (`--yes`, `-Yes` skips it; on Windows it
+also asks once for the ColdFusion Administrator password, for every blog). For each blog it runs the pre-checks, then
+`apply`, which still waits for approval in that blog when it has `releaseUpdater=yes`. A STOP ends the run there, and the
+blogs after it aren't touched. A blog whose post-checks fail is rolled back at once (written in its history as a rollback
+without approval, "by sites apply, after the post-checks failed") and the run stops.
+
+## After an update: reinit and the post-checks
+
+From 5.35, `apply` and `rollback` reinitialize the blog themselves: the updater writes a one-time key to
+`config/reinitKey.ini.cfm` and opens `index.cfm?reinit=1&reinitKey=<key>`. The blog takes a key written in the last 10
+minutes, once (Application.cfc `reinitKeyMatches`). A release from before 5.35 ignores it, and the updater then says to open
+`?reinit=1` by hand as before.
+
+Then the post-checks (also on their own: `galaxie-release postcheck`). Each line starts with `POSTCHECK FAIL` or `POSTCHECK WARN`:
+
+| Check | Fails when |
+| --- | --- |
+| Home page | It doesn't answer 200 in 3 seconds, or shows the "being updated" or "not available" page |
+| The newest post (from the RSS feed) and the admin sign-in page | They don't answer 200 |
+| The site around the blog (`root`) | Its front page, or a script or stylesheet it loads from the same site, doesn't answer 200 |
+| With a status token: the build | The blog reports another build than the one applied |
+| With a status token: errors | The blog has more errors in its last 24 hours than just before the update |
+| Speed | WARN only: the home page is more than 1.5 times slower than at the last post-check |
+
 ## Approval in the blog
 
-When the blog has `releaseUpdater=yes` in `config/galaxie.ini.cfm`, `apply` and `rollback` wait for an answer in the blog before
+When the blog has `releaseUpdater=yes` under `[default]` in `config/galaxie.ini.cfm` (the updater reads it there only, as the blog does), `apply` and `rollback` wait for an answer in the blog before
 they write a file (2026-12-19). The updater writes `config/releaseRequest.ini.cfm`, and the
 approval window (admin window 141) opens by itself in the admin for those with **Approve Releases** (`ApproveReleases`, given to
 Administrators when it is made; other roles can have it in Roles). Blog Updates has a button for it too. Approve asks for a code

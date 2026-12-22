@@ -40,7 +40,7 @@ Connect opens the service in a new tab or window; when this page was opened from
 					structAppend(orResult, orAnswer, true);
 				}
 			} catch (any orError) {
-				cflog(file="galaxiePlugins", type="error", text="#orAsk.plugin# onSignInReturn: #orError.message#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#orAsk.plugin# onSignInReturn: #orError.message#");
 				orResult.message = "The plugin had a problem: " & orError.message;
 			}
 		}

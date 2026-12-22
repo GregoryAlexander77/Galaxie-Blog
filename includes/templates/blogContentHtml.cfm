@@ -1230,8 +1230,9 @@
 			<cfscript>
 				try {
 					// Only an empty page 2 or later (2026-10-18): startRow is 1 on every single post, so "post not found" filled the log.
-					if (isDefined("URL.page") and val(URL.page) gt 1) {
-						cflog(file="galaxieBlogPagerNoEntries", type="information", text="url.mode=#(isDefined('url.mode') ? url.mode : '')# startRow=#URL.startRow# page=#(isDefined('URL.page') ? URL.page : '')# fps=#(isDefined('URL.fps') ? URL.fps : '')# isMobile=#session.isMobile# postCount=#(isDefined('postCount') ? postCount : '')# maxEntries=#(isDefined('maxEntries') ? maxEntries : '')# themeId=#(isDefined('themeId') ? themeId : '')# referrer=#cgi.http_referer# queryString=#cgi.query_string# alias=#(isDefined('URL.alias') ? URL.alias : '')# categoryId=#(isDefined('URL.categoryId') ? URL.categoryId : '')# pathInfo=#cgi.path_info# userAgent=#cgi.http_user_agent#");
+					// Only with debugLogs=yes in galaxie.ini.cfm (2026-12-22).
+					if ((application.galaxieDebugLogs ?: false) and isDefined("URL.page") and val(URL.page) gt 1) {
+						cflog(file="galaxieBlogPagerNoEntries", type="information", text=(request.galaxieLogSite ?: "") & "url.mode=#(isDefined('url.mode') ? url.mode : '')# startRow=#URL.startRow# page=#(isDefined('URL.page') ? URL.page : '')# fps=#(isDefined('URL.fps') ? URL.fps : '')# isMobile=#session.isMobile# postCount=#(isDefined('postCount') ? postCount : '')# maxEntries=#(isDefined('maxEntries') ? maxEntries : '')# themeId=#(isDefined('themeId') ? themeId : '')# referrer=#cgi.http_referer# queryString=#cgi.query_string# alias=#(isDefined('URL.alias') ? URL.alias : '')# categoryId=#(isDefined('URL.categoryId') ? URL.categoryId : '')# pathInfo=#cgi.path_info# userAgent=#cgi.http_user_agent#");
 					}
 				} catch (any cfcatch) {
 				}

@@ -760,7 +760,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 				}
 				if (fileExists(tempFile)) { fileDelete(tempFile); }
 			} catch (any cfcatch) {
-				cflog(file="galaxieMembers", type="error", text="A member's picture could not be uploaded: #cfcatch.message#");
+				cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "A member's picture could not be uploaded: #cfcatch.message#");
 				response[ "errorMessage" ] = "The picture could not be uploaded. Please try another one.";
 			}
 		}
@@ -794,7 +794,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		secureFunction('EditUser');
 		if (application.Udf.isLoggedIn() and isValid("integer", arguments.memberId) and val(arguments.memberId) gt 0) {
 			application.members.removePicture(val(arguments.memberId));
-			cflog(file="galaxieMembers", type="information", text="Member #val(arguments.memberId)#'s picture was removed by #session.userName ?: "?"#.");
+			cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #val(arguments.memberId)#'s picture was removed by #session.userName ?: "?"#.");
 			response[ "success" ] = true;
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

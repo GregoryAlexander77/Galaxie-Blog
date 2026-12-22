@@ -773,7 +773,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					application.blog.customFeeds.savePostPicks(val(response.postId ?: arguments.postId), local.feedPicks);
 				}
 			} catch (any feedError) {
-				cflog(file = "galaxieBlogErrors", type = "warning", text = "Custom feeds: post #val(arguments.postId)#'s picks were not saved: #feedError.message#");
+				cflog(file = "galaxieBlogErrors", type = "warning", text = (request.galaxieLogSite ?: "") & "Custom feeds: post #val(arguments.postId)#'s picks were not saved: #feedError.message#");
 			}
 		}
 		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.

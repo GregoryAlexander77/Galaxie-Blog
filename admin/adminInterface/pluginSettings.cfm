@@ -29,7 +29,7 @@ and the window's token as csrfToken. Only for someone who may turn plugins on an
 		<cftry>
 			<cfinclude template="../../plugins/#psName#/admin.cfm">
 			<cfcatch type="any">
-				<cflog file="galaxiePlugins" type="error" text="#psName# settings page: #cfcatch.message#">
+				<cflog file="galaxiePlugins" type="error" text="#(request.galaxieLogSite ?: '')##psName# settings page: #cfcatch.message#">
 				<p>The plugin's settings page has a problem: <cfoutput>#encodeForHtml(cfcatch.message)#</cfoutput></p>
 			</cfcatch>
 		</cftry>

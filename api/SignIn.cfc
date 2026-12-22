@@ -191,7 +191,7 @@ component displayName="SignIn" extends="ApiBase" output="false" hint="Signing in
 			if (local.userId gt 0) {
 				local.saved = twoStepObj().passkeyService().register("user", local.userId, deserializeJSON(arguments.credential), twoStepObj().passkeyService().nameFromUserAgent(cgi.http_user_agent));
 				result = { "success": local.saved.success, "message": local.saved.message };
-				if (local.saved.success) { cflog(file="galaxieSignIn", type="information", text="#session.userName# added a passkey."); }
+				if (local.saved.success) { cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName# added a passkey."); }
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }
@@ -212,7 +212,7 @@ component displayName="SignIn" extends="ApiBase" output="false" hint="Signing in
 			local.userId = val(application.blog.users.getUserIdByUserName(session.userName));
 			if (local.userId gt 0) {
 				result = { "success": twoStepObj().passkeyService().remove("user", local.userId, val(arguments.passkeyId)), "message": "" };
-				cflog(file="galaxieSignIn", type="information", text="#session.userName# removed a passkey.");
+				cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName# removed a passkey.");
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }

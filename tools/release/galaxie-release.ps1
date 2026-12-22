@@ -13,6 +13,12 @@ tools/release/galaxie-release (bash); tools/release/README.md says how it works.
     galaxie-release.ps1 quick [hours]          quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
     galaxie-release.ps1 quick off              quick mode off now
     galaxie-release.ps1 latest                 the releases this blog may take (with -Channel) and the newest; apply latest takes it
+    galaxie-release.ps1 precheck <tag>         the pre-checks only: leftovers, the site around the blog (-Root), disk space, the blog's errors
+    galaxie-release.ps1 sites list             every blog in sites.conf (multi-site management), with its release
+    galaxie-release.ps1 sites check <tag>      the pre-checks and check on every blog in sites.conf, in order, and a summary; changes nothing
+    galaxie-release.ps1 sites apply <tag>      apply on every blog in order; stops at the first problem, rolls back a blog whose post-checks fail
+    galaxie-release.ps1 postcheck              the post-checks only (apply runs them): home page, newest post, admin, the site around it, status
+    galaxie-release.ps1 sites add <name> <folder> <address> [root folder]   adds a blog to sites.conf (and sets up its release folder)
 
 Settings (parameters; the defaults are gregoryalexander.com's):
     -Site        the blog's folder         C:\inetpub\wwwroot\gregoryalexander.com\blog
@@ -22,12 +28,15 @@ Settings (parameters; the defaults are gregoryalexander.com's):
     -CfAdminUser if the ColdFusion Administrator asks for a user name as well as a password
     -ApprovalMinutes how long apply and rollback wait for approval in the blog   15
     -Channel     a customer blog: the list of releases it may take, eg https://updates.galaxieblog.org/releases.txt (empty: any tag)
+    -Root        the site around the blog, when the blog is in a subfolder: precheck reads its pages
+    -StatusToken an API token with the Site status part: precheck reads the blog's errors from GET /status (optional)
+    -SitesConf   the list of blogs for  sites ...   C:\galaxie-release\sites.conf
 Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
     -NoApproval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
     Who used it goes in the history and state\no-approval.log).
 Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config\releaseRequest.ini.cfm, the blog
 shows it in the admin, and someone with Approve Releases approves or cancels it in the admin's approval window, after a code or a
-passkey. Only when the blog has releaseUpdater=yes in config\galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
+passkey. Only when the blog has releaseUpdater=yes under [default] in config\galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
 Needs Git for Windows (git.exe on the PATH). Run it in PowerShell as an administrator:
     powershell -ExecutionPolicy Bypass -File C:\galaxie-release\galaxie-release.ps1 check build-20261219a
 #>
@@ -44,7 +53,11 @@ param(
 	[switch]$Repair,
 	[switch]$NoApproval,
 	[int]$ApprovalMinutes = 15,
-	[string]$Channel = ''
+	[string]$Channel = '',
+	[string]$Root = '',
+	[string]$StatusToken = '',
+	[string]$SitesConf = 'C:\galaxie-release\sites.conf',
+	[Parameter(ValueFromRemainingArguments = $true)][string[]]$More = @()
 )
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
@@ -268,9 +281,12 @@ function Write-Stamp([string]$t) {
 function Clear-TemplateCache([string[]]$paths) {
 	$cf = @($paths | Where-Object { $_ -match '\.(cfm|cfc|cfml)$' })
 	if ($cf.Count -eq 0) { Write-Host 'template cache: no ColdFusion files changed, nothing to clear'; return }
-	$secure = Read-Host 'ColdFusion Administrator password, to clear these files from the template cache (Enter to skip)' -AsSecureString
-	$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-	$password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+	if ($env:GALAXIE_CFADMIN_PASSWORD) { $password = $env:GALAXIE_CFADMIN_PASSWORD; if ($password -eq '-') { $password = '' } }   # sites apply asked once for every blog
+	else {
+		$secure = Read-Host 'ColdFusion Administrator password, to clear these files from the template cache (Enter to skip)' -AsSecureString
+		$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+		$password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+	}
 	if (-not $password) { Write-Host 'template cache: NOT cleared (skipped). If Trusted cache is on, click Clear Template Cache Now in the ColdFusion Administrator.' -ForegroundColor Yellow; return }
 	# The same one-time page as apply-files-to-server.ps1: answers only a POST with this run's key, signs in to the Administrator
 	# API, clears the listed templates and the component cache, and is deleted straight after.
@@ -333,7 +349,13 @@ $script:Approver = ''; $script:Skipped = ''
 function Test-ApprovalOn {
 	$ini = Join-Path $ConfigDir 'galaxie.ini.cfm'
 	if (-not (Test-Path -LiteralPath $ini)) { return $false }
-	return [bool](Select-String -LiteralPath $ini -Pattern '^\s*releaseUpdater\s*=\s*yes' -Quiet)
+	# releaseUpdater=yes under [default], the only place the blog reads it (models/services/ReleaseApproval.cfc)
+	$inDefault = $false
+	foreach ($l in [IO.File]::ReadAllLines($ini)) {
+		if ($l -match '^\s*\[(.*)\]\s*$') { $inDefault = ($Matches[1].Trim() -eq 'default'); continue }
+		if ($inDefault -and $l -match '^\s*releaseUpdater\s*=\s*yes\s*$') { return $true }
+	}
+	return $false
 }
 function Test-AsksBlog { return ((-not $NoApproval) -and (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc')) -and (Test-ApprovalOn)) }
 function Test-Held { return ((Test-ApprovalOn) -and (Test-Path -LiteralPath $HoldFile)) }
@@ -365,7 +387,7 @@ function Clear-QuickMode {
 }
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	if ($NoApproval) {
-		$script:Skipped = "$([Environment]::UserDomainName)\$([Environment]::UserName)"
+		$script:Skipped = if ($env:GALAXIE_AUTO_REASON) { $env:GALAXIE_AUTO_REASON } else { "$([Environment]::UserDomainName)\$([Environment]::UserName)" }
 		Write-Host "approval: not asked (-NoApproval, by $($script:Skipped); written to the history and state\no-approval.log)" -ForegroundColor Yellow
 		Add-Content -LiteralPath (Join-Path $State 'no-approval.log') -Value "$((Get-Date).ToUniversalTime().ToString('s'))Z $what $ft -> $tt by $($script:Skipped)"
 		return
@@ -440,6 +462,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	else {
 		if (-not (Test-AsksBlog)) { Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?" }
 		Wait-Approval $why $ft $tt $tc
+		Save-ErrorsBefore   # the blog's error count now (with a status token), for the post-checks
 		New-Backup "before-$tt" $all | Out-Null
 		Write-Release $tc
 		Write-Host "written: $($script:PlanW.Count)   deleted: $($script:PlanD.Count)"
@@ -448,8 +471,13 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
 	Write-Stamp $tt
 	Move-Leftovers $tc
-	Finish-Web $all
-	Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan
+	$script:Reinit = $false
+	if (-not $NoWeb) {
+		[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+		Clear-TemplateCache $all; Invoke-Reinit; Test-Smoke
+		if (-not (Invoke-Postcheck $tt)) { Write-Host 'The post-checks failed: look at the lines above, or go back with  galaxie-release.ps1 rollback' -ForegroundColor Red }
+	}
+	if ($script:Reinit) { Write-Host "The blog is at $tt." -ForegroundColor Cyan } else { Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan }
 }
 function Assert-Setup { if (-not (Test-Path -LiteralPath $GitDir)) { Stop-Release 'no Git folder yet: run  galaxie-release.ps1 setup  first' } }
 # The release list (2026-12-19, owner chose "Release list only"): galaxieblog.org promotes a release once it has run on its own
@@ -476,6 +504,297 @@ function Resolve-Latest {
 	Write-Host "latest: $($script:Tag)"
 }
 function Assert-Tag { if (-not $Tag) { Stop-Release "which release? for example: galaxie-release.ps1 $Command build-20261219a" } }
+
+# ---------- pre-checks (2026-12-22): what broke savewoodcreek.org on 2026-12-20, found before anything is written. -Root is the
+# site around the blog (optional), -StatusToken a token with the Site status part (optional). Exit 1 on a STOP.
+function Invoke-Precheck([string]$t) {
+	$tc = Get-Release $t; $tree = Get-Tree $tc; $cur = Get-Current; $curTree = @{}
+	if ($cur) { $curTree = Get-Tree (Get-Release $cur) }
+	Read-Excludes $tc
+	$script:PStops = 0; $script:PWarns = 0
+	function PStop([string]$m) { Write-Host "PRECHECK STOP: $m" -ForegroundColor Red; $script:PStops++ }
+	function PWarn([string]$m) { Write-Host "PRECHECK WARN: $m" -ForegroundColor Yellow; $script:PWarns++ }
+	# Leftovers: Application files the release doesn't have (apply offers to move them; here they're only listed)
+	$names = @{}; foreach ($k in $tree.Keys) { $names[$k.ToLowerInvariant()] = $true }
+	foreach ($f in @(Get-ChildItem -LiteralPath $Site -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^application\.cf[cm]$' })) {
+		$rel = $f.FullName.Substring($Site.Length + 1).Replace('\', '/')
+		if ((Test-Excluded $rel) -or $rel.ToLowerInvariant() -eq 'org/camden/blog/application.cfm') { continue }
+		if (-not $names.ContainsKey($rel.ToLowerInvariant())) { PWarn "leftover ${rel}: an Application file from an older version takes over its folder (apply offers to move it)" }
+	}
+	# The site around the blog
+	$r = $Root.TrimEnd('\', '/')
+	if ($r -and $r -ne $Site) {
+		$sep = [IO.Path]::DirectorySeparatorChar
+		if (-not ($Site + $sep).StartsWith($r + $sep, [StringComparison]::OrdinalIgnoreCase)) { PWarn "root $r doesn't hold the blog's folder ${Site}: its pages aren't checked" }
+		else {
+			$rel = $Site.Substring($r.Length + 1).Replace('\', '/'); $relRx = [regex]::Escape($rel)
+			$outside = @(Get-ChildItem -LiteralPath $r -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.FullName + $sep).StartsWith($Site + $sep, [StringComparison]::OrdinalIgnoreCase) })
+			foreach ($f in @($outside | Where-Object { $_.Name -match '^(application\.cf[cm]|applicationproxyreference\.cfc)$' })) {
+				$text = [IO.File]::ReadAllText($f.FullName)
+				if ($text -match ('(?i)ApplicationProxyReference|extends\s*=\s*["'']?[^"'' >]*\b' + [regex]::Escape($rel.Replace('/', '.')) + '\.application\b|include[^>]*' + $relRx + '/application\.cf')) {
+					PStop "$($f.FullName.Substring($r.Length + 1).Replace('\', '/')) extends or includes the blog's Application file: every page there runs the blog's start-up. Give it its own Application.cfc with its own name."
+				}
+			}
+			$rx = '(?:https?://[^/"'' )]+)?[/"''(=]' + $relRx + '/([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,5})'
+			foreach ($f in @($outside | Where-Object { $_.Extension -match '^\.(cfm|cfc|htm|html|css|js)$' -and $_.Length -lt 2MB })) {
+				$page = $f.FullName.Substring($r.Length + 1).Replace('\', '/'); $seen = @{}
+				foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), $rx)) {
+					$ref = $m.Groups[1].Value
+					if ($seen.ContainsKey($ref)) { continue }; $seen[$ref] = $true
+					if ($tree.ContainsKey($ref) -or (Test-Excluded $ref)) { continue }
+					if ($curTree.ContainsKey($ref)) { PStop "$page uses /$rel/$ref, which $t moves or deletes: change that page first" }
+					elseif (-not (Test-Path -LiteralPath (Join-Path $Site (To-Native $ref)))) { PWarn "$page uses /$rel/$ref, which isn't there now either (already a 404; not this release)" }
+				}
+			}
+		}
+	}
+	# Disk space for the backup and the new files
+	try {
+		$free = [int64]((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Site)))).AvailableFreeSpace / 1MB)
+		if ($free -lt 200) { PStop "only $free MB free where the blog is" } elseif ($free -lt 1024) { PWarn "only $free MB free where the blog is" }
+	} catch { }
+	# The blog's own report (GET /status, with a token that has the Site status part)
+	if ($StatusToken) {
+		$u = "$($Url.TrimEnd('/'))/api/v1/index.cfm/status"
+		try {
+			[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+			$js = Invoke-RestMethod -Uri $u -Headers @{ Authorization = "Bearer $StatusToken" } -TimeoutSec 30
+			$n = [int]$js.data.errors.last24Hours
+			if ($n -gt 20) { PWarn "$n errors in the last 24 hours: the site may already be broken (see Blog Updates and the error log)" }
+			Write-Host "PRECHECK ok: the blog answers; errors in the last 24 hours: $n"
+		} catch { PWarn "the blog's status ($u) didn't answer: is the site up, and is the token right?" }
+	}
+	Write-Host "PRECHECK: stops $($script:PStops), warnings $($script:PWarns)"
+	if ($script:PStops -gt 0) { exit 1 }
+}
+
+# ---------- multi-site management (2026-12-22, step 3): every Galaxie blog on this server, listed in sites.conf (-SitesConf)
+# A block per site:              [savewoodcreek]
+#   path        = the blog's folder (-Site)                     C:\inetpub\wwwroot\savewoodcreek.org\blog
+#   url         = the blog's address (-Url)                     https://www.savewoodcreek.org/blog
+#   root        = the site around the blog, if it has one       C:\inetpub\wwwroot\savewoodcreek.org
+#   home        = its release folder (-HomeDir), one per site   C:\galaxie-release-swc
+#   channel     = early, live or hold (hold: skipped)           live
+#   order       = lower goes first                              30
+#   token       = a read-only API token with the Site status part (optional): the pre-checks then read its errors
+#   releases    = its release list (-Channel), for a customer blog (optional)
+#   cfadminuser = -CfAdminUser, if its ColdFusion Administrator asks for a user name
+function Read-Sites {
+	if (-not (Test-Path -LiteralPath $SitesConf)) { Stop-Release "no $SitesConf yet: add a blog with  galaxie-release.ps1 sites add <name> <folder> <address> [root folder]" }
+	$sites = @(); $s = $null
+	foreach ($l in [IO.File]::ReadAllLines($SitesConf)) {
+		$l = $l.Trim()
+		if (-not $l -or $l -match '^[#;]') { continue }
+		if ($l -match '^\[([^\]]+)\]$') { if ($s) { $sites += $s }; $s = [ordered]@{ name = $Matches[1]; path = ''; url = ''; root = ''; home = ''; channel = 'live'; order = 50; token = ''; releases = ''; cfadminuser = '' }; continue }
+		if ($s -and $l -match '^([A-Za-z]+)\s*=\s*(.*?)\s*(\s#.*)?$') { $k = $Matches[1].ToLowerInvariant(); if ($s.Contains($k)) { $s[$k] = $Matches[2] } }
+	}
+	if ($s) { $sites += $s }
+	foreach ($x in $sites) { if (-not $x.home) { $x.home = Join-Path (Join-Path (Split-Path $SitesConf) 'sites') $x.name }; $x.order = [int]$x.order }
+	return @($sites | Sort-Object { $_.order }, { $_.name })
+}
+function Invoke-ForSite($x, [string[]]$what) {
+	# Runs this script for one site, in a PowerShell of its own, and returns its output (also shown)
+	$exe = (Get-Process -Id $PID).Path
+	$a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath) + $what + @('-Site', $x.path, '-Url', $x.url, '-HomeDir', $x.home, '-Remote', $Remote, '-SitesConf', $SitesConf)
+	if ($x.root) { $a += @('-Root', $x.root) }; if ($x.token) { $a += @('-StatusToken', $x.token) }
+	if ($x.releases) { $a += @('-Channel', $x.releases) }; if ($x.cfadminuser) { $a += @('-CfAdminUser', $x.cfadminuser) }
+	if ($NoWeb) { $a += '-NoWeb' }
+	$lines = New-Object Collections.Generic.List[string]
+	& $exe @a 2>&1 | ForEach-Object {   # shown as it comes (an apply may wait for approval)
+		$l = "$_"
+		if ($script:HideOk -and $l -like 'OK to apply*') { $l = 'NOT OK to apply: the files are fine, but the pre-checks above said STOP' }
+		Write-Host $l; $lines.Add($l)
+	}
+	$script:ChildExit = $LASTEXITCODE
+	return $lines.ToArray()   # callers wrap it in @( ): no leading comma, or it would be an array inside an array
+}
+# ---------- after an update (2026-12-22, multi-site management): the blog reinitializes itself, then the post-checks
+function Invoke-Reinit {
+	# Opens ?reinit=1 with a one-time key the blog reads from config\reinitKey.ini.cfm (Application.cfc reinitKeyMatches)
+	$f = Join-Path $ConfigDir 'reinitKey.ini.cfm'
+	$script:Reinit = $false
+	if (-not (Test-Path -LiteralPath $ConfigDir -PathType Container)) { Write-Host "reinit: no config folder in $Site. Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once."; return }
+	$bytes = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+	$key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+	try { [IO.File]::WriteAllText($f, ";<cfabort>`r`n[default]`r`nkey=$key`r`n") } catch { Write-Host "reinit: couldn't write $f ($($_.Exception.Message)). Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once."; return }
+	try { Invoke-WebRequest -Uri "$($Url.TrimEnd('/'))/index.cfm?reinit=1&reinitKey=$key" -UseBasicParsing -TimeoutSec 300 | Out-Null } catch { }
+	if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force; $script:Reinit = $false; Write-Host "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once." }
+	else { $script:Reinit = $true; Write-Host 'reinit: done' }
+}
+function Get-Status {
+	# The blog's own report, GET /status, with a token that has the Site status part; $null without a token or an answer
+	if (-not $StatusToken) { return $null }
+	try { return (Invoke-RestMethod -Uri "$($Url.TrimEnd('/'))/api/v1/index.cfm/status" -Headers @{ Authorization = "Bearer $StatusToken" } -TimeoutSec 30) } catch { return $null }
+}
+function Save-ErrorsBefore {
+	$f = Join-Path $State 'errors-before'
+	$js = Get-Status
+	if ($js) { Set-Content -LiteralPath $f -Value ([int]$js.data.errors.last24Hours) } elseif (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+}
+$ErrorPage = 'An unexpected error occurred'   # the blog's error page (Application.cfc onError) answers 200
+function Get-Page([string]$u) {
+	# @{ code; ms; text } for one address (a page that answers with an error still gives its code)
+	$sw = [Diagnostics.Stopwatch]::StartNew()
+	try { $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 60; return @{ code = [int]$r.StatusCode; ms = $sw.ElapsedMilliseconds; text = [string]$r.Content } }
+	catch { $c = 0; try { $c = [int]$_.Exception.Response.StatusCode } catch {}; return @{ code = $c; ms = $sw.ElapsedMilliseconds; text = '' } }
+}
+function Invoke-Postcheck([string]$t) {
+	# The blog really works after an update. POSTCHECK lines; returns $true when nothing failed
+	[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+	$script:PFails = 0; $script:PWarns = 0
+	function PFail([string]$m) { Write-Host "POSTCHECK FAIL: $m" -ForegroundColor Red; $script:PFails++ }
+	function PWarn2([string]$m) { Write-Host "POSTCHECK WARN: $m" -ForegroundColor Yellow; $script:PWarns++ }
+	$homeUrl = "$($Url.TrimEnd('/'))/"
+	Get-Page $homeUrl | Out-Null   # the first page after a reinit builds the caches: not timed
+	$p = Get-Page $homeUrl
+	if ($p.code -ne 200) { PFail "the home page answers $($p.code)" }
+	elseif ($p.text -match 'This site is being updated|This site is not available right now') { PFail 'the home page shows the being updated or not available page' }
+	elseif ($p.text -match $ErrorPage) { PFail "the home page shows the blog's error page ($([regex]::Match($p.text, 'Error [0-9A-F]{6}').Value))" }
+	else {
+		if ($p.ms -gt 3000) { PFail "the home page took $($p.ms) ms (more than 3 seconds)" } else { Write-Host "POSTCHECK ok: home page $($p.ms) ms" }
+		$msFile = Join-Path $State 'home-ms'
+		if (Test-Path -LiteralPath $msFile) { $last = [int](Get-Content -LiteralPath $msFile -TotalCount 1); if ($p.ms -gt ($last * 1.5) -and $p.ms -gt 300) { PWarn2 "the home page took $($p.ms) ms, more than 1.5 times the last post-check's $last ms" } }
+		Set-Content -LiteralPath $msFile -Value $p.ms
+	}
+	$rss = Get-Page "$($Url.TrimEnd('/'))/rss.cfm"
+	if ($rss.code -ne 200) { PFail "the RSS feed answers $($rss.code)" }
+	else {
+		$m = [regex]::Match($rss.text, '(?s)<item>.*?<link>([^<]+)</link>')
+		if ($m.Success) {
+			$pp = Get-Page $m.Groups[1].Value.Trim()
+			if ($pp.code -ne 200) { PFail "the newest post ($($m.Groups[1].Value.Trim())) answers $($pp.code)" }
+			elseif ($pp.text -match $ErrorPage) { PFail "the newest post ($($m.Groups[1].Value.Trim())) shows the blog's error page" }
+			else { Write-Host 'POSTCHECK ok: the newest post answers 200' }
+		}
+	}
+	$pa = Get-Page "$($Url.TrimEnd('/'))/admin/"
+	if ($pa.code -ne 200) { PFail "the admin sign-in page answers $($pa.code)" }
+	elseif ($pa.text -match $ErrorPage) { PFail "the admin sign-in page shows the blog's error page" }
+	else { Write-Host 'POSTCHECK ok: the admin sign-in page answers 200' }
+	# The site around the blog: its front page, and every script and stylesheet it loads from the same site
+	$r = $Root.TrimEnd('\', '/'); $sep = [IO.Path]::DirectorySeparatorChar
+	if ($r -and $r -ne $Site -and ($Site + $sep).StartsWith($r + $sep, [StringComparison]::OrdinalIgnoreCase)) {
+		$rel = $Site.Substring($r.Length + 1).Replace('\', '/')
+		$rootUrl = $Url.TrimEnd('/'); if ($rootUrl.EndsWith('/' + $rel, [StringComparison]::OrdinalIgnoreCase)) { $rootUrl = $rootUrl.Substring(0, $rootUrl.Length - $rel.Length - 1) }
+		$hostUrl = [regex]::Match($rootUrl, '^https?://[^/]+').Value
+		$front = Get-Page "$rootUrl/"
+		if ($front.code -ne 200) { PFail "the site's front page ($rootUrl/) answers $($front.code)" }
+		else {
+			$refs = @([regex]::Matches($front.text, '(?i)<script[^>]+src=["'']([^"'']+)') | ForEach-Object { $_.Groups[1].Value })
+			$refs += @([regex]::Matches($front.text, '(?i)<link[^>]*rel=["'']?stylesheet[^>]*>') | ForEach-Object { [regex]::Match($_.Value, '(?i)href=["'']([^"'']+)').Groups[1].Value } | Where-Object { $_ })
+			$n = 0
+			foreach ($ref in @($refs | Select-Object -Unique | Select-Object -First 60)) {
+				if ($ref.StartsWith('//')) { $ref = $hostUrl.Split(':')[0] + ':' + $ref } elseif ($ref.StartsWith('/')) { $ref = $hostUrl + $ref } elseif ($ref -notmatch '^https?://') { $ref = "$rootUrl/$ref" }
+				if (-not $ref.StartsWith($hostUrl + '/', [StringComparison]::OrdinalIgnoreCase)) { continue }   # another site's file: not ours to check
+				$n++; $c = (Get-Page $ref).code
+				if ($c -ne 200) { PFail "the site's front page loads $($ref.Substring($hostUrl.Length)), which answers $c" }
+			}
+			Write-Host "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)"
+		}
+	}
+	# The blog's own report: the new build, and no new errors
+	if ($StatusToken) {
+		$js = Get-Status
+		if (-not $js) { PFail "the blog's status ($($Url.TrimEnd('/'))/api/v1/index.cfm/status) doesn't answer" }
+		else {
+			$b = [string]$js.data.build.package
+			if ($t -match '^build-' -and $b -ne $t) { PFail "the blog reports build $(if ($b) { $b } else { 'none' }), not $t" } else { Write-Host "POSTCHECK ok: the blog reports $(if ($b) { $b } else { 'its build' })" }
+			$f = Join-Path $State 'errors-before'
+			if (Test-Path -LiteralPath $f) {
+				$before = [int](Get-Content -LiteralPath $f -TotalCount 1); $now = [int]$js.data.errors.last24Hours
+				if ($now -gt $before) { PFail "$($now - $before) new error(s) since the update: $([string]$js.data.errors.latest.message)" }
+			}
+		}
+	}
+	Write-Host "POSTCHECK: fails $($script:PFails), warnings $($script:PWarns)"
+	return ($script:PFails -eq 0)
+}
+function Start-SitesApply([string]$t) {
+	# apply on every blog in order; stops at the first problem, and rolls back a blog whose post-checks fail
+	$all = @(Read-Sites); $go = @($all | Where-Object { $_.channel -ne 'hold' })
+	if ($go.Count -eq 0) { Stop-Release "every blog in $SitesConf is on hold" }
+	Write-Host "sites apply $t, in this order: $(($go | ForEach-Object { $_.name }) -join ', ')"
+	Write-Host 'Each blog still asks for approval in its admin when it has releaseUpdater=yes. A blog whose post-checks fail is rolled back'
+	Write-Host 'at once and the run stops there. Leftover Application files are moved to that blog''s backups.'
+	Confirm-Step 'Go?'
+	if (-not $NoWeb -and -not $env:GALAXIE_CFADMIN_PASSWORD) {
+		$secure = Read-Host 'ColdFusion Administrator password, asked once for every blog, to clear the template cache (Enter to skip)' -AsSecureString
+		$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+		$env:GALAXIE_CFADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+		if (-not $env:GALAXIE_CFADMIN_PASSWORD) { $env:GALAXIE_CFADMIN_PASSWORD = '-' }   # skipped: the blogs don't ask again
+	}
+	$summary = @(); $stopped = $false
+	try {
+		foreach ($x in $all) {
+			Write-Host ''; Write-Host "==== $($x.name) ($($x.url))" -ForegroundColor Cyan
+			if ($x.channel -eq 'hold') { Write-Host 'on hold (channel = hold): skipped'; $summary += "$($x.name): on hold, skipped"; continue }
+			$out = @(Invoke-ForSite $x @('precheck', $t))
+			if (@($out | Where-Object { $_ -match '^PRECHECK STOP' }).Count -gt 0) { $summary += "$($x.name): STOP before the update (pre-checks); nothing changed"; $stopped = $true; break }
+			$out = @(Invoke-ForSite $x @('apply', $t, '-Yes'))
+			$stop = @($out | Where-Object { $_ -match '^STOP' })
+			if ($script:ChildExit -ne 0 -or $stop.Count -gt 0) { $summary += "$($x.name): STOP, not updated: $(if ($stop.Count) { $stop[0].Substring(6) } else { "exit $($script:ChildExit)" })"; $stopped = $true; break }
+			$fails = @($out | Where-Object { $_ -match '^POSTCHECK FAIL' }).Count
+			if ($fails -gt 0) {
+				Write-Host "The post-checks failed: rolling $($x.name) back" -ForegroundColor Red
+				$env:GALAXIE_AUTO_REASON = 'sites apply, after the post-checks failed'
+				try { Invoke-ForSite $x @('rollback', '-Yes', '-NoApproval') | Out-Null } finally { Remove-Item Env:\GALAXIE_AUTO_REASON -ErrorAction SilentlyContinue }
+				$summary += "$($x.name): FAILED the post-checks and was rolled back ($fails failure(s))"; $stopped = $true; break
+			}
+			$res = if (@($out | Where-Object { $_ -match '^Already at' }).Count) { "already at $t" } else { "updated to $t" }
+			$w = @($out | Where-Object { $_ -match '^POSTCHECK WARN' }).Count
+			$summary += "$($x.name): $res$(if ($w) { ", with $w warning(s)" })"
+		}
+	} finally { Remove-Item Env:\GALAXIE_CFADMIN_PASSWORD -ErrorAction SilentlyContinue }
+	Write-Host ''; Write-Host "==== Summary for $t" -ForegroundColor Cyan; $summary | ForEach-Object { Write-Host "  $_" }
+	if ($stopped) { Write-Host "Stopped: the blogs after it weren't touched." -ForegroundColor Red; exit 1 }
+	Write-Host 'Every blog is done.' -ForegroundColor Green
+}
+
+function Show-Sites {
+	'{0,-5} {1,-18} {2,-7} {3,-22} {4}' -f 'order', 'site', 'channel', 'release', 'address' | Write-Host
+	foreach ($x in Read-Sites) {
+		$f = Join-Path (Join-Path $x.home 'state') 'current'
+		$cur = if (Test-Path -LiteralPath $f) { ((Get-Content -LiteralPath $f -TotalCount 1) -split ' ')[0] } else { '(not adopted)' }
+		'{0,-5} {1,-18} {2,-7} {3,-22} {4}' -f $x.order, $x.name, $x.channel, $cur, $x.url | Write-Host
+	}
+}
+function Test-Sites([string]$t) {
+	# The pre-checks and check on every site, in order; changes nothing
+	$summary = @(); $worst = 0
+	foreach ($x in Read-Sites) {
+		Write-Host ''; Write-Host "==== $($x.name) ($($x.url))" -ForegroundColor Cyan
+		if ($x.channel -eq 'hold') { Write-Host 'on hold (channel = hold): skipped'; $summary += "$($x.name): on hold, skipped"; continue }
+		$out = @(Invoke-ForSite $x @('precheck', $t))
+		$script:HideOk = (@($out | Where-Object { $_ -match '^PRECHECK STOP' }).Count -gt 0)
+		try { $out += @(Invoke-ForSite $x @('check', $t)) } finally { $script:HideOk = $false }
+		$stops = @($out | Where-Object { $_ -match '^(PRECHECK )?STOP' }).Count; $warns = @($out | Where-Object { $_ -match '^PRECHECK WARN' }).Count
+		if ($stops -gt 0) { $summary += "$($x.name): STOP ($stops)"; $worst = 1 } elseif ($warns -gt 0) { $summary += "$($x.name): OK, with $warns warning(s)" } else { $summary += "$($x.name): OK" }
+	}
+	Write-Host ''; Write-Host "==== Summary for $t" -ForegroundColor Cyan; $summary | ForEach-Object { Write-Host "  $_" }
+	if ($worst -eq 0) { Write-Host 'Every site is OK to apply.' -ForegroundColor Green }
+	else { Write-Host 'STOP: fix the sites marked STOP first (paste this output to Claude). Nothing was changed.' -ForegroundColor Red; exit 1 }
+}
+function Add-Site([string]$n, [string]$p, [string]$u, [string]$r) {
+	if ($n -notmatch '^[A-Za-z0-9_-]+$') { Stop-Release "a site's name is letters, digits, - and _ (eg savewoodcreek)" }
+	if (-not (Test-Path -LiteralPath $p -PathType Container)) { Stop-Release "no folder $p" }
+	$last = 0
+	if (Test-Path -LiteralPath $SitesConf) {
+		$all = @(Read-Sites)
+		if (@($all | Where-Object { $_.name -eq $n }).Count -gt 0) { Stop-Release "$n is already in $SitesConf" }
+		if ($all.Count -gt 0) { $last = $all[-1].order }
+	} else {
+		New-Item -ItemType Directory -Force -Path (Split-Path $SitesConf) | Out-Null
+		Set-Content -LiteralPath $SitesConf -Value '# Galaxie blogs on this server, for  galaxie-release.ps1 sites ...  (tools/release/README.md, multi-site management)'
+	}
+	$h = Join-Path (Join-Path (Split-Path $SitesConf) 'sites') $n
+	$block = @('', "[$n]", "path    = $p", "url     = $u") + $(if ($r) { @("root    = $r") } else { @() }) + @("home    = $h", 'channel = live', "order   = $($last + 10)")
+	Add-Content -LiteralPath $SitesConf -Value $block
+	Write-Host "Added $n to ${SitesConf}:"; $block | Select-Object -Skip 1 | ForEach-Object { Write-Host "  $_" }
+	Write-Host "Its release folder is $h. To use an existing one (eg C:\galaxie-release for the first blog), change home there."
+	if (-not (Test-Path -LiteralPath (Join-Path $h 'galaxie.git'))) { Invoke-ForSite ([ordered]@{ path = $p; url = $u; home = $h; root = $r; token = ''; releases = ''; cfadminuser = '' }) @('setup') | Out-Null }
+	Write-Host 'Next:  galaxie-release.ps1 sites check <tag>   (adopt it first if it says no release is recorded:'
+	Write-Host "       galaxie-release.ps1 adopt <the tag that matches it> -Site '$p' -Url '$u' -HomeDir '$h')"
+}
 
 switch ($Command) {
 	'setup' {
@@ -569,5 +888,16 @@ switch ($Command) {
 		Add-QuickHistory "quick mode on until $until UTC by $who"
 		Write-Host "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  .\galaxie-release.ps1 quick off"
 	}
-	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 32 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+	'precheck' { Assert-Setup; Assert-Tag; Resolve-Latest; Invoke-Precheck $script:Tag }
+	'postcheck' { Assert-Setup; $t = if ($Tag) { $Tag } else { Get-Current }; if (-not (Invoke-Postcheck $t)) { exit 1 } }
+	'sites' {
+		switch ($Tag) {
+			'list' { Show-Sites }
+			'apply' { if ($More.Count -lt 1) { Stop-Release 'which release? for example: galaxie-release.ps1 sites apply build-20261222b' }; Start-SitesApply $More[0] }
+			'check' { if ($More.Count -lt 1) { Stop-Release 'which release? for example: galaxie-release.ps1 sites check build-20261222b' }; Test-Sites $More[0] }
+			'add' { if ($More.Count -lt 3) { Stop-Release 'galaxie-release.ps1 sites add <name> <the blog''s folder> <its address> [the site''s root folder]' }; Add-Site $More[0] $More[1] $More[2] $(if ($More.Count -gt 3) { $More[3] } else { '' }) }
+			default { Stop-Release 'galaxie-release.ps1 sites list | sites check <tag> | sites apply <tag> | sites add <name> <folder> <address> [root]' }
+		}
+	}
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 41 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
 }

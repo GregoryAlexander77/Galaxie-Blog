@@ -87,7 +87,7 @@ doesn't claim is "not found". The code in plugins/ itself is still never reachab
 					structAppend(routeAnswer, routeResult, true);
 				}
 			} catch (any routeError) {
-				cflog(file="galaxiePlugins", type="error", text="#routeTarget.name# #routePath#: #routeError.message# #routeError.detail ?: ''#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#routeTarget.name# #routePath#: #routeError.message# #routeError.detail ?: ''#");
 				routeAnswer = { "status": 500, "contentType": "text/plain; charset=utf-8", "headers": {}, "body": "Something went wrong." };
 			}
 		}

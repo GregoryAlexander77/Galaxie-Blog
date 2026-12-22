@@ -415,7 +415,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 								response[ "confirmationEmailSent" ] = true;
 							}
 						} catch (any cfcatch) {
-							cflog(file="galaxieBlogErrors", type="error", text="postCommentSubscribe: subscribing the commenter to post #arguments.postId#: #cfcatch.message#");
+							cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "postCommentSubscribe: subscribing the commenter to post #arguments.postId#: #cfcatch.message#");
 						}
 					}
 
@@ -863,7 +863,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.getCommentReactions: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.getCommentReactions: #cfcatch.message#");
 			response = {};
 		}
 		cfheader(name="Cache-Control", value="no-store");
@@ -895,7 +895,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentReaction: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.saveCommentReaction: #cfcatch.message#");
 		}
 		return reactionAnswer(response);
 	}
@@ -912,7 +912,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberReactions: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.memberReactions: #cfcatch.message#");
 			response = { "success": false };
 		}
 		cfheader(name="Cache-Control", value="no-store");
@@ -931,7 +931,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberRemoveReaction: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.memberRemoveReaction: #cfcatch.message#");
 		}
 		return reactionAnswer(response);
 	}
@@ -950,7 +950,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberSetLikeName: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.memberSetLikeName: #cfcatch.message#");
 		}
 		return reactionAnswer(response);
 	}
@@ -964,7 +964,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				response["success"] = true;
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentLikeNames: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.saveCommentLikeNames: #cfcatch.message#");
 		}
 		return reactionAnswer(response);
 	}
@@ -980,7 +980,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				response = commentEdits().getStateForPost(val(arguments.postId));
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.getCommentEditState: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.getCommentEditState: #cfcatch.message#");
 			response = { "admin": false, "minutes": 0, "comments": {} };
 		}
 		cfheader(name="Cache-Control", value="no-store");
@@ -1007,12 +1007,12 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 					try {
 						emailOwnerAboutEdit(val(arguments.commentId), saved);
 					} catch (any mailError) {
-						cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberEditComment: the owner's email about comment #val(arguments.commentId)#: #mailError.message#");
+						cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.memberEditComment: the owner's email about comment #val(arguments.commentId)#: #mailError.message#");
 					}
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Comments.memberEditComment: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Comments.memberEditComment: #cfcatch.message# #cfcatch.detail#");
 			response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
 		}
 		cfheader(name="Cache-Control", value="no-store");
@@ -1040,7 +1040,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Comments.adminEditComment: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Comments.adminEditComment: #cfcatch.message# #cfcatch.detail#");
 			response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
 		}
 		cfheader(name="Cache-Control", value="no-store");
@@ -1056,7 +1056,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				response = { "success": true, "minutes": commentEdits().getWindowMinutes() };
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentEditMinutes: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Comments.saveCommentEditMinutes: #cfcatch.message#");
 		}
 		return reactionAnswer(response);
 	}

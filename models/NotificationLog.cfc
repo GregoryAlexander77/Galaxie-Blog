@@ -22,7 +22,7 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 				status = statusFor(arrayLen(to) ? "" : "No admin gets this kind (turned off in Notification Preferences, or their role can't open its window)")
 			);
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Notification log not written: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Notification log not written: #cfcatch.message#");
 		}
 	}
 
@@ -40,7 +40,7 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 				status = statusFor("")
 			);
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Notification log not written: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Notification log not written: #cfcatch.message#");
 		}
 	}
 

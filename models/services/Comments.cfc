@@ -718,7 +718,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="emailPostSubscribers: comment #arguments.commentId#: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "emailPostSubscribers: comment #arguments.commentId#: #cfcatch.message#");
 		}
 		return sent;
 	}

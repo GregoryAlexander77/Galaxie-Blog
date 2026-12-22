@@ -22,7 +22,7 @@
 			editState = editAdmin ? commentEditsObj.getAdminComment(val(URL.commentId)) : commentEditsObj.getMemberComment(val(URL.commentId));
 		} catch (any cfcatch) {
 			editState = { "ok": false, "message": "This comment can't be changed right now. Please try again later." };
-			cflog(file="galaxieBlogErrors", type="warning", text="editComment.cfm: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "editComment.cfm: #cfcatch.message#");
 		}
 	}
 	if (editState.ok) {

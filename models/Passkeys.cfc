@@ -291,7 +291,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		// The counter: a device that keeps one must give a higher number each time.
 		count = signCountOf(authData);
 		if ((count gt 0 or val(row.SignCount) gt 0) and count lte val(row.SignCount)) {
-			cflog(file="galaxieMembers", type="warning", text="A passkey's counter didn't go up (#count# after #val(row.SignCount)#): it may have been copied. Sign-in refused.");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A passkey's counter didn't go up (#count# after #val(row.SignCount)#): it may have been copied. Sign-in refused.");
 			result.message = "This passkey can't be used. Please sign in another way and add it again.";
 			return result;
 		}

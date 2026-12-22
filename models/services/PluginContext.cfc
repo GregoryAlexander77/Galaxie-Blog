@@ -141,7 +141,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	}
 
 	public void function log(required string text, string type = "information") output="false" {
-		cflog(file="galaxiePlugins", type=arguments.type, text="#variables.name#: #left(arguments.text, 1000)#");
+		cflog(file="galaxiePlugins", type=arguments.type, text=(request.galaxieLogSite ?: "") & "#variables.name#: #left(arguments.text, 1000)#");
 	}
 
 	public struct function getBlog() output="false" {

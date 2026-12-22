@@ -46,7 +46,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			return "Choose how long a device is remembered.";
 		}
 		if (require neq getSettings().require) {
-			cflog(file="galaxieSignIn", type="information", text="Two-step sign-in required for: #require# (was #getSettings().require#), set by #session.userName ?: ''#.");
+			cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "Two-step sign-in required for: #require# (was #getSettings().require#), set by #session.userName ?: ''#.");
 		}
 		variables.signIn.setSetting("twoStepRequire", require);
 		variables.signIn.setSetting("twoStepDeviceDays", days);
@@ -75,7 +75,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			local.setupUserId = val(application.blog.users.getUserIdByUserName(trim(arguments.userName)));
 			return isRequired(arguments.userName) and not (isOn(local.setupUserId) or hasPasskeys(local.setupUserId));
 		} catch (any cfcatch) {
-			cflog(file="galaxieSignIn", type="error", text="Two-step required check failed: #cfcatch.message#");
+			cflog(file="galaxieSignIn", type="error", text=(request.galaxieLogSite ?: "") & "Two-step required check failed: #cfcatch.message#");
 			return false;
 		}
 	}
@@ -140,7 +140,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		structDelete(session, "offerPasskey");
 		if (arguments.answer eq "never" and userId gt 0) {
 			variables.signIn.setSetting(passkeyPromptSettingName(userId), "1");
-			cflog(file="galaxieSignIn", type="information", text="#session.userName#: don't offer a passkey again.");
+			cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName#: don't offer a passkey again.");
 		}
 	}
 
@@ -188,7 +188,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			session.twoStepPending.wrong = val(pending.wrong) + 1;
 			if (session.twoStepPending.wrong gte 5) {
 				cancelPending();
-				cflog(file="galaxieSignIn", type="warning", text="#pending.userName#: 5 wrong second steps (passkey); sign-in started over.");
+				cflog(file="galaxieSignIn", type="warning", text=(request.galaxieLogSite ?: "") & "#pending.userName#: 5 wrong second steps (passkey); sign-in started over.");
 				return { "success": false, "message": "Too many tries. Please sign in again." };
 			}
 			return { "success": false, "message": checked.success ? "That passkey isn't one of yours." : checked.message };
@@ -198,7 +198,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		session.twoStepPassed = true;
 		arguments.remember = arguments.remember and deviceDays() gt 0;
 		if (arguments.remember) { rememberDevice(pending.userId); }
-		cflog(file="galaxieSignIn", type="information", text="#pending.userName# signed in with a passkey#arguments.remember ? ', this browser remembered' : ''#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#pending.userName# signed in with a passkey#arguments.remember ? ', this browser remembered' : ''#.");
 		return { "success": true, "message": "" };
 	}
 
@@ -263,7 +263,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		var until = dateAdd("n", variables.freshMinutes, now());
 		session["twoStepFresh_" & arguments.purpose] = until;
 		session.twoStepFreshUser = session.userName ?: "";
-		cflog(file="galaxieSignIn", type="information", text="#session.userName ?: '?'# passed a fresh second step (#arguments.how#) for #arguments.purpose#, #cgi.remote_addr#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# passed a fresh second step (#arguments.how#) for #arguments.purpose#, #cgi.remote_addr#.");
 		return { "success": true, "message": "", "until": dateFormat(until, "yyyy-mm-dd") & "T" & timeFormat(until, "HH:mm:ss") };
 	}
 
@@ -324,7 +324,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		}
 		saveSecret(userId, setup.secret, step);
 		structDelete(session, "twoStepSetup");
-		cflog(file="galaxieSignIn", type="information", text="Two-step sign-in turned on by #session.userName#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "Two-step sign-in turned on by #session.userName#.");
 		return { "success": true, "message": "", "recoveryCodes": makeRecoveryCodes(userId) };
 	}
 
@@ -342,7 +342,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			return checked;
 		}
 		removeAll(userId);
-		cflog(file="galaxieSignIn", type="information", text="Two-step sign-in turned off by #session.userName#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "Two-step sign-in turned off by #session.userName#.");
 		return { "success": true, "message": "" };
 	}
 
@@ -360,7 +360,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		removeAll(arguments.userId);
 		// A lost phone or laptop: their passkeys go too (step 9).
 		passkeyService().removeAllFor("user", arguments.userId);
-		cflog(file="galaxieSignIn", type="warning", text="Two-step sign-in turned off for user #arguments.userId# by #session.userName# (Administrator).");
+		cflog(file="galaxieSignIn", type="warning", text=(request.galaxieLogSite ?: "") & "Two-step sign-in turned off for user #arguments.userId# by #session.userName# (Administrator).");
 		return { "success": true, "message": "" };
 	}
 
@@ -374,7 +374,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		if (not checked.success) {
 			return checked;
 		}
-		cflog(file="galaxieSignIn", type="information", text="New two-step recovery codes made by #session.userName#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "New two-step recovery codes made by #session.userName#.");
 		return { "success": true, "message": "", "recoveryCodes": makeRecoveryCodes(userId) };
 	}
 
@@ -384,7 +384,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			return { "success": false, "message": "Please sign in again." };
 		}
 		forgetDevicesFor(userId);
-		cflog(file="galaxieSignIn", type="information", text="Remembered devices forgotten by #session.userName#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "Remembered devices forgotten by #session.userName#.");
 		return { "success": true, "message": "" };
 	}
 
@@ -398,7 +398,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			// A browser they asked to remember skips the code (the password was still right).
 			return (isOn(local.userId) or hasPasskeys(local.userId)) and not isRememberedDevice(local.userId);
 		} catch (any cfcatch) {
-			cflog(file="galaxieSignIn", type="error", text="Two-step check failed: #cfcatch.message#");
+			cflog(file="galaxieSignIn", type="error", text=(request.galaxieLogSite ?: "") & "Two-step check failed: #cfcatch.message#");
 			return false;
 		}
 	}
@@ -459,7 +459,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		pending.recoveryCodes = makeRecoveryCodes(pending.userId);
 		pending.stage = "codes";
 		pending.expires = dateAdd("n", 20, now());
-		cflog(file="galaxieSignIn", type="information", text="Two-step sign-in set up at sign-in by #pending.userName# (required by the blog).");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "Two-step sign-in set up at sign-in by #pending.userName# (required by the blog).");
 		return { "success": true, "message": "" };
 	}
 
@@ -472,7 +472,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		cancelPending();
 		variables.signIn.startSession(pending.userName, pending.method);
 		session.twoStepPassed = true;
-		cflog(file="galaxieSignIn", type="information", text="#pending.userName# signed in after setting up two-step sign-in.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#pending.userName# signed in after setting up two-step sign-in.");
 		return { "success": true, "message": "" };
 	}
 
@@ -515,7 +515,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 				session.offerPasskey = true;
 			}
 		}
-		cflog(file="galaxieSignIn", type="information", text="#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & deviceDays() & ' days' : ''#.");
+		cflog(file="galaxieSignIn", type="information", text=(request.galaxieLogSite ?: "") & "#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & deviceDays() & ' days' : ''#.");
 		return { "success": true, "message": "" };
 	}
 
@@ -536,7 +536,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		}
 		secret = variables.signIn.decryptText(row.Secret);
 		if (not len(secret)) {
-			cflog(file="galaxieSignIn", type="error", text="Two-step secret for user #arguments.userId# can't be read (was galaxie.ini.cfm replaced?).");
+			cflog(file="galaxieSignIn", type="error", text=(request.galaxieLogSite ?: "") & "Two-step secret for user #arguments.userId# can't be read (was galaxie.ini.cfm replaced?).");
 			return { "success": false, "paused": false, "message": "The code can't be checked on this server. Ask an administrator for help." };
 		}
 		// 10 digits: a recovery code, which works once. Otherwise a code from the app.
@@ -557,7 +557,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		if (wrong gte variables.maxWrong) {
 			queryExecute("UPDATE UserTwoStep SET WrongCount = 0, PausedUntil = :until WHERE BlogRef = :blogId AND UserRef = :userId",
 				withKeys(arguments.userId, { until = { value = dateAdd("n", variables.pauseMinutes, now()), cfsqltype = "cf_sql_timestamp" } }));
-			cflog(file="galaxieSignIn", type="warning", text="Two-step sign-in paused for 15 minutes after #variables.maxWrong# wrong codes: user #arguments.userId#, #cgi.remote_addr#.");
+			cflog(file="galaxieSignIn", type="warning", text=(request.galaxieLogSite ?: "") & "Two-step sign-in paused for 15 minutes after #variables.maxWrong# wrong codes: user #arguments.userId#, #cgi.remote_addr#.");
 			return { "success": false, "paused": true, "message": "Too many wrong codes. Please wait 15 minutes, then sign in again." };
 		}
 		queryExecute("UPDATE UserTwoStep SET WrongCount = :wrong WHERE BlogRef = :blogId AND UserRef = :userId",
@@ -649,7 +649,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		queryExecute("UPDATE UserRecoveryCode SET Used = :now WHERE UserRecoveryCodeId = :id",
 			{ now = { value = now(), cfsqltype = "cf_sql_timestamp" }, id = { value = found.UserRecoveryCodeId, cfsqltype = "cf_sql_integer" } });
 		remaining = val(queryExecute("SELECT COUNT(*) AS Total FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId AND Used IS NULL", keys(arguments.userId)).Total);
-		cflog(file="galaxieSignIn", type="warning", text="Two-step recovery code used: user #arguments.userId#, #remaining# left, #cgi.remote_addr#.");
+		cflog(file="galaxieSignIn", type="warning", text=(request.galaxieLogSite ?: "") & "Two-step recovery code used: user #arguments.userId#, #remaining# left, #cgi.remote_addr#.");
 		return true;
 	}
 

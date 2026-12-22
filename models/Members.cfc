@@ -115,7 +115,7 @@ public struct function requestSignIn(required string email, string returnUrl="" 
 	try {
 		sendSignInEmail(address, link);
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="error", text="The sign-in email couldn't be sent: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The sign-in email couldn't be sent: #cfcatch.message#");
 		result.success = false;
 		result.message = "The sign-in email couldn't be sent. Please try again later.";
 	}
@@ -175,7 +175,7 @@ public struct function completeSignIn(required string token, boolean remember="f
 		saveDetails(entity.getMemberId(), "Emailed link", { "email": valueOrEmpty(entity.getEmail()), "emailConfirmed": "yes", "signInMethod": "Emailed link" });
 		if (structKeyExists(application, "memberGroups")) {application.memberGroups.applyRules(entity.getMemberId());}
 		if (structKeyExists(application, "memberGroups")) {application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()));}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="Member details weren't saved: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "Member details weren't saved: #cfcatch.message#");}
 	// members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16).
 	try {application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" });} catch (any cfcatch) {}
 	if (arguments.remember) {
@@ -298,7 +298,7 @@ public struct function signInWithAccount(required string provider hint="google, 
 		if (structKeyExists(application, "memberGroups")) {application.memberGroups.applyRules(entity.getMemberId());}
 		// And the groups their bookings and event sign-ups give (step 7): someone who booked before they had an account gets them now.
 		if (structKeyExists(application, "memberGroups")) {application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()));}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="Member details weren't saved: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "Member details weren't saved: #cfcatch.message#");}
 	// "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
 	// kept signed in (readRememberCookie): only when they've just signed in. The emailed link's page says it itself (members.js).
 	session.galaxieMemberWelcome = true;
@@ -378,7 +378,7 @@ private struct function requestAccountLink(required string provider, required st
 	try {
 		sendAccountLinkEmail(arguments.email, signInLink(token, arguments.returnUrl), arguments.providerLabel);
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="error", text="The #arguments.providerLabel# confirm email couldn't be sent: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The #arguments.providerLabel# confirm email couldn't be sent: #cfcatch.message#");
 		return { success: false, pending: false, message: "The email couldn't be sent. Please try again later, or use the emailed link." };
 	}
 	return result;
@@ -440,7 +440,7 @@ private void function linkWaitingAccount(required string tokenHash, required num
 				ormFlush();
 			}
 		}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="A waiting account couldn't be linked: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A waiting account couldn't be linked: #cfcatch.message#");}
 }
 
 private void function copyAccountPicture(required numeric memberId, required string pictureUrl, required string providerLabel) output="false" hint="Copies a member's picture from Google or GitHub into /images/photo/member/, as if they had uploaded it, so pages never load it from them. Only their picture servers, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in." {
@@ -470,14 +470,14 @@ private void function copyAccountPicture(required numeric memberId, required str
 		mime = lCase(trim(listFirst(answer.mimeType ?: "", ";")));
 		extension = structKeyExists(types, mime) ? types[mime] : "";
 		if (left(answer.statusCode ?: "", 3) neq "200" or not len(extension) or not isBinary(answer.fileContent) or len(answer.fileContent) gt 2 * 1024 * 1024) {
-			cflog(file="galaxieMembers", type="warning", text="#arguments.providerLabel# picture not copied: #answer.statusCode ?: ''# #mime#");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.providerLabel# picture not copied: #answer.statusCode ?: ''# #mime#");
 			return;
 		}
 		tempFile = getTempDirectory() & "member-picture-" & createUUID() & "." & extension;
 		fileWrite(tempFile, answer.fileContent);
 		if (extension neq "webp" and not isImageFile(tempFile)) {
 			fileDelete(tempFile);
-			cflog(file="galaxieMembers", type="warning", text="#arguments.providerLabel# picture not copied: not a picture");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.providerLabel# picture not copied: not a picture");
 			return;
 		}
 		// The same folder, name and file permissions as a picture the member uploads in My account (ProxyController.cfc memberUploadPicture).
@@ -492,7 +492,7 @@ private void function copyAccountPicture(required numeric memberId, required str
 	} catch (any cfcatch) {
 		// Its own name, not cfcatch: on Lucee a nested script catch named cfcatch leaves no cfcatch for the line after it.
 		if (len(tempFile) and fileExists(tempFile)) {try {fileDelete(tempFile);} catch (any deleteError) {}}
-		cflog(file="galaxieMembers", type="warning", text="#arguments.providerLabel# picture not copied: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.providerLabel# picture not copied: #cfcatch.message#");
 	}
 }
 
@@ -1072,7 +1072,7 @@ public array function getLinkedAccounts(required numeric memberId) output="false
 				"lastUsed": isDate(rows.LastUsed) ? dateTimeFormat(rows.LastUsed, "yyyy-mm-dd HH:nn") : ""
 			});
 		}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="Linked accounts couldn't be read: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "Linked accounts couldn't be read: #cfcatch.message#");}
 	return result;
 }
 
@@ -1086,7 +1086,7 @@ public boolean function unlinkAccount(required string provider) output="false" h
 		blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
 		memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" },
 		provider = { value = arguments.provider, cfsqltype = "cf_sql_varchar" } });
-	cflog(file="galaxieMembers", type="information", text="Member #member.memberId# unlinked their #arguments.provider# account.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #member.memberId# unlinked their #arguments.provider# account.");
 	return true;
 }
 
@@ -1230,7 +1230,7 @@ public struct function deleteAccount(required string confirmEmail hint="The memb
 		return { success: false, message: "Type your email address exactly as it's shown to confirm." };
 	}
 	removeMember(member.memberId, member.email, arguments.stopEmails);
-	cflog(file="galaxieMembers", type="information", text="Member #member.memberId# deleted their account.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #member.memberId# deleted their account.");
 	clearRememberCookie();
 	endSession();
 	return { success: true, message: "" };
@@ -1242,7 +1242,7 @@ public boolean function adminDeleteMember(required numeric memberId, required bo
 		return false;
 	}
 	removeMember(member.memberId, member.email, arguments.stopEmails);
-	cflog(file="galaxieMembers", type="information", text="Member #member.memberId# was deleted by #session.userName ?: '?'#.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #member.memberId# was deleted by #session.userName ?: '?'#.");
 	return true;
 }
 
@@ -1559,7 +1559,7 @@ public struct function adminDeletePerson(required string email) output="false" h
 			// No PersonCard table yet: nothing to delete.
 		} catch (database cfcatch) {}
 	}
-	cflog(file="galaxieMembers", type="information", text="A person was deleted from Members by #session.userName ?: '?'#.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "A person was deleted from Members by #session.userName ?: '?'#.");
 	result.success = true;
 	return result;
 }
@@ -1645,7 +1645,7 @@ public void function linkComment(required numeric commentId, required string com
 		queryExecute("INSERT INTO CommentMember (BlogRef, CommentRef, MemberRef, Created) VALUES (:blogId, :commentId, :memberId, :now)",
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, commentId = { value = arguments.commentId, cfsqltype = "cf_sql_integer" },
 			  memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } });
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="A comment couldn't be linked to its member: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A comment couldn't be linked to its member: #cfcatch.message#");}
 }
 
 public struct function getCommentPictures(required array commentIds) output="false" hint="{ commentId: picture address } for the comments posted by a signed-in member who has a picture (and isn't blocked). One query for a whole post. An empty struct when there are none or anything goes wrong." {
@@ -1731,7 +1731,7 @@ public void function removePicture(required numeric memberId) output="false" hin
 		path = expandPath(old);
 		try {
 			if (fileExists(path)) {fileDelete(path);}
-		} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="A member's old picture file could not be deleted: #cfcatch.message#");}
+		} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A member's old picture file could not be deleted: #cfcatch.message#");}
 	}
 	queryExecute("DELETE FROM MemberPicture WHERE BlogRef = :blogId AND MemberRef = :memberId",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } });
@@ -1850,7 +1850,7 @@ public void function logSignIn(required numeric memberId, string method="Email l
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" },
 			  ip = { value = left(application.blog.getIpAddress(), 64), cfsqltype = "cf_sql_varchar" }, agent = { value = left(CGI.HTTP_USER_AGENT, 500), cfsqltype = "cf_sql_varchar" },
 			  method = { value = left(arguments.method, 30), cfsqltype = "cf_sql_varchar" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } });
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="A member sign-in could not be logged: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "A member sign-in could not be logged: #cfcatch.message#");}
 }
 
 public array function getSignInsForAdmin(numeric memberId="0" hint="One member's sign-ins, or 0 for everyone's.") output="false" hint="Member sign-ins for the grid (window 105), newest first, the last 10000: [{ MemberId, MemberName, MemberEmail, MemberPicture, IpAddress, HttpUserAgent, Method, SignedIn (yyyy-mm-dd HH:nn) }]. Keys are quoted so they keep their case in the JSON." {
@@ -1880,7 +1880,7 @@ public array function getSignInsForAdmin(numeric memberId="0" hint="One member's
 				"SignedIn": isDate(rows.Created) ? dateTimeFormat(rows.Created, "yyyy-mm-dd HH:nn") : ""
 			});
 		}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text="Member sign-ins could not be read: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "Member sign-ins could not be read: #cfcatch.message#");}
 	return list;
 }
 
@@ -1927,7 +1927,7 @@ public boolean function isTrustedCommenter(required numeric memberId) output="fa
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } });
 		return found.recordCount gt 0;
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="error", text="The Trusted Commenters list could not be read: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The Trusted Commenters list could not be read: #cfcatch.message#");
 		return false;
 	}
 }
@@ -1956,7 +1956,7 @@ public array function getTrustedCommenters() output="false" hint="The Trusted Co
 				"comments": val(rows.CommentCount)
 			});
 		}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text="The Trusted Commenters list could not be read: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "The Trusted Commenters list could not be read: #cfcatch.message#");}
 	return list;
 }
 
@@ -1990,7 +1990,7 @@ public array function findMembersToTrust(string term="") output="false" hint="Th
 				"reason": val(rows.IsActive) neq 1 ? "blocked" : (val(rows.Verified) neq 1 ? "hasn't signed in yet" : "")
 			});
 		}
-	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text="Members could not be searched for the Trusted Commenters list: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text=(request.galaxieLogSite ?: "") & "Members could not be searched for the Trusted Commenters list: #cfcatch.message#");}
 	return list;
 }
 
@@ -2014,7 +2014,7 @@ public struct function addTrustedCommenter(required numeric memberId) output="fa
 	queryExecute("INSERT INTO TrustedCommenter (BlogRef, MemberRef, Added, AddedBy) VALUES (:blogId, :memberId, :now, :addedBy)",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" },
 		  now = { value = now(), cfsqltype = "cf_sql_timestamp" }, addedBy = { value = left(session.userName ?: "", 125), cfsqltype = "cf_sql_varchar" } });
-	cflog(file="galaxieMembers", type="information", text="Member #arguments.memberId# was added to the Trusted Commenters list by #session.userName ?: '?'#.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #arguments.memberId# was added to the Trusted Commenters list by #session.userName ?: '?'#.");
 	return { success: true, message: "" };
 }
 
@@ -2022,7 +2022,7 @@ public boolean function removeTrustedCommenter(required numeric memberId) output
 	ensureTrustedTable();
 	queryExecute("DELETE FROM TrustedCommenter WHERE BlogRef = :blogId AND MemberRef = :memberId",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } });
-	cflog(file="galaxieMembers", type="information", text="Member #arguments.memberId# was taken off the Trusted Commenters list by #session.userName ?: '?'#.");
+	cflog(file="galaxieMembers", type="information", text=(request.galaxieLogSite ?: "") & "Member #arguments.memberId# was taken off the Trusted Commenters list by #session.userName ?: '?'#.");
 	return true;
 }
 
