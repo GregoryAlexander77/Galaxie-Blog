@@ -1198,7 +1198,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			memory.serverUsedMB = javaCast("int", int((runtime.totalMemory() - runtime.freeMemory()) / 1048576));
 			memory.serverMaxMB = javaCast("int", int(runtime.maxMemory() / 1048576));
 		} catch (any e) {}
-		if (isStruct(application.galaxieStartMemory ?: "") and isNumeric(application.galaxieStartMemory.mb ?: "")) {
+		// structKeyExists, not ?: : Adobe ColdFusion's ?: takes a stored 0 for "not there" (msTest, 2026-12-22).
+		if (structKeyExists(application, "galaxieStartMemory") and isStruct(application.galaxieStartMemory) and structKeyExists(application.galaxieStartMemory, "mb") and isNumeric(application.galaxieStartMemory.mb)) {
 			memory.siteStartMB = javaCast("int", application.galaxieStartMemory.mb);
 			memory.siteStartedAt = isoDate(application.galaxieStartMemory.at, true);
 		}

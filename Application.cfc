@@ -870,10 +870,17 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// Security: applicationStop() tears down the entire application for every visitor, forcing a full re-init on the next request. Only allow ?appStop=1 to trigger it when an administrator is already logged in (same application.Udf.isLoggedIn() check as above). Unlike URL.init/URL.reinit/URL.reloadOrm, this is not given an installer bypass, since nothing in the install flow ever sends this param. An anonymous request carrying the param is silently ignored.
 		if (isDefined("URL.appStop") and canReloadByUrl) {
+			/* The home page's address is read before the application stops (2026-12-22): on Lucee getBaseUrl() is empty after
+			applicationStop(), so the redirect failed ("invalid url [empty string]", a 503) and the error page wrote it down as a
+			failed start in cache/lastStartupError.txt. */
+			var homeAfterStop = getBaseUrl();
+			if (not len(homeAfterStop)) {
+				homeAfterStop = getDirectoryFromPath(cgi.script_name);
+			}
 			// Stop the application
 			applicationStop();
 			// Redirect to the home page and the application should start again
-			location(url="#getBaseUrl()#", addToken=false);
+			location(url="#homeAfterStop#", addToken=false);
 		}
 
 	}

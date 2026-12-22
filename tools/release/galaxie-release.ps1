@@ -752,6 +752,7 @@ function Test-Sites([string]$t) {
 		Write-Host ''; Write-Host "==== $($x.name) ($($x.url))" -ForegroundColor Cyan
 		if ($x.channel -eq 'hold') { Write-Host 'on hold (channel = hold): skipped'; $summary += "$($x.name): on hold, skipped"; continue }
 		$out = @(Invoke-ForSite $x @('precheck', $t)) + @(Invoke-ForSite $x @('check', $t))
+		if (@($out | Where-Object { $_ -match '^PRECHECK STOP' }).Count -gt 0) { Write-Host 'NOT OK to apply: the pre-checks above said STOP' -ForegroundColor Red }
 		$stops = @($out | Where-Object { $_ -match '^(PRECHECK )?STOP' }).Count; $warns = @($out | Where-Object { $_ -match '^PRECHECK WARN' }).Count
 		if ($stops -gt 0) { $summary += "$($x.name): STOP ($stops)"; $worst = 1 } elseif ($warns -gt 0) { $summary += "$($x.name): OK, with $warns warning(s)" } else { $summary += "$($x.name): OK" }
 	}

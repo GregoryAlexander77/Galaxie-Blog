@@ -553,6 +553,7 @@ sites_check() {   # sites_check <tag>: the pre-checks and check on every site, i
     out=$(mktemp)
     site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" < /dev/null 2>&1 | tee "$out"
     site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" < /dev/null 2>&1 | tee -a "$out"
+    grep -q '^PRECHECK STOP' "$out" && echo "NOT OK to apply: the pre-checks above said STOP"
     if grep -qE '^(STOP|PRECHECK STOP)' "$out"; then res="STOP ($(grep -cE '^(STOP|PRECHECK STOP)' "$out"))"; worst=1
     elif grep -q '^PRECHECK WARN' "$out"; then res="OK, with $(grep -c '^PRECHECK WARN' "$out") warning(s)"
     else res=OK; fi
