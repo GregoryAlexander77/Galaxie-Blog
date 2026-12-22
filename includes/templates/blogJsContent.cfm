@@ -156,6 +156,21 @@
 			createAdminInterfaceWindow(0, 'login');
 		}
 		
+		<cfsilent>
+		<!--- The Bio window's title: the blog owner's name (it always said Gregory Alexander before 5.35), looked up once per request, as
+		blogContentHtml.cfm does. --->
+		<cfscript>
+			if (not structKeyExists(request, "galaxieBlogOwnerName")) {
+				try {
+					blogOwnerRows = application.blog.users.getBlogOwner();
+					request.galaxieBlogOwnerName = arrayLen(blogOwnerRows) ? (blogOwnerRows[1]["FullName"] ?: "") : "";
+				} catch (any cfcatch) {
+					request.galaxieBlogOwnerName = "";
+				}
+			}
+			aboutOwnerTitle = len(request.galaxieBlogOwnerName) ? application.blog.t("author.about", {name: request.galaxieBlogOwnerName}) : application.blog.t("menu.biography");
+		</cfscript>
+		</cfsilent>
 		// About window -----------------------------------------------------------------------------------------------
 		function createAboutWindow(Id) {
 
@@ -166,11 +181,11 @@
 			
 			// Set the window title
 			if (Id == 1){
-				var windowTitle = "About <cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput>";
+				var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('author.about', {name: application.BlogDbObj.getBlogTitle()}))#"</cfoutput>;
 			} else if (Id == 2){
-				var windowTitle = "About Gregory Alexander";//TODO put in an owner name in the admin section.
+				var windowTitle = <cfoutput>"#encodeForJavaScript(aboutOwnerTitle)#"</cfoutput>;
 			} else if (Id == 3){
-				var windowTitle = "Download Galaxie Blog";
+				var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('pods.download'))#"</cfoutput>;
 			}
 
 			// Typically we would use a div outside of the script to attach the window to, however, since this is inside of a function call, we are going to dynamically create a div via the append js method. If we were to use a div outside of this script, lets say underneath the 'mainBlog' container, it would cause wierd problems, such as the page disappearing behind the window.
@@ -226,7 +241,7 @@
 			$(document.body).append('<div id="searchWindow"></div>');
 			$('#searchWindow').kendoWindow({
 
-				title: "Search",
+				title: <cfoutput>"#encodeForJavaScript(application.blog.t('menu.search'))#"</cfoutput>,
 				// The search window can't be set to full screen per design.
 				actions: [<cfoutput>#kendoWindowIcons#</cfoutput>],
 				modal: false,
@@ -274,7 +289,7 @@
 
 			$(document.body).append('<div id="searchResultsWindow"></div>');
 			$('#searchResultsWindow').kendoWindow({
-				title: "Search Results",
+				title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.results'))#"</cfoutput>,
 				actions: [<cfoutput>#kendoWindowIcons#</cfoutput>],
 				modal: false,
 				resizable: true,
@@ -1983,31 +1998,31 @@
 			if (uiElement == 'addComment'){
 				if (isMobile){
 					var windowHeight = '95%'
-					var windowTitle = 'Add Comment';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('form.addComment'))#"</cfoutput>;
 				} else {  
 					var windowHeight = '65%'
-					var windowTitle = 'Add Comment';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('form.addComment'))#"</cfoutput>;
 				}
 			} else if (uiElement == 'subscribe') {
 				if (isMobile){
 					var windowHeight = '60%'
-					var windowTitle = 'Subscribe';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('subscribe.button'))#"</cfoutput>;
 				} else {
 					var windowHeight = '35%'
-					var windowTitle = 'Subscribe';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('subscribe.button'))#"</cfoutput>;
 				}
 			} else if (uiElement == 'contact') {
 				if (isMobile){
 					var windowHeight = '95%'
-					var windowTitle = 'Contact';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('contact.button'))#"</cfoutput>;
 				} else {
 					var windowHeight = '65%'
-					var windowTitle = 'Contact';
+					var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('contact.button'))#"</cfoutput>;
 				}
 			}
 
 			// Typically we would use a div outside of the script to attach the window to, however, since this is inside of a function call, we are going to dynamically create a div via the append js method. If we were to use a div outside of this script, lets say underneath the 'mainBlog' container, it would cause wierd problems, such as the page disappearing behind the window.
-			if (uiElement == 'addComment' && replyTo){ var windowTitle = 'Reply'; }
+			if (uiElement == 'addComment' && replyTo){ var windowTitle = <cfoutput>"#encodeForJavaScript(application.blog.t('comments.reply'))#"</cfoutput>; }
 			$(document.body).append('<div id="addCommentWindow"></div>');
 			$('#addCommentWindow').kendoWindow({
 				title: windowTitle,
@@ -2314,7 +2329,7 @@
 			// Extract the data in the response.
 			var message = response.message;
 			// Display it.			  
-			$.when(kendo.ui.ExtAlertDialog.show({ title: "Subscribe", message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
+			$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('subscribe.button'))#"</cfoutput>, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px"}));
 		}
 	<cfif isDefined("URL.confirmSubscription") and isDefined("URL.token")>
 		// Confirm blog subscription.  -------------------------------------------------------------------------------------	

@@ -346,9 +346,9 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					See notes above the showComment function on index.cfm template for more information.  --->
 				<cftry>
 					<cfif structKeyExists(recentCommentPictures, commentId)>
-					<img src="#encodeForHtmlAttribute(recentCommentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
+					<img src="#encodeForHtmlAttribute(recentCommentPictures[commentId])#" title="#commenterFullName#" alt="#encodeForHtmlAttribute(application.blog.t('comments.picture', {name: getRecentComments[i]["CommenterFullName"]}))#" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
 					<cfelse>
-					<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+					<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#encodeForHtmlAttribute(application.blog.t('comments.gravatar', {name: getRecentComments[i]["CommenterFullName"]}))#" alt="#encodeForHtmlAttribute(application.blog.t('comments.gravatar', {name: getRecentComments[i]["CommenterFullName"]}))#" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
 					</cfif>
 					<cfcatch type="any">
 					</cfcatch>

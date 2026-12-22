@@ -58,7 +58,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 								subscribeToBlog('<cfoutput>#sideBarType#</cfoutput>');
 							} else {//..if (<cfoutput>#subscribeFormId#</cfoutput>FormValidator.validate())
 								// Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension.
-								$.when(kendo.ui.ExtAlertDialog.show({ title: "There are errors", message: "A valid email address is required. Please correct the highlighted fields and try again.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "140px" }) // or k-ext-error, k-ext-question
+								$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('form.thereAreErrors'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('form.emailRequiredFix'))#"</cfoutput>, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "140px" }) // or k-ext-error, k-ext-question
 									).done(function () {
 									// Do nothing
 								});//..$.when(kendo.ui.ExtAlertDialog.show...

@@ -108,7 +108,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									</cfscript>
 									</cfsilent>
 									<li>
-										Menu
+										<cfoutput>#application.blog.t("menu.menu")#</cfoutput>
 										<ul>
 											<!--- Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text. --->
 											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> <cfoutput>#application.blog.t("menu.top")#</cfoutput></li></cfif>
@@ -145,7 +145,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<!--- Desktop: Categories and the collections menu side by side, each hidden when it has nothing in it. --->
 									<cfif arrayLen(menuCategories)>
 									<li class="galaxieMenuSplit">
-										Categories
+										<cfoutput>#application.blog.t("menu.categories")#</cfoutput>
 										<ul>
 											<cfloop array="#menuCategories#" index="menuCategory"><li><a href="<cfoutput>#menuCategory.link#</cfoutput>"><cfoutput>#menuCategory.name#</cfoutput></a></li></cfloop>
 										</ul>
@@ -189,7 +189,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 								<cfelseif arrayLen(menuCategories)>
 									<!--- Phones with only one of the two: show it on its own, under its own name. --->
 									<li>
-										Categories
+										<cfoutput>#application.blog.t("menu.categories")#</cfoutput>
 										<ul>
 											<cfloop array="#menuCategories#" index="menuCategory"><li><a href="<cfoutput>#menuCategory.link#</cfoutput>"><cfoutput>#menuCategory.name#</cfoutput></a></li></cfloop>
 										</ul>
@@ -203,7 +203,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									</li>
 								</cfif>
 									<li>
-										About
+										<cfoutput>#application.blog.t("menu.about")#</cfoutput>
 										<ul>
 											<li><a href="javascript:createAboutWindow(1);"><cfoutput>#application.blog.t("menu.aboutBlog")#</cfoutput></a></li>
 											<li><a href="javascript:createAboutWindow(2);"><cfoutput>#application.blog.t("menu.biography")#</cfoutput></a></li>
@@ -214,7 +214,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<!--- Only show the theme menu when a theme has not yet been selected. Once a theme has been selected, that becomes the only available theme. Also, the themes are not shown on mobile clients --->
 									<cfif not selectedTheme and not session.isMobile>
 									<li>
-										Themes 
+										<cfoutput>#application.blog.t("menu.themes")#</cfoutput>
 										<ul>
 											<cfloop from="1" to="#arrayLen(themeNames)#" index="i"><cfoutput><li><a href="#application.baseUrl#/?theme=#themeNames[i]['ThemeAlias']#" rel="nofollow">#themeNames[i]['ThemeName']#</a></li></cfoutput></cfloop>
 										</ul>

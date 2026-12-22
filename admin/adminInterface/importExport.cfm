@@ -22,7 +22,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<div><div class="importPanel">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">Downloads your posts, pages, categories, tags and comments, with the pictures they use, as one .zip file. Keep it somewhere safe, or import it below on another Galaxie Blog to move your blog to a new server or database. It can take a minute on a big blog.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Downloads your posts, pages, categories, tags and comments, with the pictures they use, as one .zip file. It also has the blog's languages and your own wording for its text. Keep it somewhere safe, or import it below on another Galaxie Blog to move your blog to a new server or database. It can take a minute on a big blog.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Backup:</td>

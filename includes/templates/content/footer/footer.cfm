@@ -55,11 +55,11 @@ Note: the following logic should not be cached as each theme may return a differ
 			<!--- No picture at all when the footer logo is switched off (Site Wizard, 2026-10-21). --->
 			<cfif len(footerImage)><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("footer.logo"))#</cfoutput>"/></a></cfif>
 			<!--- Shown only to a logged-in admin. The footer is cached as HTML for every visitor, so this stays hidden here and index.cfm reveals it after the cached footer when an admin is logged in. --->
-			<p id="footerCustomizeHint" hidden>You can replace this footer with your own in the administrative site: Themes, then Composite Footer.</p>
+			<p id="footerCustomizeHint" hidden><cfoutput>#application.blog.t("footer.customizeHint")#</cfoutput></p>
 		</cfif>
 			<h2 style="font-size:14pt"><cfoutput>#application.blog.t("footer.version")#</cfoutput></h2>
 			<p>
-				<cfoutput>#replace(application.blog.t("footer.poweredBy", {version: application.blog.getVersionName() & " " & application.blog.getVersionDate(), theme: getTheme[1]["Theme"]}), "{galaxie}", '<a href="https://galaxieblog.org/">Galaxie Blog</a>')#</cfoutput><br/>
+				<cfoutput>#replace(application.blog.t("footer.poweredBy", {version: application.blog.getVersionName() & " " & application.blog.getVersionDateText(), theme: getTheme[1]["Theme"]}), "{galaxie}", '<a href="https://galaxieblog.org/">Galaxie Blog</a>')#</cfoutput><br/>
 				&copy; <cfoutput>#dateFormat(now(), 'yyyy')# #encodeForHtml(application.BlogDbObj.getBlogTitle())#</cfoutput>
 				<!--- Privacy (2026-10-31, Privacy.cfc): the privacy page on every blog, and "Privacy choices", which the consent banner's
 				script shows only when the banner is in use (this footer is a saved page part, the same for every visitor). --->

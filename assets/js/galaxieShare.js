@@ -41,6 +41,9 @@
 		document.body.removeChild(area);
 	}
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
+	function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+
 	function canShareNatively(url) {
 		try { return !!(navigator.share && (!navigator.canShare || navigator.canShare({ url: url }))); } catch (e) { return false; }
 	}
@@ -61,7 +64,7 @@
 	function openMastodon(box, url, title) {
 		var input = box.querySelector(".galaxieShareServer");
 		var server = cleanServer(input ? input.value : "");
-		if (!server) { said(box, "Type your Mastodon server, like mastodon.social."); if (input) { input.focus(); } return; }
+		if (!server) { said(box, tx("js.typeMastodon", {}, "Type your Mastodon server, like mastodon.social.")); if (input) { input.focus(); } return; }
 		try { localStorage.setItem("galaxieMastodonServer", server); } catch (e) {}
 		window.open("https://" + server + "/share?text=" + encodeURIComponent(title + " " + url), "_blank", "noopener");
 	}
@@ -77,14 +80,14 @@
 			if (!button || !box.contains(button)) { return; }
 			var kind = button.getAttribute("data-share");
 			if (kind === "copy") {
-				copy(box, url, "The link is copied.");
+				copy(box, url, tx("js.linkCopied", {}, "The link is copied."));
 			} else if (kind === "native") {
 				nativeShare(box, url, title);
 			} else if (kind === "instagram") {
 				if (canShareNatively(url) && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
 					nativeShare(box, url, title);
 				} else {
-					copy(box, url, "Instagram can't take a link from a web page, so the link is copied. Paste it in a story's link sticker or your bio.");
+					copy(box, url, tx("js.instagramCopied", {}, "Instagram can't take a link from a web page, so the link is copied. Paste it in a story's link sticker or your bio."));
 				}
 			} else if (kind === "mastodon") {
 				var open = !mastodon.classList.contains("open");

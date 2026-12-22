@@ -37,13 +37,23 @@
 		document.head.appendChild(style);
 	}
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
+	function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+	function likedByLine(list, others) {
+		var all = list.join(", ");
+		if (others > 0) { return tx("comments.likedByOthers", { names: all, count: others }, "Liked by " + all + " and " + others + (others === 1 ? " other" : " others")); }
+		if (list.length > 1) {
+			var first = list.slice(0, -1).join(", "), last = list[list.length - 1];
+			all = tx("comments.namesAnd", { names: first, last: last }, first + " and " + last);
+		}
+		return tx("comments.likedBy", { names: all }, "Liked by " + all);
+	}
+
 	function likedByText(names, others) {
 		var list = names.slice(0, shown);
 		others = others + Math.max(0, names.length - shown);
 		if (!list.length) { return ""; }
-		if (others > 0) { return "Liked by " + list.join(", ") + " and " + others + (others === 1 ? " other" : " others"); }
-		if (list.length === 1) { return "Liked by " + list[0]; }
-		return "Liked by " + list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+		return likedByLine(list, others);
 	}
 
 	function likedBy(box) {
@@ -74,7 +84,7 @@
 			var line = likedBy(box);
 			var text = likedByText(names, others);
 			line.textContent = text;
-			line.title = names.length > shown ? "Liked by " + names.join(", ") + (others ? " and " + others + (others === 1 ? " other" : " others") : "") : "";
+			line.title = names.length > shown ? (others ? likedByLine(names, others) : tx("comments.likedBy", { names: names.join(", ") }, "Liked by " + names.join(", "))) : "";
 			line.hidden = !text;
 		}
 	}

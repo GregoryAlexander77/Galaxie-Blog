@@ -46,7 +46,7 @@
 	} else {
 		searched = false;
 	}
-	title = "Search Results";
+	title = application.blog.t("search.results");
 	// Instantiate the StringUtils cfc. We are going to remove the post data using the removeTag and getTextFromBody methods.
 	StringUtilsObj = createObject("component", application.stringUtilsComponentPath);
 	// Also instantate the JSoup object. This will also be used to remove any HTML using the jsoupConvertHtmlToText method

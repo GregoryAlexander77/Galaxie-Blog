@@ -538,7 +538,9 @@ demo), and Kendo loaded from another folder - those keep loading it the old way.
 is still loading has to wait for $(document).ready. --->
 <cfset deferKendoScript = not kendoCommercial and kendoJsFile eq "kendo.galaxie.public.min">
 </cfsilent>
-<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>#kendoCommercialJsFile#<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script>
+<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>#kendoCommercialJsFile#<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script><cfset kendoLanguage = application.blog.getKendoLanguage(kendoSourceLocation)><cfloop array="#kendoLanguage.files#" index="kendoLanguageFile">
+<script type="text/javascript" src="#kendoLanguageFile#"<cfif deferKendoScript> defer</cfif>></script></cfloop><cfif len(kendoLanguage.culture)>
+<script>jQuery(function () { if (window.kendo) { kendo.culture("#encodeForJavaScript(kendoLanguage.culture)#"); } });</script></cfif>
 <!-- Kendo before 2020 hides input.k-checkbox and input.k-radio and draws them on a label beside them; see galaxieLegacyKendoInputs in blogContentCss.cfm. -->
 <script type="text/javascript">
 	<!--- Once the page is read: Kendo may be deferred (see above). --->

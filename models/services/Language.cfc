@@ -300,6 +300,16 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		return result;
 	}
 
+	public string function getRegionCode(required string language) output="false" hint="The language with its region (fr -> fr-FR, from the file's own _regions), as Kendo names its language files." {
+		var code = resolveLanguage(arguments.language);
+		var regions = "";
+		if (listLen(code, "-") gt 1) {
+			return code;
+		}
+		regions = structKeyExists(variables.text, code) and structKeyExists(variables.text[code], "_regions") ? variables.text[code]["_regions"] : "";
+		return code & "-" & uCase(len(trim(regions)) ? trim(listFirst(regions)) : code);
+	}
+
 	public string function getDirection(string language = "") output="false" hint="rtl or ltr, for the page's dir attribute." {
 		var code = resolveLanguage(arguments.language);
 		var base = listFirst(code, "-");

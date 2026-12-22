@@ -50,7 +50,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 					<cfloop array="#personLinks#" index="thisLink"><a href="#encodeForHtmlAttribute(thisLink.url)#" target="_blank" rel="noopener" aria-label="#thisLink.label#" title="#thisLink.label#" class="k-button" style="margin: 0 6px 6px 0;"><i class="#thisLink.icon#" aria-hidden="true"></i></a></cfloop>
 				</p>
 				</cfif>
-				<cfif len(personCard.postsUrl)><p><a href="#encodeForHtmlAttribute(personCard.postsUrl)#">See all posts by #encodeForHtml(personCard.name)#</a></p></cfif>
+				<cfif len(personCard.postsUrl)><p><a href="#encodeForHtmlAttribute(personCard.postsUrl)#">#encodeForHtml(application.blog.t("person.seePosts", {name: personCard.name}))#</a></p></cfif>
 			</td>
 		</tr>
 		<cfif len(personCard.biography)>
@@ -115,7 +115,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 			if (!message) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('form.enterMessage'))#"</cfoutput>); $("#personMessage").focus(); return; }
 			if (useCaptcha && !$.trim($("#personCaptchaText").val())) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('person.enterCaptcha'))#"</cfoutput>); $("#personCaptchaText").focus(); return; }
 			$("#personMessageSend").prop("disabled", true);
-			status("Sending...");
+			status(<cfoutput>"#encodeForJavaScript(application.blog.t('person.sending'))#"</cfoutput>);
 			jQuery.ajax({
 				type: "post",
 				url: proxyUrl + "/Members.cfc?method=sendPersonMessage",
@@ -125,7 +125,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 				$("#personMessageSend").prop("disabled", false);
 				if (response && response.success) {
 					$("#personMessageForm").hide();
-					$("#personMessageDone").text("Your message was sent to " + personName + ".").show();
+					$("#personMessageDone").text(<cfoutput>"#encodeForJavaScript(application.blog.t('person.sent', {name: personCard.name}))#"</cfoutput>).show();
 				} else {
 					status(((response && response.errors) || [<cfoutput>"#encodeForJavaScript(application.blog.t('person.notSent'))#"</cfoutput>]).join(" "));
 					if (response && response.validCaptcha === false) { personLoadCaptcha(); }

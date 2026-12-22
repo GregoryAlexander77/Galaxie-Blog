@@ -79,6 +79,9 @@
 		return "galaxie64:" + btoa(unescape(encodeURIComponent(s || ""))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 	}
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
+	function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+
 	function say(title, message) {
 		if (window.kendo && kendo.ui && kendo.ui.ExtAlertDialog) {
 			kendo.ui.ExtAlertDialog.show({ title: title, message: $("<div/>").text(message).html(), icon: "k-ext-information" });
@@ -100,7 +103,7 @@
 		var narrow = window.innerWidth < 700;
 		$(document.body).append('<div id="editCommentWindow"></div>');
 		$("#editCommentWindow").kendoWindow({
-			title: "Edit Comment",
+			title: tx("comments.editTitle", {}, "Edit Comment"),
 			actions: ["Close"],
 			modal: false,
 			resizable: !narrow,
@@ -119,7 +122,7 @@
 		if (!cell || cell.querySelector(".galaxieCommentEdited")) { return; }
 		var mark = document.createElement("span");
 		mark.className = "galaxieCommentEdited";
-		mark.textContent = "edited";
+		mark.textContent = tx("comments.edited", {}, "edited");
 		if (edited) { mark.title = "Edited " + edited; }
 		// The header ends with a stray </p>, which the browser turns into an empty paragraph: the mark goes in front of it.
 		var after = cell.querySelector("p");
@@ -136,7 +139,7 @@
 		var buttons = [document.getElementById("editCommentSave"), document.getElementById("editCommentApprove")];
 		function disable(on) { buttons.forEach(function (button) { if (button) { button.disabled = on; } }); }
 		var text = box ? box.value : "";
-		if (!$.trim(text)) { say("Your comment is empty", "Type your comment, or close this window to keep it as it was."); return; }
+		if (!$.trim(text)) { say(tx("comments.emptyTitle", {}, "Your comment is empty"), tx("comments.empty", {}, "Type your comment, or close this window to keep it as it was.")); return; }
 		disable(true);
 		var body = new URLSearchParams({ commentId: commentId, comment: pack(text) });
 		body.append(admin ? "csrfToken" : "csrf", csrf ? csrf.value : "");
@@ -146,7 +149,7 @@
 			.then(function (answer) {
 				if (typeof answer === "string") { try { answer = JSON.parse(answer); } catch (e) { answer = null; } }
 				if (!answer || !answer.success) {
-					say("Your change wasn't saved", (answer && answer.message) || "Your change couldn't be saved. Please try again.");
+					say(tx("comments.notSavedTitle", {}, "Your change wasn't saved"), (answer && answer.message) || tx("comments.notSaved", {}, "Your change couldn't be saved. Please try again."));
 					return;
 				}
 				var div = document.querySelector('.galaxieCommentText[data-comment-id="' + commentId + '"]');
@@ -155,7 +158,7 @@
 						div.textContent = "";
 						var note = document.createElement("p");
 						note.innerHTML = "<em></em>";
-						note.firstChild.textContent = "Your change is saved. Your comment is waiting for approval and shows again once it's approved.";
+						note.firstChild.textContent = tx("comments.savedWaiting", {}, "Your change is saved. Your comment is waiting for approval and shows again once it's approved.");
 						div.appendChild(note);
 					}
 					var edit = document.querySelector('.galaxieCommentEditLink[data-comment-id="' + commentId + '"]');
@@ -169,7 +172,7 @@
 				closeWindow();
 				if (afterSave) { try { afterSave(answer); } catch (e) {} }
 			})
-			.catch(function () { say("Your change wasn't saved", "Your change couldn't be saved. Please try again."); })
+			.catch(function () { say(tx("comments.notSavedTitle", {}, "Your change wasn't saved"), tx("comments.notSaved", {}, "Your change couldn't be saved. Please try again.")); })
 			.then(function () { disable(false); });
 	}
 

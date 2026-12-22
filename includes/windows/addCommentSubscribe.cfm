@@ -342,7 +342,7 @@ This section has been completely redesigned by Gregory --->
 									setTimeout(function() {
 										if (getCapthchaValidated() == 'no'){
 											<!--- Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension. --->
-											$.when(kendo.ui.ExtAlertDialog.show({ title: "The text did not match", message: "We have reloaded a new captcha image. If you're having issues with the captcha text, click on the 'new captcha' button to and enter the new text.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px" }) // or k-ext-error, k-ext-question
+											$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('form.captchaMismatchTitle'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('form.captchaMismatchHelp'))#"</cfoutput>, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px" }) // or k-ext-error, k-ext-question
 												).done(function () {
 												<!--- Do nothing --->
 											});//..$.when(kendo.ui.ExtAlertDialog.show...
@@ -393,7 +393,7 @@ This section has been completely redesigned by Gregory --->
 		<!--- Reload the datasource that populates data in the Kendo template. This will essentially grab the data from the server and populate the captcha hash reference and image again. --->
 		captchaTextDs.read();
 		<!--- Open the plese wait window. Note: the ExtWaitDialog's are mine and not a part of the Kendo official library. I designed them as I prefer my own dialog design over Kendo's dialog offerings. --->
-		$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Please wait while the data loads.", icon: "k-ext-information" }));
+		$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('form.loading'))#"</cfoutput>, icon: "k-ext-information" }));
 		<!--- Use a quick set timeout in order for the data to load. --->
 		setTimeout(function() {
 			<!--- Close the wait window that was launched in the calling function. --->
@@ -406,8 +406,8 @@ This section has been completely redesigned by Gregory --->
 	function addCommentReset(){
 		<!--- Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension. --->
 		 $.when(kendo.ui.ExtYesNoDialog.show({ // Alert the user and ask them if they want to refresh the grid
-			title: "Are you sure that you want to cancel?",
-			message: "You will lose any data that you entered.",
+			title: <cfoutput>"#encodeForJavaScript(application.blog.t('form.cancelSure'))#"</cfoutput>,
+			message: <cfoutput>"#encodeForJavaScript(application.blog.t('form.cancelLoses'))#"</cfoutput>,
 			icon: "k-ext-warning",
 		 	width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", 
 			height: "215px"

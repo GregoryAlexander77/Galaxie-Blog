@@ -198,7 +198,7 @@ JavaScript the link still goes to their posts or website. --->
 		$("#personCardWindow").remove();
 		$(document.body).append('<div id="personCardWindow"></div>');
 		$("#personCardWindow").kendoWindow({
-			title: name || "About",
+			title: name || <cfoutput>"#encodeForJavaScript(application.blog.t('menu.about'))#"</cfoutput>,
 			actions: ["Close"],
 			modal: false,
 			resizable: <cfif session.isMobile>false<cfelse>true</cfif>,

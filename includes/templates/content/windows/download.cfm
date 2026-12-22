@@ -48,48 +48,65 @@ Note: the following logic should not be cached as each theme may return a differ
 	</cfscript><!---<cfif kendoTheme contains 'material'>--->
 	</cfsilent>
 
-	<h2>License</h2>
-	<p>Galaxie Blog, and its associated software, is governed by the <a href="https://www.apache.org/licenses/LICENSE-2.0.html">Apache 2.0 license</a>. 
-	Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.</p>
-			
-	<h2>Getting the software</h2>
+	<cfsilent>
+	<!--- The words are in lang/<code>/public.json (5.35), the links and code names here. --->
+	<cfscript>
+		downloadLinks = {
+			license: '<a href="https://www.apache.org/licenses/LICENSE-2.0.html">' & application.blog.t("download.apache") & '</a>',
+			repository: '<a title="' & encodeForHtmlAttribute(application.blog.t("download.repository")) & '" href="https://github.com/gregoryalexander77/Galaxie-Blog" target="_blank" rel="noopener">' & application.blog.t("download.repository") & '</a>',
+			orm: '<a href="https://www.ortussolutions.com/products/orm-extension">Ortus ORM Extension</a>',
+			article: '<a href="https://www.gregoryalexander.com/blog/2026/10/18/coldfusions-october-update-quietly-stopped-my-scheduled-tasks">ColdFusion''s October Update Quietly Stopped My Scheduled Tasks</a>',
+			media3: '<a href="https://www.media3.net">Media3.net</a>',
+			vivio: '<a href="https://viviotech.net/">VivioTech</a>',
+			root: '<a href="http://yourdomain.com/">http://yourdomain.com/</a>',
+			folder: '<a href="http://yourdomain.com/blog/">http://yourdomain.com/blog/</a>',
+			docs: '<a href="https://galaxieblog.org/installing-galaxie-blog-466">Installing Galaxie Blog</a>',
+			contact: '<a href="https://www.gregoryalexander.com/blog/">' & application.blog.t("download.contactWord") & '</a>'
+		};
+	</cfscript>
+	</cfsilent>
+	<h2><cfoutput>#application.blog.t("download.license")#</cfoutput></h2>
+	<p><cfoutput>#application.blog.t("download.licenseGoverned", {license: downloadLinks.license})#</cfoutput>
+	<cfoutput>#application.blog.t("download.licenseTerms")#</cfoutput></p>
+
+	<h2><cfoutput>#application.blog.t("download.getting")#</cfoutput></h2>
 	<ol>
-		<li>Galaxie Blog can be downloaded from the <a title="Galaxie Blog Git Hub Repository" href="https://github.com/gregoryalexander77/Galaxie-Blog" target="_blank" rel="noopener">Galaxie Blog Git Hub Repository</a>.</li>
+		<li><cfoutput>#application.blog.t("download.from", {link: downloadLinks.repository})#</cfoutput></li>
 	</ol>
-		
+
 	<button type="button" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput> width:auto; white-space:nowrap;">
-		<i class="fab fa-github" style="color:whitesmoke"></i>&nbsp;&nbsp;<a href="https://github.com/GregoryAlexander77/Galaxie-Blog" style="color:whitesmoke">Github Project</a>
+		<i class="fab fa-github" style="color:whitesmoke"></i>&nbsp;&nbsp;<a href="https://github.com/GregoryAlexander77/Galaxie-Blog" style="color:whitesmoke"><cfoutput>#application.blog.t("download.githubProject")#</cfoutput></a>
 	</button>
 
-	<h2>Prerequisites</h2>
+	<h2><cfoutput>#application.blog.t("download.prerequisites")#</cfoutput></h2>
 	<ol>
-		<li>You must have ColdFusion or Lucee installed on the web server.
+		<li><cfoutput>#application.blog.t("download.needEngine")#</cfoutput>
 			<ul>
 				<li>&nbsp;<strong>Lucee</strong>
 					<ul>
-						<li>Galaxie Blog has been tested using Lucee 6.0.3.1 through <span>Lucee 7.1. Due to ORM issues, Galaxie Blog does not work with versions below 6.0.</span></li>
-						<li><span>You must have the following packages installed: <a href="https://www.ortussolutions.com/products/orm-extension">Ortus ORM Extension</a> 6.0+, Image Extension 2.0+, EHCache 2.0+, Mail, and the extensions for the database of your choice.&nbsp;</span></li>
+						<li><cfoutput>#application.blog.t("download.luceeTested")#</cfoutput></li>
+						<li><cfoutput>#application.blog.t("download.luceePackages", {orm: downloadLinks.orm})#</cfoutput></li>
 					</ul>
 				</li>
 				<li><strong>ColdFusion</strong>
 					<ul>
-						<li>Galaxie Blog has been tested on ColdFusion 2016, 2018, 2021, 2023, and 2025.</li>
-						<li>If you use ColdFusion 2023 Update 26, ColdFusion 2025 Update 14, or later, and your blog's domain points to the server itself (for example, in the server's hosts file), read <a href="https://www.gregoryalexander.com/blog/2026/10/18/coldfusions-october-update-quietly-stopped-my-scheduled-tasks">ColdFusion's October Update Quietly Stopped My Scheduled Tasks</a>. The new outbound network policy can block the blog's scheduled posts and booking reminders.</li>
-						<li>The blog may theoretically support any ColdFusion edition starting from ColdFusion 9; however, your mileage may vary.</li>
-						<li>The following packages must be installed: Cacheing, Feed, Image, Mail, ODBC, ORM, and the extensions for the database of your choice.</li>
+						<li><cfoutput>#application.blog.t("download.cfTested")#</cfoutput></li>
+						<li><cfoutput>#application.blog.t("download.cfUpdate", {article: downloadLinks.article})#</cfoutput></li>
+						<li><cfoutput>#application.blog.t("download.cfAny")#</cfoutput></li>
+						<li><cfoutput>#application.blog.t("download.cfPackages")#</cfoutput></li>
 					</ul>
 				</li>
-				<li>We have successfully tested using Apache, TomCat, and IIS. We also have successfully tested both Lucee and Adobe ColdFusion with CommandBox.<br><br></li>
+				<li><cfoutput>#application.blog.t("download.webServers")#</cfoutput><br><br></li>
 			</ul>
 		</li>
-		<li>Hosting: many ISPs offer ColdFusion and Lucee Hosting. I use <a href="https://www.media3.net">Media3.net</a> for Adobe ColdFusion and <a href="https://viviotech.net/">VivioTech</a> with Lucee, which are terrific! Search the web for ColdFusion or Lucee hosting to find out more.<br><br></li>
-		<li>Once downloaded, upload the content to your desired location on a web server. If you are uploading the blog folder, change the folder name as desired.<br>
+		<li><cfoutput>#application.blog.t("download.hosting", {media3: downloadLinks.media3, vivio: downloadLinks.vivio})#</cfoutput><br><br></li>
+		<li><cfoutput>#application.blog.t("download.upload")#</cfoutput><br>
 			<ul>
-				<li>You can install the contents in the root or a folder in your server's root directory.</li>
-				<li>You can use the root or a subfolder. I have tested the blog in the root ('/'), '/blog', and '/galaxie' folders.<br><br></li>
+				<li><cfoutput>#application.blog.t("download.uploadWhere")#</cfoutput></li>
+				<li><cfoutput>#application.blog.t("download.uploadTested")#</cfoutput><br><br></li>
 			</ul>
 		</li>
-		<li><span>You must have a database that is accessible to the web server. The blog supports one of the following databases. I have tested it using Microsoft SQL Server, MySQL, and MariaDB:</span><br><br>
+		<li><span><cfoutput>#application.blog.t("download.needDatabase")#</cfoutput></span><br><br>
 			<ul>
 				<li>Microsoft SQL Server</li>
 				<li>MySQL</li>
@@ -97,46 +114,47 @@ Note: the following logic should not be cached as each theme may return a differ
 				<li>PostgreSQL<br><br></li>
 			</ul>
 		</li>
-		<li>Create the database.<br><br>
+		<li><cfoutput>#application.blog.t("download.createDatabase")#</cfoutput><br><br>
 			<ul>
-				<li>Create a new, empty database for the blog. The installer will not install into a database that already contains a blog, so it can never overwrite an existing one.<br><br></li>
+				<li><cfoutput>#application.blog.t("download.createDatabaseHow")#</cfoutput><br><br></li>
 			</ul>
 		</li>
-		<li>Create the Blogs ColdFusion DSN.
+		<li><cfoutput>#application.blog.t("download.createDsn")#</cfoutput>
 			<ol>
-				<li>The installer asks for the name of the DSN and saves it in the galaxie.ini.cfm file, on ColdFusion and on <strong>Lucee</strong>. The DSN can have any name, but it must exist in the ColdFusion or Lucee administrator before you run the installer. Each blog should have its own DSN and database if more than one blog is installed on a server.</li>
-				<li>As a precaution, set the maximum connections setting to&nbsp; a value that is less than the database max connections if you're using&nbsp; <strong>Lucee </strong>and one of the flavors of MySql</li>
+				<li><cfoutput>#application.blog.t("download.dsnName", {lucee: "<strong>Lucee</strong>"})#</cfoutput></li>
+				<li><cfoutput>#application.blog.t("download.dsnConnections", {lucee: "<strong>Lucee</strong>"})#</cfoutput></li>
 			</ol>
 		</li>
 	</ol>
 	<hr>
-	<h2 id="mcetoc_1htggj0er4"><a id="woff"></a>Enable Woff and Woff2 Font Support on the Webserver</h2>
-	<p>Galaxie Blog uses web fonts for typography and needs web font mime types set up on the web server. Most modern web servers already support these web font mime types, but you may need to set up the following mime types on some servers. Certain textual elements will not be displayed if the server does not support these mime types.&nbsp;</p>
+	<h2 id="mcetoc_1htggj0er4"><a id="woff"></a><cfoutput>#application.blog.t("download.woff")#</cfoutput></h2>
+	<p><cfoutput>#application.blog.t("download.woffWhy")#</cfoutput></p>
 	<ol>
-		<li>.woff (use font/woff as the mime type).</li>
-		<li>.woff2 (use font/woff2 as the mime type).</li>
+		<li><cfoutput>#application.blog.t("download.woffType", {extension: ".woff", type: "font/woff"})#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.woffType", {extension: ".woff2", type: "font/woff2"})#</cfoutput></li>
 	</ol>
 	<hr>
-	<h2 id="mcetoc_1htggj0er5"><strong><a id="install"></a></strong>Installing the Software</h2>
-	<p>Galaxie Blog is simple to install and uses a built-in multi-step installer. However, a few manual steps are required after uploading the software to your web server.</p>
+	<h2 id="mcetoc_1htggj0er5"><strong><a id="install"></a></strong><cfoutput>#application.blog.t("download.installing")#</cfoutput></h2>
+	<p><cfoutput>#application.blog.t("download.installSimple")#</cfoutput></p>
 	<ol>
-		<li>Migrate to the URL of your uploaded blog, and the blog should automatically open the installer.
+		<li><cfoutput>#application.blog.t("download.installOpen")#</cfoutput>
 			<ul>
-				<li>For example, if you uploaded the files to the root directory, go to <a href="http://yourdomain.com/">http://yourdomain.com/</a>.</li>
-				<li>If you uploaded to a blog directory in your root, go to <a href="http://yourdomain.com/blog/">http://yourdomain.com/blog/</a>, etc.</li>
+				<li><cfoutput>#application.blog.t("download.installRoot", {url: downloadLinks.root})#</cfoutput></li>
+				<li><cfoutput>#application.blog.t("download.installFolder", {url: downloadLinks.folder})#</cfoutput></li>
 			</ul>
 		</li>
-		<li>The installer will guide you and ask you to enter your URL, blog name, and other information.&nbsp;</li>
-		<li>The installer is a four-step process. Each screen may provide information and ask you to hit the next button or have multiple questions. It should not take more than five minutes to complete.</li>
-		<li>Be sure to write down your chosen username and password. You will need to retain this information. Galaxie Blog does not keep passwords&mdash;they are hashed using the strongest publicly available encryption process and cannot be recovered.</li>
-		<li>Once you are done, the installer will automatically create the database and import the needed data. The final step may take a while for the software to install. If you receive a time-out error, refresh the browser, and the installation should continue.</li>
-		<li>Once installed, your new blog should have a 'No Entries' message on the front page. However, you will not see any blog posts until you create them using the administrative site at /admin.</li>
-		<li>The first thing to do after signing in: open Blog Settings and fill in the Blog Email Address. The installer leaves it empty, and the blog sends no email until it is filled in. If you leave the Mail Server empty, the blog uses the mail server set in the ColdFusion or Lucee administrator.</li>
+		<li><cfoutput>#application.blog.t("download.installGuide")#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.installSteps")#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.installPassword")#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.installDone")#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.installNoEntries")#</cfoutput></li>
+		<li><cfoutput>#application.blog.t("download.installEmail")#</cfoutput></li>
 	</ol>
-	<p>For the complete instructions, see <a href="https://galaxieblog.org/installing-galaxie-blog-466">Installing Galaxie Blog</a> in the Galaxie Blog documentation.</p>
-	<p>If you have any issues, don't hesitate to <a href="https://www.gregoryalexander.com/blog/">contact </a>me.</p>
+	<p><cfoutput>#application.blog.t("download.complete", {link: downloadLinks.docs})#</cfoutput></p>
+	<p><cfoutput>#application.blog.t("download.issues", {contact: downloadLinks.contact})#</cfoutput></p>
 
-	<p>Copyright <cfoutput>#year(now())#</cfoutput> Gregory Alexander</p>
+	<!--- The year as text (a space after it), so it isn't written as a number (2 026). --->
+	<p><cfoutput>#application.blog.t("download.copyright", {year: toString(year(now())) & " ", name: "Gregory Alexander"})#</cfoutput></p>
 
-	<p>Version <cfoutput>#application.blog.getVersion()#</cfoutput>.</p>
+	<p><cfoutput>#application.blog.t("download.version", {version: application.blog.getVersion()})#</cfoutput></p>
 </cfif>

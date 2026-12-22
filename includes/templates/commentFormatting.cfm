@@ -20,6 +20,35 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 	if (not reFind("^[a-z0-9_-]+$", commentEditorSkin) or not fileExists(expandPath(application.baseUrl & "/assets/libs/tinymce/skins/ui/" & commentEditorSkin & "/skin.min.css"))) {
 		commentEditorSkin = darkTheme ? "oxide-dark" : "oxide";
 	}
+	// The editor's own words (5.35), from the language files, given to TinyMCE as its language: it ships in English only. Only the
+	// ones that differ from TinyMCE's English, so an English page gets nothing extra.
+	commentEditorText = "";
+	commentEditorWords = [
+		["Bold", "editor.bold"],
+		["Italic", "editor.italic"],
+		["Code (a few words)", "editor.code"],
+		["Insert/edit link", "editor.link"],
+		["Insert/Edit Link", "editor.link"],
+		["Insert/edit code sample", "editor.codeSample"],
+		["Insert/Edit Code Sample", "editor.codeSample"],
+		["Bullet list", "editor.bullets"],
+		["Numbered list", "editor.numbers"],
+		["Blockquote", "editor.quote"],
+		["Text to display", "editor.linkText"],
+		["Code view", "editor.codeView"],
+		["Language", "language.switcher"],
+		["Rich Text Area", "editor.areaTitle"],
+		["Rich Text Area. Press ALT-0 for help.", "editor.area"],
+		["Save", "form.save"],
+		["Cancel", "form.cancel"],
+		["Close", "form.close"]
+	];
+	for (commentEditorWord in commentEditorWords) {
+		commentEditorSaid = application.blog.t(commentEditorWord[2]);
+		if (lCase(commentEditorSaid) neq lCase(commentEditorWord[1])) {
+			commentEditorText = listAppend(commentEditorText, "'" & encodeForJavaScript(commentEditorWord[1]) & "': '" & encodeForJavaScript(commentEditorSaid) & "'");
+		}
+	}
 </cfscript>
 </cfsilent>
 <script>
@@ -115,8 +144,10 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 			<!--- The window is made again each time it opens; the editor from the last time is gone with it. --->
 			var old = tinymce.get('galaxieCommentEditor');
 			if (old) { old.remove(); }
+			<cfif len(commentEditorText)><cfoutput>tinymce.addI18n('#encodeForJavaScript(application.blog.getPageLanguage())#', { #commentEditorText# });</cfoutput></cfif>
 			tinymce.init({
 				target: holder[0],
+				<cfif len(commentEditorText)>language: '<cfoutput>#encodeForJavaScript(application.blog.getPageLanguage())#</cfoutput>',</cfif>
 				base_url: BASE + '/assets/libs/tinymce',
 				suffix: '.min',
 				<!--- Plugins, skins and icons with the file's date in their addresses (2026-12-02, see head.cfm). --->

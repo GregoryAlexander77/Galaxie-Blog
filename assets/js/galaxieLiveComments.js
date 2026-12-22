@@ -77,7 +77,7 @@
 							tr.classList.add("galaxieCommentNew");
 							if (tr.nextElementSibling) { tr.nextElementSibling.classList.add("galaxieCommentNew"); }
 							var cell = tr.querySelector("td");
-							if (cell) { var badge = document.createElement("span"); badge.className = "galaxieCommentNewBadge"; badge.textContent = "New"; cell.appendChild(badge); }
+							if (cell) { var badge = document.createElement("span"); badge.className = "galaxieCommentNewBadge"; badge.textContent = tx("comments.newBadge", {}, "New"); cell.appendChild(badge); }
 						});
 					}
 					Array.prototype.forEach.call(document.querySelectorAll('.galaxieCommentCount[data-post-id="' + postId + '"]'), function (el) {

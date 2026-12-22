@@ -199,6 +199,37 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.versionDate;
 	}
 
+	public string function getVersionDateText() output="false" hint="The version's month and year in the page's language (December 2026, décembre 2026), for the footer." {
+		var monthNumber = listFindNoCase("January,February,March,April,May,June,July,August,September,October,November,December", listFirst(getVersionDate(), " "));
+		var yearNumber = val(listLast(getVersionDate(), " "));
+		// Anything but a month and a year is shown as it is.
+		if (not monthNumber or listLen(getVersionDate(), " ") neq 2 or yearNumber lt 2000) {
+			return getVersionDate();
+		}
+		return formatPageMonthYear(createDate(yearNumber, monthNumber, 1));
+	}
+
+	public struct function getKendoLanguage(required string kendoFolder hint="The Kendo folder's address, with its last slash.") output="false" hint="Kendo's own files for the page's language, when the page isn't in the blog's main language and the blog's Kendo folder has them (Kendo Professional does; the Kendo Core that comes with Galaxie doesn't): { culture: 'fr-FR', files: [addresses] }. The calendar, the pager and the windows' buttons take their words from them." {
+		var result = { "culture": "", "files": [] };
+		var culture = "";
+		var cultureFile = "";
+		var messagesFile = "";
+		if (not len(getPageLanguageCode()) or left(arguments.kendoFolder, 4) eq "http") {
+			return result;
+		}
+		culture = getLanguage().getRegionCode(getPageLanguageCode());
+		cultureFile = arguments.kendoFolder & "js/cultures/kendo.culture." & culture & ".min.js";
+		messagesFile = arguments.kendoFolder & "js/messages/kendo.messages." & culture & ".min.js";
+		if (fileExists(expandPath(cultureFile))) {
+			result.culture = culture;
+			arrayAppend(result.files, cultureFile);
+		}
+		if (fileExists(expandPath(messagesFile))) {
+			arrayAppend(result.files, messagesFile);
+		}
+		return result;
+	}
+
 	// Get the server offset value. This is used when the server is not in the same time zone as the user.
 	public function getOffsetTime(required numeric serverTimeZoneOffset, required date date) output="false" {
 		// Add or subtract the date with the server time zone offset value.

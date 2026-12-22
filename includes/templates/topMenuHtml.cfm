@@ -16,7 +16,7 @@
 			headerFollow = [];
 		}
 	</cfscript>
-	<cfsavecontent variable="headerFollowHtml"><cfif arrayLen(headerFollow)><ul class="galaxieHeaderFollow" aria-label="Follow"><cfloop array="#headerFollow#" index="headerProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(headerProfile.url)#" target="_blank" rel="me noopener"<cfif structKeyExists(headerProfile, "color")> style="background-color: ###headerProfile.color#"</cfif> title="#encodeForHtmlAttribute(headerProfile.label)#" aria-label="#encodeForHtmlAttribute(headerProfile.label)#"><i class="#headerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul></cfif></cfsavecontent>
+	<cfsavecontent variable="headerFollowHtml"><cfif arrayLen(headerFollow)><ul class="galaxieHeaderFollow" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t('pods.follow'))#</cfoutput>"><cfloop array="#headerFollow#" index="headerProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(headerProfile.url)#" target="_blank" rel="me noopener"<cfif structKeyExists(headerProfile, "color")> style="background-color: ###headerProfile.color#"</cfif> title="#encodeForHtmlAttribute(headerProfile.label)#" aria-label="#encodeForHtmlAttribute(headerProfile.label)#"><i class="#headerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul></cfif></cfsavecontent>
 	</cfsilent>
 	<header>
 	<!--- This container will be displayed when the user scrolls down past the header. It is intended to allow for navigation when the user is down the page.--->

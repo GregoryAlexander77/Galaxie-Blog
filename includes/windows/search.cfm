@@ -63,7 +63,7 @@
 			postSearchTerm();
 		} else {//..if (addCommentFormValidator.validate()) {
 			<!--- Note: this is a custom library that I am using. The ExtAlertDialog is not a part of Kendo but an extension. --->
-			$.when(kendo.ui.ExtAlertDialog.show({ title: "There are errors", message: "A search term is required. Please correct the highlighted fields and try again.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "140px" }) // or k-ext-error, k-ext-question
+			$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('form.thereAreErrors'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('search.termRequiredFix'))#"</cfoutput>, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "140px" }) // or k-ext-error, k-ext-question
 				).done(function () {
 				<!--- Do nothing --->
 			});//..$.when(kendo.ui.ExtAlertDialog.show...
@@ -112,7 +112,7 @@
 					<!--- Trigger by the input name and set up the logic that must be enforced. Note: you can make the logic as long as you want, but I typically apply a new rule for every discreet thing that I want to enforce in order to specify a unique message. The choice is up to you. --->
 					if (input.is("[id='siteSearchField']") && $.trim(input.val()).length < 3 ){
 						<!--- Display an error on the page. The input.attr should be 'data-' + name of custom rule + 'Required-msg'. This will embed the custom message in the data-required-msg field on the form when there are errors. You can spedify as many rules as you want to on the form in order to show several messages at once. Remember that the data attributes that are dash separated become camel cased when retrieved using jQuery. For example, the string 'data-commenterNameRequired-msg' will be inserted into the following attribute: 'data-required-msg'. I am not sure why the rule name is inserted into this data-attr, but it is, and can be confusing at first. --->
-						input.attr("data-searchTermRequired-msg", "A search term is required.");
+						input.attr("data-searchTermRequired-msg", <cfoutput>"#encodeForJavaScript(application.blog.t('search.termRequired'))#"</cfoutput>);
 						<!--- Focus on the current element --->
 						$( "#siteSearchField" ).focus();
 						<!--- Abort processing the next rule. --->

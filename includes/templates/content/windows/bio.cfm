@@ -34,7 +34,7 @@ Note: the following logic should not be cached as each theme may return a differ
 		<tr>
 			<td width="150">
 				<!--- Only when there is a picture (2026-11-08, owner): with none, this drew a broken image with its alt text cut off by the round frame. --->
-				<cfif len(authorData[1]['ProfilePicture'] ?: '')><img src="<cfoutput>#authorData[1]['ProfilePicture']#</cfoutput>" title="<cfoutput>#authorData[1]['FullName']#</cfoutput>'s' Profile" alt="<cfoutput>#authorData[1]['FullName']#</cfoutput>'s' Profile" border="0" class="avatar avatar-64 photo" height="135" width="135" align="left" style="padding: 10px"></cfif>
+				<cfif len(authorData[1]['ProfilePicture'] ?: '')><img src="<cfoutput>#authorData[1]['ProfilePicture']#</cfoutput>" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t('author.profile', {name: authorData[1]['FullName']}))#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t('author.profile', {name: authorData[1]['FullName']}))#</cfoutput>" border="0" class="avatar avatar-64 photo" height="135" width="135" align="left" style="padding: 10px"></cfif>
 			</td>
 			<td>
 				<div class="author-bio k-content flexItem">

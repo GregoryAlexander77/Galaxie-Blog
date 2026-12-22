@@ -455,7 +455,7 @@
 							<cfelse>
 								<a href="#postLink#" aria-label="#title#" class="k-content">#title#</a> 
 							</cfif>
-							<cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i></cfif>
+							<cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t('cards.announcement'))#</cfoutput>"></i></cfif>
 							</h1>
 							<cfsilent><!--- Debugging: currentRow(i): #i# arrayLen(getPost): #arrayLen(getPost)# postId: #postId#<br/>---></cfsilent>
 						<cfif session.isMobile>
@@ -469,7 +469,7 @@
 							</cfif><!---<cfif isPageMode()>--->
 							<p class="postAuthor">
 								<span class="info">
-									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)>by <a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
+									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)>#application.blog.t("cards.by")# <a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
 									<!--- Loop through the categories array. --->
 									<cfloop from="1" to="#arrayLen(getCategories)#" index="i">
 										<cfsilent>
@@ -542,7 +542,7 @@
 							</table>
 							<p class="postAuthor">
 								<span class="info">
-									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)><cfif len(authorPicture)><a href="#encodeForHtmlAttribute(authorPictureHref)#" class="authorPictureLink" title="#encodeForHtmlAttribute(application.blog.t('author.about', {name: len(displayName) ? displayName : fullName}))#"><img src="#encodeForHtmlAttribute(authorPicture)#" alt="" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a><span class="authorBy">by </span><cfelse>by </cfif><a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
+									<cfif len(fullName) and not (isBoolean(postIsPage) and postIsPage)><cfif len(authorPicture)><a href="#encodeForHtmlAttribute(authorPictureHref)#" class="authorPictureLink" title="#encodeForHtmlAttribute(application.blog.t('author.about', {name: len(displayName) ? displayName : fullName}))#"><img src="#encodeForHtmlAttribute(authorPicture)#" alt="" class="authorPicture authorPictureCard" width="32" height="32" loading="lazy"></a><span class="authorBy">#application.blog.t("cards.by")# </span><cfelse>#application.blog.t("cards.by")# </cfif><a href="#userLink#" aria-label="#userLink#" class="k-content galaxiePersonLink" data-person="user:#userId#"><cfif len(displayName)>#displayName#<cfelse>#fullName#</cfif></a></cfif>
 								</span>
 							</p>							
 						</cfif><!---<cfif session.isMobile>--->
@@ -680,8 +680,8 @@
 										}
 
 										<!--- Use the button (the circle) and not just the small icon inside of it. Both buttons are also reachable with the keyboard. --->
-										$likeButton.attr({ role: 'button', tabindex: 0, 'aria-label': 'Like this post' });
-										$dislikeButton.attr({ role: 'button', tabindex: 0, 'aria-label': 'Dislike this post' });
+										$likeButton.attr({ role: 'button', tabindex: 0, 'aria-label': <cfoutput>"#encodeForJavaScript(application.blog.t('post.like'))#"</cfoutput> });
+										$dislikeButton.attr({ role: 'button', tabindex: 0, 'aria-label': <cfoutput>"#encodeForJavaScript(application.blog.t('post.dislike'))#"</cfoutput> });
 										$likeButton.on('click', function() { react('like'); });
 										$dislikeButton.on('click', function() { react('dislike'); });
 										$rating.on('keydown', '[role=button]', function(e) {

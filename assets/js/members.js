@@ -102,9 +102,12 @@ var galaxieMembers = (function($) {
 
 	// ---------------------------------------------------------------------------------------------------------- menu
 
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them.
+	function tx(key, values, english) { return window.galaxieT && window.galaxieText && window.galaxieText[key] != null ? window.galaxieT(key, values) : english; }
+
 	function menuText() {
-		if (!state.signedIn) { return "Sign in"; }
-		return state.member.name ? state.member.name : "My account";
+		if (!state.signedIn) { return tx("js.signIn", {}, "Sign in"); }
+		return state.member.name ? state.member.name : tx("js.myAccount", {}, "My account");
 	}
 
 	// The member's initials for the menu circle: the first letters of the first and last words of their name ("Jane Smith" is
