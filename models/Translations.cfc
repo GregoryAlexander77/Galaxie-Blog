@@ -175,6 +175,7 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		var group = "";
 		var row = "";
 		var mainCode = getMain().code;
+		var order = {};
 		if (isStruct(kept) and dateDiff("n", kept.at, now()) lt 10) {
 			return kept.list;
 		}
@@ -206,9 +207,16 @@ component displayName="Translations" output="false" hint="Translated posts and p
 				title: row["Title"] ?: ""
 			});
 		}
-		// The main language first, then the blog's language order.
+		// The main language first, then the blog's language order. The order is worked out before the sort, so the comparison is plain.
+		order = {};
+		for (row in loadLanguages()) {
+			order[row.code] = structCount(order) + 1;
+		}
+		for (row in result) {
+			row.sortKey = order[row.language] ?: 999;
+		}
 		arraySort(result, function(a, b) {
-			return orderOf(a.language) - orderOf(b.language);
+			return a.sortKey - b.sortKey;
 		});
 		variables.siblingsKept[key] = { at: now(), list: result };
 		if (structCount(variables.siblingsKept) gt 2000) {
@@ -263,12 +271,14 @@ component displayName="Translations" output="false" hint="Translated posts and p
 			if (listFindNoCase(skip, prop.name) or (structKeyExists(prop, "fieldtype") and listFindNoCase("id,one-to-many,many-to-many", prop.fieldtype))) {
 				continue;
 			}
-			if (not structKeyExists(original, "get" & prop.name) or not structKeyExists(copy, "set" & prop.name)) {
-				continue;
-			}
-			value = invoke(original, "get" & prop.name);
-			if (not isNull(value)) {
-				invoke(copy, "set" & prop.name, [value]);
+			// The ORM's own getters and setters: called by name, so a property added to Post later is copied too.
+			try {
+				value = invoke(original, "get" & prop.name);
+				if (not isNull(value)) {
+					invoke(copy, "set" & prop.name, [value]);
+				}
+			} catch (any cfcatch) {
+				// A property without a setter (setter="false") is left to its default.
 			}
 		}
 		copy.setPostUuid(createUUID());
@@ -364,17 +374,6 @@ component displayName="Translations" output="false" hint="Translated posts and p
 			variables.languagesKept = result;
 		}
 		return result;
-	}
-
-	private numeric function orderOf(required string code) output="false" {
-		var all = loadLanguages();
-		var i = 0;
-		for (i = 1; i le arrayLen(all); i++) {
-			if (all[i].code eq arguments.code) {
-				return i;
-			}
-		}
-		return 999;
 	}
 
 	private boolean function isTrue(required any value) output="false" {

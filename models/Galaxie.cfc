@@ -470,17 +470,31 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, in the page's language) and window.galaxieT(key, values), which works as t() does." {
-		var words = getLanguage().getTextFor(getPageLanguage(), "js.,comments.");
+		var pageLanguage = getPageLanguage();
+		var words = "";
 		var key = "";
 		var json = [];
+		var script = "";
+		// The same for every page in a language, so it is made once per language and kept (the text files are read once too).
+		if (not structKeyExists(variables, "pageTextScriptKept")) {
+			variables.pageTextScriptKept = {};
+		}
+		if (structKeyExists(variables.pageTextScriptKept, pageLanguage)) {
+			return variables.pageTextScriptKept[pageLanguage];
+		}
+		words = getLanguage().getTextFor(pageLanguage, "js.,comments.");
 		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
 		for (key in words) {
 			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));
 		}
-		return '<script>window.galaxieText={' & arrayToList(json, ",") & '};'
+		script = '<script>window.galaxieText={' & arrayToList(json, ",") & '};'
 			& 'window.galaxieT=function(k,v){var e=window.galaxieText[k];v=v||{};if(e==null){return k;}'
 			& 'if(typeof e==="object"){var n=Number(v.count);e=(n===0&&e.zero!=null)?e.zero:(e[new Intl.PluralRules(document.documentElement.lang||"en").select(n)]||e.other||e.one||"");}'
 			& 'return String(e).replace(/\{(\w+)\}/g,function(m,x){return v[x]!=null?v[x]:m;});};</script>';
+		if (structCount(variables.pageTextScriptKept) lt 100) {
+			variables.pageTextScriptKept[pageLanguage] = script;
+		}
+		return script;
 	}
 
 	private string function jsText(required string value) output="false" {
@@ -2802,6 +2816,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		structDelete(variables, "tagAliasCache");
 		structDelete(variables, "collectionAliasCache");
 		structDelete(variables, "blogTimeZoneIdCache");
+		structDelete(variables, "pageTextScriptKept");
 		if (structKeyExists(variables, "translationsObj")) {
 			variables.translationsObj.forget();
 		}
