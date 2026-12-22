@@ -85,7 +85,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 	}
 
-	private void function notify(required string what, required string title, required string message) output="false" hint="An admin notification of kind release (Visitors.cfc adminActivity, even though an admin caused it). Never throws." {
+	private void function sendReleaseNotice(required string what, required string title, required string message) output="false" hint="An admin notification of kind release (Visitors.cfc adminActivity, even though an admin caused it). Never throws." {
 		try {
 			application.blog.visitors.adminActivity({ "kind": "release", "what": arguments.what, "title": arguments.title, "message": arguments.message, "name": session.userName ?: "" }, true);
 		} catch (any notifyError) {
@@ -100,7 +100,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 		application.releaseQuickNoticed = until;
 		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "quick mode on until #until#");
-		notify("quickOn", "Quick mode is on", "Until " & until & " the next update can be approved without a code or passkey. It turns itself off after one use.");
+		sendReleaseNotice("quickOn", "Quick mode is on", "Until " & until & " the next update can be approved without a code or passkey. It turns itself off after one use.");
 	}
 
 	private void function useRelaxed() output="false" hint="Quick mode is good for one approval: this value of releaseApprovalRelaxedUntil is ignored from now on." {
@@ -303,7 +303,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		} else if (arguments.decision eq "approved") {
 			twoStep().forgetFresh("release");
 		}
-		notify(arguments.decision,
+		sendReleaseNotice(arguments.decision,
 			arguments.decision eq "approved" ? (req.action eq "rollback" ? "Rollback approved" : "Update approved") : (req.action eq "rollback" ? "Rollback cancelled" : "Update cancelled"),
 			(session.userName ?: "Someone") & " " & arguments.decision & " the " & (req.action eq "rollback" ? "rollback" : "update") & " from " & req.from & " to " & req.to & "."
 				& (quick ? " Quick mode was used (no code or passkey), and it is off now." : ""));
@@ -318,7 +318,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		if (arguments.on) {
 			fileWrite(variables.holdFile, ";<cfabort>" & chr(10) & "[release]" & chr(10) & "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10) & "at=" & utcText(utcNow()) & chr(10), "utf-8");
 			cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# hold on");
-			notify("holdOn", "Updates are on hold", (session.userName ?: "Someone") & " held updates. The updater refuses to apply anything until the hold is lifted.");
+			sendReleaseNotice("holdOn", "Updates are on hold", (session.userName ?: "Someone") & " held updates. The updater refuses to apply anything until the hold is lifted.");
 			return { "success": true, "message": "Updates are on hold. The updater refuses to apply anything until you lift the hold. A rollback still works." };
 		}
 		quick = relaxed();
@@ -332,7 +332,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 			useRelaxed();
 		}
 		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# hold off#quick ? ' (quick mode, now used)' : ''#");
-		notify("holdOff", "The hold is lifted", (session.userName ?: "Someone") & " lifted the hold on updates." & (quick ? " Quick mode was used (no code or passkey), and it is off now." : ""));
+		sendReleaseNotice("holdOff", "The hold is lifted", (session.userName ?: "Someone") & " lifted the hold on updates." & (quick ? " Quick mode was used (no code or passkey), and it is off now." : ""));
 		return { "success": true, "message": "The hold is lifted." };
 	}
 
