@@ -85,7 +85,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 							<cfelse>
 								<ul id="<cfoutput>#menuDivName#</cfoutput>" class="topMenu">
 									<li class="toggleSidebarPanelButton">
-										<a href="javascript:toggleSideBarPanel(<cfoutput>#layerNumber#</cfoutput>)" aria-label="Menu"><span class="fa fa-bars"></span></a>
+										<a href="javascript:toggleSideBarPanel(<cfoutput>#layerNumber#</cfoutput>)" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("menu.menu"))#</cfoutput>"><span class="fa fa-bars"></span></a>
 									</li>
 									<cfsilent>
 									<!--- 2026-10-10 (4.8): the owner's own Menu links, the categories that have posts, and the collections marked
@@ -111,7 +111,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 										Menu
 										<ul>
 											<!--- Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text. --->
-											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> Top</li></cfif>
+											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> <cfoutput>#application.blog.t("menu.top")#</cfoutput></li></cfif>
 											<!--- The blog's root address, not /index.cfm (2026-12-06): its canonical is the root, and Lighthouse marks /index.cfm down for that. ---><li><a href="<cfoutput>#reReplaceNoCase(application.siteUrl, "/index\.cfm$", "/")#</cfoutput>"><cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput></a></li>
 										<cfif arrayLen(menuLinks)>
 											<cfloop array="#menuLinks#" index="menuLink">
@@ -124,8 +124,8 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 											<!--- Only when the blog can send email (2026-10-27): the contact window emails the message, and a new blog without
 											mail settings hung, then lost it (blog.cfc mailIsSetUp). --->
 											<cfif menuFollow.place eq "menu"><cfoutput>#menuFollowHtml#</cfoutput></cfif>
-											<cfif application.blog.mailIsSetUp()><li><a href="javascript:createAddCommentSubscribeWindow('', 'contact', <cfoutput>#session.isMobile#</cfoutput>);">Contact</a></li></cfif>
-											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToBottom();"><span class="fa fa-arrow-circle-down"></span> Bottom</li></cfif>
+											<cfif application.blog.mailIsSetUp()><li><a href="javascript:createAddCommentSubscribeWindow('', 'contact', <cfoutput>#session.isMobile#</cfoutput>);"><cfoutput>#application.blog.t("menu.contact")#</cfoutput></a></li></cfif>
+											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToBottom();"><span class="fa fa-arrow-circle-down"></span> <cfoutput>#application.blog.t("menu.bottom")#</cfoutput></li></cfif>
 										</ul>
 									</li>
 								<cfif not session.isMobile and menuLabels.combined and arrayLen(menuCategories) and arrayLen(menuCollections)>
@@ -134,7 +134,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<li>
 										<cfoutput>#encodeForHtml(menuLabels.mobile)#</cfoutput>
 										<ul>
-											<li class="k-state-disabled">Categories</li>
+											<li class="k-state-disabled"><cfoutput>#application.blog.t("menu.categories")#</cfoutput></li>
 											<cfloop array="#menuCategories#" index="menuCategory"><li><a href="<cfoutput>#menuCategory.link#</cfoutput>"><cfoutput>#menuCategory.name#</cfoutput></a></li></cfloop>
 											<li class="k-separator"></li>
 											<li class="k-state-disabled"><cfoutput>#encodeForHtml(menuLabels.collections)#</cfoutput></li>
@@ -165,7 +165,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<li class="galaxieMenuCombined" style="display: none;">
 										<cfoutput>#encodeForHtml(menuLabels.mobile)#</cfoutput>
 										<ul>
-											<li class="k-state-disabled">Categories</li>
+											<li class="k-state-disabled"><cfoutput>#application.blog.t("menu.categories")#</cfoutput></li>
 											<cfloop array="#menuCategories#" index="menuCategory"><li><a href="<cfoutput>#menuCategory.link#</cfoutput>"><cfoutput>#menuCategory.name#</cfoutput></a></li></cfloop>
 											<li class="k-separator"></li>
 											<li class="k-state-disabled"><cfoutput>#encodeForHtml(menuLabels.collections)#</cfoutput></li>
@@ -179,7 +179,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<li>
 										<cfoutput>#encodeForHtml(menuLabels.mobile)#</cfoutput>
 										<ul>
-											<li class="k-state-disabled">Categories</li>
+											<li class="k-state-disabled"><cfoutput>#application.blog.t("menu.categories")#</cfoutput></li>
 											<cfloop array="#menuCategories#" index="menuCategory"><li><a href="<cfoutput>#menuCategory.link#</cfoutput>"><cfoutput>#menuCategory.name#</cfoutput></a></li></cfloop>
 											<li class="k-separator"></li>
 											<li class="k-state-disabled"><cfoutput>#encodeForHtml(menuLabels.collections)#</cfoutput></li>
@@ -205,9 +205,9 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<li>
 										About
 										<ul>
-											<li><a href="javascript:createAboutWindow(1);">About this Blog</a></li>
-											<li><a href="javascript:createAboutWindow(2);">Biography</a></li>
-											<li><a href="javascript:createAboutWindow(3);">Download</a></li>
+											<li><a href="javascript:createAboutWindow(1);"><cfoutput>#application.blog.t("menu.aboutBlog")#</cfoutput></a></li>
+											<li><a href="javascript:createAboutWindow(2);"><cfoutput>#application.blog.t("menu.biography")#</cfoutput></a></li>
+											<li><a href="javascript:createAboutWindow(3);"><cfoutput>#application.blog.t("menu.download")#</cfoutput></a></li>
 											<cfif menuFollow.place eq "about"><cfoutput>#menuFollowHtml#</cfoutput></cfif>
 										</ul>
 									</li>
@@ -227,7 +227,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 									<!--- The same for everyone (2026-10-28): this menu is cached for all visitors, so a signed-in administrator's
 									Administration / Log out menu is added by tailEndScripts.cfm, outside the cache. It used to be decided here, and
 									showed only when an administrator happened to be the one whose visit made the cached menu. --->
-									<a href="<cfoutput>#application.baseUrl#/admin/</cfoutput>" aria-label="Sign in or administration"><span class="k-icon k-i-user"></span></a>
+									<a href="<cfoutput>#application.baseUrl#/admin/</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("menu.signIn"))#</cfoutput>"><span class="k-icon k-i-user"></span></a>
 									</li>
 									</cfif>
 									<li class="siteSearchButton">
@@ -249,7 +249,7 @@ neither. The icons at the right side of the header are in topMenuHtml.cfm (2026-
 											}
 										</cfscript>
 										</cfsilent>
-										<a href="javascript:createSearchWindow();" aria-label="Search"><span class="fa fa-search" style="font-size:<cfoutput>#searchAndMenuFontSize#</cfoutput>"></span></a>
+										<a href="javascript:createSearchWindow();" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("menu.search"))#</cfoutput>"><span class="fa fa-search" style="font-size:<cfoutput>#searchAndMenuFontSize#</cfoutput>"></span></a>
 									</li>
 								</ul>
 							</cfif><!---<cfif displayContentOutputData>--->

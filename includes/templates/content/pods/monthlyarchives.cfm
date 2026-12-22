@@ -43,7 +43,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 <cfelse>
 	<table align="center" class="k-content fixedPodTable" width="100%" cellpadding="0" cellspacing="0">
 	<cfif not arrayLen(getMonthlyArchives)>
-		<tr><td>There are no Monthly Archives.</td></tr>
+		<tr><td><cfoutput>#application.blog.t("pods.noMonthlyArchives")#</cfoutput></td></tr>
 	</cfif>
 	<!--- Loop through the month archives ORM object. --->
 	<cfloop from="1" to="#arrayLen(getMonthlyArchives)#" index="i">

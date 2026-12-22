@@ -282,7 +282,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 			<cfif not arrayLen(getRecentComments)>
 				<tr>
 					<td class="k-content">
-					<cfoutput>There are no recent comments.</cfoutput>
+					<cfoutput>#application.blog.t("pods.noRecentComments")#</cfoutput>
 					</td>
 				</tr>
 			</cfif><!---<cfif not getComments.recordCount>--->
@@ -356,7 +356,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<a href="#commentLink#" aria-label="#commentLink#" style="display: block; padding-top: 10px; padding-bottom: 2px;<cfif darkTheme> color:whitesmoke</cfif>">#commentPostTitle#:</a>
 					<!--- Who wrote it and when (11-06, owner), in Kendo's subtitle style (owner; k-form-hint takes the table's text size here, see blogContentCss). A plain date, not "2 hours ago": this pod is cached,
 					and a relative time would go stale. The year shows once it isn't this year. --->
-					<span class="recentCommentByline k-card-subtitle" style="display: block;"><cfif len(commenterFullName)>#commenterFullName#</cfif><cfif isDate(commentDatePosted)><cfif len(commenterFullName)> &middot; </cfif><time datetime="#dateFormat(commentDatePosted, 'yyyy-mm-dd')#">#dateFormat(commentDatePosted, year(commentDatePosted) eq year(now()) ? 'mmm d' : 'mmm d, yyyy')#</time></cfif></span>
+					<span class="recentCommentByline k-card-subtitle" style="display: block;"><cfif len(commenterFullName)>#commenterFullName#</cfif><cfif isDate(commentDatePosted)><cfif len(commenterFullName)> &middot; </cfif><time datetime="#dateFormat(commentDatePosted, 'yyyy-mm-dd')#">#application.blog.formatPageShortDate(commentDatePosted)#</time></cfif></span>
 					<!--- The theme's own text color (2026-11-16, owner): it was set to black (or whitesmoke on a dark theme) here. --->
 					<span style="display: block; padding-bottom: 10px;">#formattedComment#</span>
 				</td>

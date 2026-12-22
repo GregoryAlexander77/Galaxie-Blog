@@ -176,7 +176,7 @@
 						<cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif>
 					</a>
 					<hr class="k-card-separator" />
-					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a><cfif len(trim(getPost[i]["ReadAccess"] ?: ""))><i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h2>
+					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("cards.announcement"))#</cfoutput>"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a><cfif len(trim(getPost[i]["ReadAccess"] ?: ""))><i class="fa-solid fa-lock" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("cards.forMembers"))#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("cards.forMembers"))#</cfoutput>" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h2>
 					<!--- The author and date are at the bottom of the card now (2026-11-19, owner): cardFooterHtml below. A page has none,
 					so it keeps the line here and its Read More button. --->
 					<cfif not len(cardFooterHtml)><hr class="k-card-separator" /></cfif>
@@ -187,7 +187,7 @@
 				<cfoutput>#cardFooterHtml#</cfoutput>
 				<cfelse>
 				<span class="k-card-action">
-					<span class="k-button k-primary" onClick="window.open('<cfoutput>#postUrl#</cfoutput>')">Read More...</span>
+					<span class="k-button k-primary" onClick="window.open('<cfoutput>#postUrl#</cfoutput>')"><cfoutput>#application.blog.t("cards.readMore")#</cfoutput></span>
 				</span>
 				</cfif>
 			</div><!---<div class="k-card" style="width: 31%;">--->

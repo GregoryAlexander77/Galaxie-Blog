@@ -76,8 +76,8 @@
 <body>
 <div class="box">
 	<h1>#pending ? "Check your email" : "You couldn't be signed in"#</h1>
-	<p>#encodeForHtml(len(message) ? message : "Something went wrong. Please try again.")#</p>
-	<p><a href="#encodeForHtmlAttribute(returnUrl)#">Go back to the site</a></p>
+	<p>#encodeForHtml(len(message) ? message : application.blog.t("member.somethingWrong"))#</p>
+	<p><a href="#encodeForHtmlAttribute(returnUrl)#">#application.blog.t("member.backToSite")#</a></p>
 </div>
 </body>
 </html></cfoutput>

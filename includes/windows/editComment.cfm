@@ -15,13 +15,13 @@
 	param name="URL.commentId" default="";
 	param name="URL.mode" default="member";
 	editAdmin = URL.mode eq "admin";
-	editState = { "ok": false, "message": "That comment wasn't found." };
+	editState = { "ok": false, "message": application.blog.t("editComment.notFound") };
 	if (isNumeric(URL.commentId)) {
 		try {
 			commentEditsObj = createObject("component", application.modelsComponentPath & ".CommentEdits").init();
 			editState = editAdmin ? commentEditsObj.getAdminComment(val(URL.commentId)) : commentEditsObj.getMemberComment(val(URL.commentId));
 		} catch (any cfcatch) {
-			editState = { "ok": false, "message": "This comment can't be changed right now. Please try again later." };
+			editState = { "ok": false, "message": application.blog.t("editComment.unavailable") };
 			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "editComment.cfm: #cfcatch.message#");
 		}
 	}
@@ -49,7 +49,7 @@
 			(admin/index.cfm ?open=comment). --->
 			<button type="button" class="k-button k-primary" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close(); if (typeof createAdminInterfaceWindow === 'function') { createAdminInterfaceWindow(2, #val(URL.commentId)#); } else { window.open('#encodeForJavaScript(application.baseUrl)#/admin/index.cfm?open=comment&commentId=#val(URL.commentId)#', '_blank'); }">Open the comment window</button>
 		</cfif>
-		<button type="button" class="k-button" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">Close</button>
+		<button type="button" class="k-button" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">#application.blog.t("form.close")#</button>
 	</div>
 	</cfoutput>
 <cfelse>
@@ -62,21 +62,21 @@
 			Fix a typo, a code block or a link.
 			<cfif editState.waiting>This comment is waiting for approval, so visitors can't see it yet. Save keeps it waiting.<cfelse>Saving doesn't change whether it's on the post.</cfif>
 		<cfelse>
-			You can change this comment for #editMinutesLeft eq 1 ? "1 more minute" : editMinutesLeft & " more minutes"#. It will say "edited".
-			<cfif editModerated>After you save, it is hidden until the site owner approves it again.</cfif>
+			#application.blog.t("editComment.minutesLeft", {count: editMinutesLeft})#
+			<cfif editModerated>#application.blog.t("editComment.moderated")#</cfif>
 		</cfif>
 		</p>
-		<label for="comments">Comment:</label>
+		<label for="comments">#application.blog.t("form.comment")#</label>
 		<textarea name="comments" id="comments" rows="5" cols="25" data-start-html="#encodeForHtmlAttribute(editHtml)#" style="height: #textAreaHeight#; width: 95%; font-family: Arial, 'Lucida Grande', 'DejaVu Sans', Verdana, sans-serif;">#encodeForHtml(editText)#</textarea>
 	</cfoutput>
 		<cfinclude template="../templates/commentFormatting.cfm">
 	<cfoutput>
 		<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
-			<button type="button" id="editCommentSave" class="k-button k-primary" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#);">Save</button>
+			<button type="button" id="editCommentSave" class="k-button k-primary" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#);">#application.blog.t("form.save")#</button>
 			<cfif editAdmin and editState.waiting>
 			<button type="button" id="editCommentApprove" class="k-button" style="min-width: 125px;" title="Save the comment and show it on the post" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#, true);">Save and Approve</button>
 			</cfif>
-			<button type="button" class="k-button" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">Cancel</button>
+			<button type="button" class="k-button" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">#application.blog.t("form.cancel")#</button>
 		</div>
 	</form>
 	</cfoutput>

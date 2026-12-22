@@ -74,9 +74,9 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					Enter your email address to subscribe to this blog.
 					<form id="#subscribeFormId#Form" name="#subscribeFormId#Form" action="#chr(35)#" method="post" data-role="validator">
 						<!--- Note that this forms type is 'email'. This is an HTML5 attribute and it will automatically be validated. --->
-						<input type="email" id="#subscribeFormId#" name="#subscribeFormId#" value="" class="k-textbox" data-member-fill="email" aria-label="Enter your email address" required validationMessage="Email is required" data-email-msg="Email is not valid" />
+						<input type="email" id="#subscribeFormId#" name="#subscribeFormId#" value="" class="k-textbox" data-member-fill="email" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmailAddress"))#</cfoutput>" required validationMessage="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.emailRequired"))#</cfoutput>" data-email-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.emailInvalid"))#</cfoutput>" />
 						<br/>
-						<input type="button" id="#subscribeFormId#Submit" name="#subscribeFormId#Submit" value="Subscribe" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput>">
+						<input type="button" id="#subscribeFormId#Submit" name="#subscribeFormId#Submit" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("subscribe.button"))#</cfoutput>" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput>">
 					</form>
 					</cfoutput>
 				</cfif>
@@ -102,9 +102,9 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 							.subscribeFeedsTitle { margin: 14px 0 0; }
 						</style>
 						<cfoutput>
-						<div class="subscribeFeedsTitle">Or follow a feed in your feed reader:</div>
+						<div class="subscribeFeedsTitle"><cfoutput>#application.blog.t("subscribe.feedsTitle")#</cfoutput></div>
 						<ul class="subscribeFeeds">
-							<li><a href="#replaceList(reReplace(application.blogHostUrl, '/+$', '') & '/rss.cfm?mode=full', '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i>Every post</a></li>
+							<li><a href="#replaceList(reReplace(application.blogHostUrl, '/+$', '') & '/rss.cfm?mode=full', '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i><cfoutput>#application.blog.t("subscribe.everyPost")#</cfoutput></a></li>
 							<cfloop array="#subscribeFeeds#" index="subscribeFeed">
 							<li><a href="#replaceList(subscribeFeed.url, '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" title="#encodeForHtml(subscribeFeed.title)#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i>#encodeForHtml(subscribeFeed.name)#</a></li>
 							</cfloop>

@@ -77,7 +77,7 @@
 		var startRow = $( "#startRow" ).val();
 
 		<!--- Open the plese wait window. Note: the ExtWaitDialog's are mine and not a part of the Kendo official library. I designed them as I prefer my own dialog design over Kendo's dialog offerings. --->
-		$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Searching.", icon: "k-ext-information" }));
+		$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('search.searching'))#"</cfoutput>, icon: "k-ext-information" }));
 		<!--- Use a quick set timeout in order for the data to load. --->
 		setTimeout(function() {
 			<!--- Close the wait window that was launched in the calling function. --->
@@ -133,14 +133,14 @@
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<input type="hidden" id="startRow" name="startRow" value="0"/>
 	<tr height="30px">
-		<td align="right" class="k-content"><label for="siteSearchField">Search Term:</label></td>
+		<td align="right" class="k-content"><label for="siteSearchField"><cfoutput>#application.blog.t("search.term")#</cfoutput></label></td>
 		<td align="left" class="k-content">
-			<input id="siteSearchField" name="siteSearchField" class="k-textbox" style="width:<cfif session.isMobile>80%<cfelse>75%;</cfif>" required data-required-msg="Enter search term."/>
+			<input id="siteSearchField" name="siteSearchField" class="k-textbox" style="width:<cfif session.isMobile>80%<cfelse>75%;</cfif>" required data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("search.enterTerm"))#</cfoutput>"/>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border k-content"></td></tr>
 	<tr>
-		<td colspan="2" class="k-content">You can pick more than one.</td>
+		<td colspan="2" class="k-content"><cfoutput>#application.blog.t("search.pickMany")#</cfoutput></td>
 	</tr>
 	<tr height="2px">
 		<td align="left" valign="top" colspan="2" class="border k-content"></td>
@@ -148,8 +148,8 @@
 	<tr height="30%">
 		<td align="right" class="k-content"><label for="category">Category:</label></td>
 		<td align="left" class="k-content">
-		<select id="category" name="category" multiple="multiple" style="width:85%;" data-placeholder="Select categories...">
-			<option value="all" <cfif form.category is "">selected="selected"</cfif>>all categories</option>
+		<select id="category" name="category" multiple="multiple" style="width:85%;" data-placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("search.selectCategories"))#</cfoutput>">
+			<option value="all" <cfif form.category is "">selected="selected"</cfif>><cfoutput>#application.blog.t("search.allCategories")#</cfoutput></option>
 			<!--- Loop through the array --->
 			<cfloop from="1" to="#arrayLen(getCategories)#" index="i"><cfoutput>
 			<option value="#getCategories[i]['CategoryId']#" <cfif form.category is getCategories[i]['CategoryId']>selected="selected"</cfif>>#getCategories[i]["Category"]#</option>
@@ -160,7 +160,7 @@
 	<tr class="blockSpacer"><td colspan="2" class="border k-content"></td></tr>
 	<tr>
 		<td class="k-content"></td>
-		<td class="k-content"><input type="button" id="searchSubmit" name="searchSubmit" value="Search" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" /></td>
+		<td class="k-content"><input type="button" id="searchSubmit" name="searchSubmit" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("search.button"))#</cfoutput>" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" /></td>
 	</tr>
 </table>
 </form>

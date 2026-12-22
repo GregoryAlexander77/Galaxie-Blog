@@ -33,7 +33,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 	</cfscript>
 </cfsilent>
 <cfif structIsEmpty(personCard)>
-	<p>This person's card isn't available.</p>
+	<p><cfoutput>#application.blog.t("person.unavailable")#</cfoutput></p>
 	<cfexit>
 </cfif>
 <cfoutput>
@@ -61,21 +61,21 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 		</cfif>
 	</table>
 
-	<h4 class="adminBlockHeading" style="margin-top: 12px;">Send #encodeForHtml(personCard.name)# a message</h4>
+	<h4 class="adminBlockHeading" style="margin-top: 12px;">#encodeForHtml(application.blog.t("person.sendMessage", {name: personCard.name}))#</h4>
 	<div id="personMessageDone" style="display: none;"></div>
 	<form id="personMessageForm" onsubmit="return false;" novalidate>
 		<table class="k-content" width="100%" cellpadding="5" cellspacing="0" border="0">
-			<tr><td><label for="personFromName">Your name:</label><br/><input type="text" id="personFromName" class="k-textbox" data-member-fill="name" maxlength="125" style="width: 95%;" autocomplete="name"></td></tr>
-			<tr><td><label for="personFromEmail">Your email:</label><br/><input type="email" id="personFromEmail" class="k-textbox" data-member-fill="email" maxlength="255" style="width: 95%;" autocomplete="email"><div class="k-form-hint">So they can reply. It isn't shown on the site.</div></td></tr>
-			<tr><td><label for="personMessage">Message:</label><br/><textarea id="personMessage" class="k-textbox" rows="6" maxlength="5000" style="width: 95%;"></textarea></td></tr>
+			<tr><td><label for="personFromName"><cfoutput>#application.blog.t("person.yourName")#</cfoutput></label><br/><input type="text" id="personFromName" class="k-textbox" data-member-fill="name" maxlength="125" style="width: 95%;" autocomplete="name"></td></tr>
+			<tr><td><label for="personFromEmail"><cfoutput>#application.blog.t("person.yourEmail")#</cfoutput></label><br/><input type="email" id="personFromEmail" class="k-textbox" data-member-fill="email" maxlength="255" style="width: 95%;" autocomplete="email"><div class="k-form-hint"><cfoutput>#application.blog.t("person.emailHint")#</cfoutput></div></td></tr>
+			<tr><td><label for="personMessage"><cfoutput>#application.blog.t("form.message")#</cfoutput></label><br/><textarea id="personMessage" class="k-textbox" rows="6" maxlength="5000" style="width: 95%;"></textarea></td></tr>
 			<cfif personCaptcha>
 			<tr><td>
-				<label for="personCaptchaText">Type the letters in the picture:</label><br/>
-				<img id="personCaptchaImage" alt="Letters to type" style="vertical-align: middle;"> <a href="javascript:personLoadCaptcha();">New picture</a><br/>
+				<label for="personCaptchaText"><cfoutput>#application.blog.t("person.captcha")#</cfoutput></label><br/>
+				<img id="personCaptchaImage" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.captchaAlt"))#</cfoutput>" style="vertical-align: middle;"> <a href="javascript:personLoadCaptcha();"><cfoutput>#application.blog.t("person.newPicture")#</cfoutput></a><br/>
 				<input type="text" id="personCaptchaText" class="k-textbox" maxlength="10" autocomplete="off" style="width: 160px; margin-top: 6px;">
 			</td></tr>
 			</cfif>
-			<tr><td><button type="button" id="personMessageSend" class="k-button k-primary">Send</button> <span id="personMessageStatus" role="status"></span></td></tr>
+			<tr><td><button type="button" id="personMessageSend" class="k-button k-primary"><cfoutput>#application.blog.t("person.send")#</cfoutput></button> <span id="personMessageStatus" role="status"></span></td></tr>
 		</table>
 	</form>
 </div>
@@ -110,10 +110,10 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 			var fromName = $.trim($("#personFromName").val());
 			var fromEmail = $.trim($("#personFromEmail").val());
 			var message = $.trim($("#personMessage").val());
-			if (!fromName) { status("Enter your name."); $("#personFromName").focus(); return; }
-			if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fromEmail)) { status("Enter a valid email address, so they can reply."); $("#personFromEmail").focus(); return; }
-			if (!message) { status("Enter your message."); $("#personMessage").focus(); return; }
-			if (useCaptcha && !$.trim($("#personCaptchaText").val())) { status("Type the letters in the picture."); $("#personCaptchaText").focus(); return; }
+			if (!fromName) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('form.enterName'))#"</cfoutput>); $("#personFromName").focus(); return; }
+			if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fromEmail)) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('person.enterValidEmail'))#"</cfoutput>); $("#personFromEmail").focus(); return; }
+			if (!message) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('form.enterMessage'))#"</cfoutput>); $("#personMessage").focus(); return; }
+			if (useCaptcha && !$.trim($("#personCaptchaText").val())) { status(<cfoutput>"#encodeForJavaScript(application.blog.t('person.enterCaptcha'))#"</cfoutput>); $("#personCaptchaText").focus(); return; }
 			$("#personMessageSend").prop("disabled", true);
 			status("Sending...");
 			jQuery.ajax({
@@ -127,12 +127,12 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 					$("#personMessageForm").hide();
 					$("#personMessageDone").text("Your message was sent to " + personName + ".").show();
 				} else {
-					status(((response && response.errors) || ["The message could not be sent."]).join(" "));
+					status(((response && response.errors) || [<cfoutput>"#encodeForJavaScript(application.blog.t('person.notSent'))#"</cfoutput>]).join(" "));
 					if (response && response.validCaptcha === false) { personLoadCaptcha(); }
 				}
 			}).fail(function() {
 				$("#personMessageSend").prop("disabled", false);
-				status("The message could not be sent. Please try again.");
+				status(<cfoutput>"#encodeForJavaScript(application.blog.t('person.notSentRetry'))#"</cfoutput>);
 			});
 		});
 	})();

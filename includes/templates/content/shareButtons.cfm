@@ -44,7 +44,7 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 	.galaxieShare .galaxieShareSaid:empty { min-height: 0; margin-top: 0; }
 </style>
 <div class="galaxieShare" data-url="#encodeForHtmlAttribute(attributes.postUrl)#" data-title="#encodeForHtmlAttribute(attributes.title)#">
-	<h2 class="topContent">Share</h2>
+	<h2 class="topContent"><cfoutput>#application.blog.t("share.heading")#</cfoutput></h2>
 	<ul class="galaxieShareList">
 		<cfloop array="#shareButtons#" index="shareButton">
 			<li<cfif shareButton.key eq "native"> class="galaxieShareNativeItem"</cfif>>
@@ -57,8 +57,8 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 		</cfloop>
 	</ul>
 	<div class="galaxieShareMastodon">
-		<label>Your Mastodon server: <input type="text" class="k-textbox galaxieShareServer" placeholder="mastodon.social" autocomplete="off" spellcheck="false"></label>
-		<button type="button" class="k-button galaxieShareMastodonGo" title="Open your server's share page">Share</button>
+		<label><cfoutput>#application.blog.t("share.mastodonServer")#</cfoutput> <input type="text" class="k-textbox galaxieShareServer" placeholder="mastodon.social" autocomplete="off" spellcheck="false"></label>
+		<button type="button" class="k-button galaxieShareMastodonGo" title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("share.openServer"))#</cfoutput>"><cfoutput>#application.blog.t("share.button")#</cfoutput></button>
 	</div>
 	<div class="galaxieShareSaid" aria-live="polite"></div>
 </div>

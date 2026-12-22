@@ -46,7 +46,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<cfif not arrayLen(recentPosts)>
 						<tr>
 							<td class="k-content">
-							<cfoutput>There are no recent posts.</cfoutput>
+							<cfoutput>#application.blog.t("pods.noRecentPosts")#</cfoutput>
 							</td>
 						</tr>
 					</cfif>
@@ -86,7 +86,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 							recentPostAuthor = len(recentPosts[i]["DisplayName"] ?: "") ? recentPosts[i]["DisplayName"] : (recentPosts[i]["FullName"] ?: "");
 							recentPostDate = recentPosts[i]["DatePosted"];
 						</cfscript>
-						<span class="recentPostByline k-card-subtitle" style="display: block;"><cfif len(recentPostAuthor)>#encodeForHtml(recentPostAuthor)#</cfif><cfif isDate(recentPostDate)><cfif len(recentPostAuthor)> &middot; </cfif><time datetime="#dateFormat(recentPostDate, 'yyyy-mm-dd')#">#dateFormat(recentPostDate, year(recentPostDate) eq year(now()) ? 'mmm d' : 'mmm d, yyyy')#</time></cfif></span>
+						<span class="recentPostByline k-card-subtitle" style="display: block;"><cfif len(recentPostAuthor)>#encodeForHtml(recentPostAuthor)#</cfif><cfif isDate(recentPostDate)><cfif len(recentPostAuthor)> &middot; </cfif><time datetime="#dateFormat(recentPostDate, 'yyyy-mm-dd')#">#application.blog.formatPageShortDate(recentPostDate)#</time></cfif></span>
 						</td>
 					</tr>
 					</cfoutput>

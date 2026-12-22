@@ -69,7 +69,7 @@
 <cfoutput>
 <cfif searched>
 
-There <cfif arrayLen(results) eq 1>was one result<cfelse>were #arrayLen(results)# results</cfif>.
+#application.blog.t("search.resultCount", {count: arrayLen(results)})#
 <div id="blogPost" class="widget k-content">
 
 <cfif arrayLen(results)>
@@ -133,7 +133,7 @@ There <cfif arrayLen(results) eq 1>was one result<cfelse>were #arrayLen(results)
 			}
 			excerpt = reReplaceNoCase(excerpt, "(#searchTerm#)", "<span class='k-primary'>\1</span>","all");
 			if (len(resultReadAccess)) {
-				newtitle = newtitle & ' <i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .8em; opacity: .7;"></i>';
+				newtitle = newtitle & ' <i class="fa-solid fa-lock" title="' & encodeForHtmlAttribute(application.blog.t('cards.forMembers')) & '" aria-label="' & encodeForHtmlAttribute(application.blog.t('cards.forMembers')) & '" style="font-size: .8em; opacity: .7;"></i>';
 			}
 		</cfscript>
 		</cfsilent>

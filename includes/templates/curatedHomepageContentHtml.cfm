@@ -361,7 +361,7 @@ instead. Checked last, after every section above has had its chance to render, u
 above rather than re-deriving anything from inside the cached blocks. --->
 <cfif featuredPagesRowCount eq 0 and featuredCollectionsRowCount eq 0 and totalBlogPostCountForEmptyCheck eq 0>
 	<div class="k-content" style="text-align: center; padding: 40px 20px;">
-		<h2 class="topContent">There are no blog entries.</h2>
+		<h2 class="topContent"><cfoutput>#application.blog.t("home.noEntries")#</cfoutput></h2>
 	</div>
 </cfif>
 

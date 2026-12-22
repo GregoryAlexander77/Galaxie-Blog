@@ -359,6 +359,13 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getLanguage().formatDate(arguments.value, arguments.style, len(arguments.language) ? arguments.language : getPageLanguage());
 	}
 
+	public string function formatPageShortDate(required any value, string language = "") output="false" hint="A short date in the page's language, its year left out when it is this year (Dec 19; Dec 19, 2025), as the side bar's lists show them." {
+		if (not isDate(arguments.value)) {
+			return "";
+		}
+		return formatPageDate(arguments.value, year(arguments.value) eq year(now()) ? "monthDay" : "medium", arguments.language);
+	}
+
 	public string function formatPageMonth(required any value, string language = "") output="false" hint="A date's short month name in the page's language (Dec), for the date badges on cards." {
 		return getLanguage().formatMonth(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
 	}

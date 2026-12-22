@@ -33,7 +33,7 @@
 			<cfscript>
 				cfheader(statuscode="429");
 				cfcontent(type="text/html", reset="true");
-			</cfscript>Too many requests. Please try again later.<cfabort>
+			</cfscript><cfoutput>#application.blog.t("visitor.tooMany")#</cfoutput><cfabort>
 		</cfif>
 
 		<!--- Block banned visitors before doing any further tracking or rendering. Banning is managed via the Ban Visitors admin interface (createAdminInterfaceWindow(66)), which can ban by IP address or by HTTP User-Agent string. This check is done directly against the IpAddress/HttpUserAgent tables (not the AnonymousUser combination), so it also catches a banned IP or User-Agent the very first time it is seen. autoBanBadBot() (blog.cfc, alongside the other ban functions) runs second - via short-circuit evaluation it is skipped entirely once isVisitorBanned() is already true - and checks the User-Agent against getBadBots()'s known bad bot/scraper list, automatically banning (and blocking) it with no admin action required. --->
@@ -41,7 +41,7 @@
 			<cfscript>
 				cfheader(statuscode="403");
 				cfcontent(type="text/html", reset="true");
-			</cfscript>You have been blocked from accessing this site.<cfabort>
+			</cfscript><cfoutput>#application.blog.t("visitor.blocked")#</cfoutput><cfabort>
 		</cfif>
 	</cfif>
 

@@ -32,7 +32,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 	
 	<table align="center" class="k-content fixedPodTable" width="100%" cellpadding="0" cellspacing="0">
 	<cfif not arrayLen(categories)>
-		<tr><td>There are no Category Archives.</td></tr>
+		<tr><td><cfoutput>#application.blog.t("pods.noCategoryArchives")#</cfoutput></td></tr>
 	</cfif>
 	<cfloop from="1" to="#arrayLen(categories)#" index="i">
 		<cfsilent>

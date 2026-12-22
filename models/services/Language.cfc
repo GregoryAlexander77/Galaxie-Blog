@@ -33,7 +33,7 @@
 	or a plain no-break space). A language file can therefore name its own patterns, which then win on every engine:
 
 		"_format.date.short": "dd/MM/y",  "_format.date.medium": "d MMM y",  "_format.date.long": "d MMMM y",
-		"_format.date.full": "EEEE d MMMM y",  "_format.time": "HH:mm"
+		"_format.date.full": "EEEE d MMMM y",  "_format.date.monthDay": "d MMM",  "_format.time": "HH:mm"
 
 	Patterns are java.time DateTimeFormatter patterns. They are used only for the file's own language (fr/ for fr and for fr-FR, never
 	for fr-CA, which has its own order of things), so en-GB doesn't get the American month-first order of en/. Every no-break space is
@@ -235,7 +235,7 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		Dates and numbers
 	***************************************************************************************************************** */
 
-	public string function formatDate(required any value, string style = "medium", string language = "") output="false" hint="A date written the language's way. style is short (19/12/2026), medium (19 déc. 2026), long (19 décembre 2026) or full (with the weekday)." {
+	public string function formatDate(required any value, string style = "medium", string language = "") output="false" hint="A date written the language's way. style is short (19/12/2026), medium (19 déc. 2026), long (19 décembre 2026), full (with the weekday) or monthDay (19 déc., no year)." {
 		var localDate = "";
 		var formatter = "";
 		if (not isDate(arguments.value)) {
@@ -244,7 +244,8 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		localDate = createObject("java", "java.time.LocalDate").of(javaCast("int", year(arguments.value)), javaCast("int", month(arguments.value)), javaCast("int", day(arguments.value)));
 		formatter = getFormatter("date." & lCase(arguments.style), arguments.language);
 		if (isNull(formatter)) {
-			formatter = createObject("java", "java.time.format.DateTimeFormatter").ofLocalizedDate(formatStyle(arguments.style)).withLocale(getLocaleFor(arguments.language));
+			// monthDay (Dec 19, 19 déc.) has no localized form in Java: without the file's own pattern it is the medium date.
+			formatter = createObject("java", "java.time.format.DateTimeFormatter").ofLocalizedDate(formatStyle(arguments.style eq "monthDay" ? "medium" : arguments.style)).withLocale(getLocaleFor(arguments.language));
 		}
 		return evenSpaces(formatter.format(localDate));
 	}

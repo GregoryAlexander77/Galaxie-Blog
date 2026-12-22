@@ -137,7 +137,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 		<cfelse>
 			<tr>
 				<td>
-				<cfif application.cfblogsFeed.failed>CFBlogs isn't answering right now.<cfelse>The latest posts from CFBlogs will show here shortly.</cfif>
+				<cfif application.cfblogsFeed.failed><cfoutput>#application.blog.t("pods.cfblogsDown")#</cfoutput><cfelse><cfoutput>#application.blog.t("pods.cfblogsSoon")#</cfoutput></cfif>
 				</td>
 			</tr>
 		</cfif>

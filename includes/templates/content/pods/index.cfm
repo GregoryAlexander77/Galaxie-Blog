@@ -53,7 +53,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-file-download"></i> Download Galaxie Blog</h3>
+							<h3 class="topContent"><i class="fas fa-file-download"></i> <cfoutput>#application.blog.t("pods.download")#</cfoutput></h3>
 							<cfinclude template="download.cfm">
 						</span>
 					</div>
@@ -73,7 +73,7 @@
 				<cfif isActive>
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-envelope-open-text"></i> Subscribe</h3>
+							<h3 class="topContent"><i class="fas fa-envelope-open-text"></i> <cfoutput>#application.blog.t("pods.subscribe")#</cfoutput></h3>
 							<div class="calendar">
 								<cfinclude template="subscribe.cfm">
 							</div>
@@ -110,7 +110,7 @@
 				<cfif isActive and arrayLen(followProfiles)>
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-user-plus"></i> Follow</h3>
+							<h3 class="topContent"><i class="fas fa-user-plus"></i> <cfoutput>#application.blog.t("pods.follow")#</cfoutput></h3>
 							<cfinclude template="follow.cfm">
 						</span>
 					</div>
@@ -144,7 +144,7 @@
 					<cfif len(upcomingEventsPodHtml)>
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-calendar-alt"></i> Upcoming Events</h3>
+							<h3 class="topContent"><i class="fas fa-calendar-alt"></i> <cfoutput>#application.blog.t("pods.events")#</cfoutput></h3>
 							<cfinclude template="upcomingEvents.cfm">
 						</span>
 					</div>
@@ -172,7 +172,7 @@
 					<!--- Not cached as html (2026-10-27): feed.cfm keeps the feed in memory and refreshes it in the background, so the newest copy shows as soon as it has been read. --->
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-rss-square"></i> CfBlogs.org Feed</h3>
+							<h3 class="topContent"><i class="fas fa-rss-square"></i> <cfoutput>#application.blog.t("pods.cfblogs")#</cfoutput></h3>
 							<cfinclude template="feed.cfm">
 						</span>
 					</div>
@@ -225,7 +225,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" displayContentOutputData="#displayContentOutputData#" getPages="#getPages#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-book-open"></i> <cfif session.isMobile>Collections<cfelse>Page Collections</cfif></h3>
+							<h3 class="topContent"><i class="fas fa-book-open"></i> <cfif session.isMobile><cfoutput>#application.blog.t("pods.collectionsShort")#</cfoutput><cfelse><cfoutput>#application.blog.t("pods.collections")#</cfoutput></cfif></h3>
 							<cfinclude template="pages.cfm">
 						</span>
 				   	</div>
@@ -269,7 +269,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fa-regular fa-file-lines"></i> Featured Pages</h3>
+							<h3 class="topContent"><i class="fa-regular fa-file-lines"></i> <cfoutput>#application.blog.t("pods.featuredPages")#</cfoutput></h3>
 							<cfinclude template="homepagePages.cfm">
 						</span>
 				   	</div>
@@ -301,7 +301,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="far fa-newspaper"></i> Recent Posts</h3>
+							<h3 class="topContent"><i class="far fa-newspaper"></i> <cfoutput>#application.blog.t("pods.recentPosts")#</cfoutput></h3>
 							<cfinclude template="recent.cfm">
 						</span>
 				   	</div>
@@ -336,7 +336,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-comments"></i> Recent Comments</h3>
+							<h3 class="topContent"><i class="fas fa-comments"></i> <cfoutput>#application.blog.t("pods.recentComments")#</cfoutput></h3>
 							<!---Problems with the recent comments code.--->
 							<!--- galaxieRecentComments (2026-11-07): refilled by live updates when a comment comes in. --->
 							<div class="galaxieRecentComments" data-side-bar="<cfoutput>#encodeForHtmlAttribute(sideBarType)#</cfoutput>" data-modern="<cfoutput>#modernTheme ? 1 : 0#</cfoutput>" data-dark="<cfoutput>#darkTheme ? 1 : 0#</cfoutput>"><cfinclude template="recentcomments.cfm"></div>
@@ -365,7 +365,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-tags"></i> Category Archives</h3>
+							<h3 class="topContent"><i class="fas fa-tags"></i> <cfoutput>#application.blog.t("pods.categoryArchives")#</cfoutput></h3>
 							<cfinclude template="archives.cfm">
 						</span>
 					</div>
@@ -392,7 +392,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="fas fa-archive"></i> Monthly Archives</h3>
+							<h3 class="topContent"><i class="fas fa-archive"></i> <cfoutput>#application.blog.t("pods.monthlyArchives")#</cfoutput></h3>
 							<cfinclude template="monthlyarchives.cfm">
 						</span>
 					</div>
@@ -418,7 +418,7 @@
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="application" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" timeout="#(60*60)#" debug="false" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
-							<h3 class="topContent"><i class="far fa-calendar-alt"></i> Blog Calendar</h3>
+							<h3 class="topContent"><i class="far fa-calendar-alt"></i> <cfoutput>#application.blog.t("pods.calendar")#</cfoutput></h3>
 							<div class="calendar">
 								<cfinclude template="calendar.cfm">
 							</div>

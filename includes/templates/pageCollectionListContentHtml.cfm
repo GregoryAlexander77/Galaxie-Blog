@@ -107,7 +107,7 @@ Two callers, two different sources for which Collections to show:
 								</cfif>
 							</div>
 							<span class="k-card-action">
-								<span class="k-button k-primary" onClick="window.open('<cfoutput>#collectionUrl#</cfoutput>')">View Collection...</span>
+								<span class="k-button k-primary" onClick="window.open('<cfoutput>#collectionUrl#</cfoutput>')"><cfoutput>#application.blog.t("cards.viewCollection")#</cfoutput></span>
 							</span>
 						</div>
 					</cfif>
