@@ -214,6 +214,13 @@ public any function init() output="false" {
 			pkg.authors = arrayFilter(pkg.authors, function (x) { return structKeyExists(usedAuthors, x.key); });
 		}
 		pkg["memberGroups"] = groupNames(pkg.posts);
+		// The blog's languages and the owner's own wording (5.35), in a whole-blog package only. A post's Language and
+		// TranslationGroup are its own columns, so they travel in its fields; the group is a UUID, so translations stay together
+		// when the posts get new ids. A package without these imports as before.
+		if (not arguments.postId) {
+			pkg["languages"] = languagesForPackage();
+			pkg["wording"] = wordingForPackage();
+		}
 		// Every picture under enclosures/ that a post, page, picture row or comment mentions.
 		cfloop(list="posts,media,comments", index="local.part") {
 			for (item in pkg[local.part]) {
@@ -495,7 +502,7 @@ public string function jobFilesFolder(required string jobId) output="false" {
 				}
 			}
 			if (stepName eq "finish") {
-				finishImport(state);
+				finishImport(state, pkg);
 				state.finished = true;
 				break;
 			}
@@ -711,7 +718,9 @@ public void function discard(required string jobId) output="false" hint="Deletes
 		}
 	}
 
-private void function finishImport(required struct state) output="false" hint="After the last row: the cached pages are cleared so the imported posts show." {
+private void function finishImport(required struct state, struct pkg=structNew()) output="false" hint="After the last row: the package's languages and wording are added, and the cached pages are cleared so the imported posts show." {
+	importLanguages(arguments.pkg, arguments.state);
+	importWording(arguments.pkg, arguments.state);
 	try {cfcache(action="flush");} catch (any cfcatch) {}
 	// Galaxie's own saved pages too (2026-12-19): an imported post that already had a saved page showed its old text until the
 	// page expired or someone pressed Refresh Site. The same clearing Refresh Site does; a folder that can't be cleared is rebuilt
@@ -722,6 +731,157 @@ private void function finishImport(required struct state) output="false" hint="A
 	structDelete(application, "galaxiePackageHelper");
 	arguments.state["ended"] = dateTimeFormat(now(), "yyyy-mm-dd'T'HH:nn:ss");
 }
+
+//***********************************************************************************************
+//	Languages and the owner's wording (5.35)
+//************************************************************************************************
+
+	private array function languagesForPackage() output="false" hint="The blog's languages: [{ code, locale, name, direction, isMain, active }]. Empty when it has only its main language." {
+		var result = [];
+		var language = "";
+		var all = [];
+		try {
+			all = application.blog.getTranslations().getLanguages(false);
+		} catch (any cfcatch) {
+			return result;
+		}
+		if (arrayLen(all) lt 2) {
+			return result;
+		}
+		for (language in all) {
+			arrayAppend(result, { "code": language.code, "locale": language.locale, "name": language.name, "direction": language.direction, "isMain": language.isMain ? true : false, "active": language.active ? true : false });
+		}
+		return result;
+	}
+
+	private array function wordingForPackage() output="false" hint="The owner's own wording: [{ language, key, form, value }]." {
+		var result = [];
+		var kept = {};
+		var code = "";
+		var key = "";
+		var formName = "";
+		try {
+			kept = application.blog.getWording().load();
+		} catch (any cfcatch) {
+			return result;
+		}
+		for (code in kept) {
+			for (key in kept[code]) {
+				if (isStruct(kept[code][key])) {
+					for (formName in kept[code][key]) {
+						arrayAppend(result, { "language": code, "key": key, "form": formName, "value": kept[code][key][formName] });
+					}
+				} else {
+					arrayAppend(result, { "language": code, "key": key, "form": "text", "value": kept[code][key] });
+				}
+			}
+		}
+		return result;
+	}
+
+	private void function importLanguages(required struct pkg, required struct state) output="false" hint="Adds the package's languages this blog doesn't have. This blog keeps its own main language; one the package has as its main is added beside it." {
+		var incoming = isArray(arguments.pkg.languages ?: "") ? arguments.pkg.languages : [];
+		var current = [];
+		var list = [];
+		var have = {};
+		var language = "";
+		var mainCode = "";
+		var added = 0;
+		if (not arrayLen(incoming)) {
+			return;
+		}
+		try {
+			current = application.blog.getTranslations().getLanguages(false);
+			for (language in current) {
+				arrayAppend(list, { code: language.code, locale: language.locale, name: language.name, direction: language.direction, isMain: language.isMain, active: language.active });
+				have[lCase(language.code)] = true;
+				if (language.isMain) {
+					mainCode = lCase(language.code);
+				}
+			}
+			for (language in incoming) {
+				if (not isStruct(language) or not len(language.code ?: "") or structKeyExists(have, lCase(language.code))) {
+					continue;
+				}
+				// The base language of this blog's main one (en for en-US) is the same language: not added twice.
+				if (listFirst(lCase(language.code), "-") eq listFirst(mainCode, "-") and (language.isMain ?: false)) {
+					continue;
+				}
+				arrayAppend(list, { code: language.code, locale: language.locale ?: "", name: language.name ?: language.code, direction: language.direction ?: "ltr", isMain: false, active: isBoolean(language.active ?: "") ? language.active : true });
+				have[lCase(language.code)] = true;
+				added++;
+			}
+			if (added) {
+				application.blog.getTranslations().saveLanguages(list);
+				note(arguments.state, "#added# language#added eq 1 ? '' : 's'# from the package #added eq 1 ? 'was' : 'were'# added in Languages.");
+			}
+		} catch (any cfcatch) {
+			note(arguments.state, "The package's languages couldn't be added: #cfcatch.message#");
+		}
+	}
+
+	private void function importWording(required struct pkg, required struct state) output="false" hint="Puts the package's own wording in. A phrase this blog's Galaxie doesn't have, or that no longer fits it (its {names} changed), is left out and counted." {
+		var incoming = isArray(arguments.pkg.wording ?: "") ? arguments.pkg.wording : [];
+		var byLanguage = {};
+		var row = "";
+		var code = "";
+		var result = {};
+		var bad = {};
+		var kept = [];
+		var change = "";
+		var error = "";
+		var saved = 0;
+		var skipped = 0;
+		if (not arrayLen(incoming)) {
+			return;
+		}
+		for (row in incoming) {
+			if (not isStruct(row) or not len(row.language ?: "") or not len(row.key ?: "")) {
+				continue;
+			}
+			if (not structKeyExists(byLanguage, row.language)) {
+				byLanguage[row.language] = [];
+			}
+			arrayAppend(byLanguage[row.language], { key: row.key, form: row.form ?: "text", value: corePackagePhrase(row.value ?: "") });
+		}
+		for (code in byLanguage) {
+			try {
+				result = application.blog.getWording().save(code, byLanguage[code]);
+				if (arrayLen(result.errors)) {
+					// All or nothing in save(): leave out the phrases it refused and save the rest.
+					bad = {};
+					for (error in result.errors) {
+						bad[error.key & "|" & error.form] = true;
+					}
+					kept = [];
+					for (change in byLanguage[code]) {
+						if (not structKeyExists(bad, change.key & "|" & change.form)) {
+							arrayAppend(kept, change);
+						}
+					}
+					skipped += arrayLen(byLanguage[code]) - arrayLen(kept);
+					result = arrayLen(kept) ? application.blog.getWording().save(code, kept) : { saved: 0, errors: [] };
+				}
+				saved += result.saved;
+			} catch (any cfcatch) {
+				skipped += arrayLen(byLanguage[code]);
+			}
+		}
+		if (saved) {
+			note(arguments.state, "#saved# phrase#saved eq 1 ? '' : 's'# of your own wording came with the package.");
+		}
+		if (skipped) {
+			note(arguments.state, "#skipped# phrase#skipped eq 1 ? '' : 's'# of the package's wording didn't fit this blog's Galaxie and #skipped eq 1 ? 'was' : 'were'# left out.");
+		}
+	}
+
+	private string function corePackagePhrase(required string text) output="false" hint="A packaged phrase as the Wording editor takes it: without the leading space and closing <br/> Galaxie adds back." {
+		var out = arguments.text;
+		if (right(out, 5) eq "<br/>") {
+			out = left(out, len(out) - 5);
+		}
+		return trim(out);
+	}
 
 //***********************************************************************************************
 //	Rows
