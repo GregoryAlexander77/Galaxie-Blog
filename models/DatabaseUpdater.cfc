@@ -295,7 +295,6 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var step = "";
 		var started = 0;
 		var gotLock = false;
-		var lockName = "galaxieBlog.sqlServerUnicode." & (application.dsn ?: "");
 
 		lock name="galaxieBlog.databaseUpdate" type="exclusive" timeout="10" throwOnTimeout="false" {
 
@@ -1020,6 +1019,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var byTable = {};
 		var order = [];
 		var key = "";
+		var lockName = "galaxieBlog.sqlServerUnicode." & (application.dsn ?: "");
 		var gotLock = false;
 		if (getFlavorNameForUpdater() neq "sqlServer") {
 			return result;
