@@ -21,6 +21,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	log files and the application name (GalaxieBlog_183FC4F79D...) doesn't say which site it is. This first value is only the
 	host; setLogSite() below replaces it with the blog's own address once the settings are read. */
 	request.galaxieLogSite = "[" & reReplaceNoCase(cgi.server_name, "^www\.", "") & "] ";
+	/* The Java heap in use as the request starts (2026-12-22, multi-site management step 2). On the first request after a start this
+	is before the application and its ORM are made, so buildServices can estimate what this site added (GET /status, memory). */
+	try { variables.heapRuntimeNow = createObject("java", "java.lang.Runtime").getRuntime(); request.galaxieHeapAtStart = variables.heapRuntimeNow.totalMemory() - variables.heapRuntimeNow.freeMemory(); } catch (any heapError) { request.galaxieHeapAtStart = -1; }
 	// Preserve the case for database columns
 	this.serialization.preserveCaseForQueryColumn = true;
 	// Set the root directory. This returns the full path. Note: this will have a forward slash at the end of the string '/'
@@ -1247,6 +1250,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				Raymond's comment: "Edit this line if you are not using a default blog", but I am not sure why and when this would ever apply.
 				*/
 				blogname = "Default";
+				/* How much the shared Java heap grew while this site built its components (2026-12-22, multi-site management step 2):
+				an estimate of what one site costs, shown by GET /api/v1/index.cfm/status. Garbage collection can make it smaller
+				than the truth, and another site starting at the same moment larger. */
+				var heapRuntime = "";
 				// load and init blog
 				application.blog = createObject("component","#application.blogComponentPath#").init(blogname);
 				// load the UDF component
@@ -1276,6 +1283,14 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				// The shop (2026-10-20): products, cart, orders and downloads, on top of payments.
 				application.shop = createObject("component", application.shopComponentPath).init();
 				application.galaxieServicesBuilt = now();
+				// From the request's start (request.galaxieHeapAtStart, before the application and its ORM were made) to here. Only for
+				// the first build after the application starts: a reinit builds the components again, but the ORM is already there.
+				if (not structKeyExists(application, "galaxieStartMemory") and val(request.galaxieHeapAtStart ?: -1) gte 0) {
+					try {
+						heapRuntime = createObject("java", "java.lang.Runtime").getRuntime();
+						application.galaxieStartMemory = { mb: max(0, int((heapRuntime.totalMemory() - heapRuntime.freeMemory() - request.galaxieHeapAtStart) / 1048576)), at: now() };
+					} catch (any heapError) {}
+				}
 			}
 		}
 	}
