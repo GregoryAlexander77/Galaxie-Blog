@@ -113,6 +113,61 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
+	// ************************************************************************************************
+	//	Wording (5.35, admin/adminInterface/wording.cfm in the Languages window): the owner's own words for the reader text and
+	//	emails, in any language, kept in the BlogText table (models/Wording.cfc). Edit Server Settings.
+	// ************************************************************************************************
+
+	remote function getWording(required any csrfToken = "", string language = "") returnformat="json" output="false"
+			hint="The phrases of a language with Galaxie's wording and the owner's. Returns { success, errorMessage, language, rows }." {
+		var response = { "success": false, "errorMessage": "", "language": "", "rows": [] };
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		try {
+			response[ "language" ] = application.blog.getWording().storeCode(len(arguments.language) ? arguments.language : application.blog.getMainLanguage());
+			response[ "rows" ] = application.blog.getWording().getRows(response.language);
+			response[ "success" ] = true;
+		} catch (any cfcatch) {
+			response[ "errorMessage" ] = cfcatch.message;
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
+	remote function saveWording(required any csrfToken = "", string language = "", string changes = "[]" hint="JSON: [{ key, form, value }]. An empty value puts Galaxie's wording back.") returnformat="json" output="false"
+			hint="Saves the owner's wording for a language: all the changes, or none if one can't be used. Returns { success, errorMessage, saved, errors, rows }." {
+		var response = { "success": false, "errorMessage": "", "saved": 0, "errors": [], "rows": [] };
+		var list = [];
+		var result = {};
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		try {
+			list = isJson(arguments.changes) ? deserializeJson(arguments.changes) : [];
+			if (not isArray(list)) {
+				list = [];
+			}
+			result = application.blog.getWording().save(len(arguments.language) ? arguments.language : application.blog.getMainLanguage(), list);
+			response[ "saved" ] = result.saved;
+			response[ "errors" ] = result.errors;
+			if (not arrayLen(result.errors)) {
+				// Cached pages and the pages' script text hold the old words.
+				application.blog.flushGalaxieCache(type="all");
+				response[ "rows" ] = application.blog.getWording().getRows(len(arguments.language) ? arguments.language : application.blog.getMainLanguage());
+				response[ "success" ] = true;
+			} else {
+				response[ "errorMessage" ] = "Nothing was saved: fix the phrases marked below.";
+			}
+		} catch (any cfcatch) {
+			response[ "errorMessage" ] = cfcatch.message;
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
 	remote function exportBlogPackage(required any csrfToken = "", string downloadToken = "" hint="Sent back as the galaxieBackupDone cookie with the zip, so the page can say the download is complete (2026-12-09).") returnformat="plain" output="false"
 			hint="Downloads this blog's content as a Galaxie Blog package (a zip)." {
 		var made = "";

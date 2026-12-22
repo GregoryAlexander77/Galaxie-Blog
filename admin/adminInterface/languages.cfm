@@ -41,7 +41,7 @@ Saved by api/Settings.cfc saveLanguages into the BlogLanguage table (models/Tran
 		<select id="languagesAdd" class="k-textbox" style="min-width: 220px;"></select>
 		<button type="button" id="languagesAddButton" class="k-button">Add</button>
 	</p>
-	<span class="k-form-hint languagesHint">Codes are BCP 47 tags: fr, de, es, pt-BR. "Dates like" is the Java locale for dates and numbers, such as fr_FR; left empty, the code decides. A language without reader text in Galaxie shows menus and buttons in English until a translator adds it (lang folder). Changing the main language changes your addresses, so do it only on a new blog.</span>
+	<span class="k-form-hint languagesHint">Codes are BCP 47 tags: fr, de, es, pt-BR. "Dates like" is the Java locale for dates and numbers, such as fr_FR; left empty, the code decides. A language without reader text in Galaxie shows menus and buttons in English until a translator adds it (lang folder); you can also write your own below, under Wording. Changing the main language changes your addresses, so do it only on a new blog.</span>
 	<p>
 		<button type="button" id="languagesSave" class="k-button k-primary">Save</button>
 		<span id="languagesStatus" class="k-form-hint" style="display: inline; margin-left: 8px;"></span>
@@ -134,3 +134,4 @@ $(function () {
 	draw();
 });
 </script>
+<cfinclude template="wording.cfm">

@@ -294,10 +294,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public any function getLanguage() output="false" hint="The blog's words in each language and dates and numbers in each language's way (models/services/Language.cfc, 5.35 multi-language). Reads the lang/ files once, on first use; a reinit makes a new blog object and so reads them again." {
+		var languageMade = "";
 		if (not structKeyExists(variables, "languageObj")) {
 			lock name="galaxieLanguageCreate_#application.applicationName#" type="exclusive" timeout="10" {
 				if (not structKeyExists(variables, "languageObj")) {
-					variables.languageObj = createObject("component", application.modelsComponentPath & ".services.Language").init(expandPath(application.baseUrl & "/lang/") & "/");
+					languageMade = createObject("component", application.modelsComponentPath & ".services.Language").init(expandPath(application.baseUrl & "/lang/") & "/");
+					// The owner's own wording (Languages window, models/Wording.cfc), put in before any request can use the words.
+					try {
+						languageMade.setOverrides(getWording().load());
+					} catch (any wordingError) {
+					}
+					variables.languageObj = languageMade;
 				}
 			}
 		}
@@ -332,6 +339,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			}
 		}
 		return variables.translationsObj;
+	}
+
+	public any function getWording() output="false" hint="The owner's own wording for the reader text and emails (models/Wording.cfc, 5.35), created on first use." {
+		if (not structKeyExists(variables, "wordingObj")) {
+			lock name="galaxieWordingCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "wordingObj")) {
+					variables.wordingObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.Wording" : "models.Wording").init();
+				}
+			}
+		}
+		return variables.wordingObj;
 	}
 
 	public boolean function languagesOn() output="false" hint="True when the blog offers readers a language besides its main one (Languages window). False on almost every blog, which then works exactly as before." {

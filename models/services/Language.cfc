@@ -58,6 +58,12 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 	// with the English (and fr for fr-CA) filled in, made the first time the language is asked for. Both emptied by load().
 	variables.resolvedCodes = {};
 	variables.merged = {};
+	// The blog owner's own wording (5.35, the Languages window's Wording, models/Wording.cfc): language code -> { key: text, or
+	// a struct of the plural forms they changed }. Laid over the files in getMerged(), so it wins in its own language, and an
+	// owner's English also shows where another language falls back to English. Swapped in whole by setOverrides().
+	variables.overrides = {};
+	// Which file (public, email) each English key comes from, for the Wording editor.
+	variables.keyFiles = {};
 
 	public any function init(string langRoot = "") output="false" {
 		if (len(arguments.langRoot)) {
@@ -77,6 +83,7 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 	public void function load() output="false" hint="Reads every lang/<code>/*.json file. Called by init() and after a reinit." {
 		var loaded = {};
 		var errors = [];
+		var keyFiles = {};
 		var languageDirs = "";
 		var files = "";
 		var code = "";
@@ -114,6 +121,9 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 					}
 					for (key in parsed) {
 						loaded[code][key] = parsed[key];
+						if (code eq variables.defaultLanguage) {
+							keyFiles[key] = listFirst(files.name[j], ".");
+						}
 					}
 				} catch (any loadError) {
 					arrayAppend(errors, "#code#/#files.name[j]#: #loadError.message#");
@@ -124,10 +134,79 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 			loaded[variables.defaultLanguage] = {};
 		}
 		variables.text = loaded;
+		variables.keyFiles = keyFiles;
 		variables.formatters = {};
 		variables.resolvedCodes = {};
 		variables.merged = {};
 		variables.loadErrors = errors;
+	}
+
+	/* ****************************************************************************************************************
+		The owner's wording (5.35): models/Wording.cfc keeps it in the BlogText table and hands it over here.
+	***************************************************************************************************************** */
+
+	public void function setOverrides(required struct overrides hint="language code -> { key: text, or { form: text } for a plural text }") output="false" hint="Replaces the owner's wording. Every language's merged text is made again on next use." {
+		var cleaned = {};
+		var code = "";
+		for (code in arguments.overrides) {
+			if (len(normalizeCode(code)) and isStruct(arguments.overrides[code])) {
+				cleaned[normalizeCode(code)] = arguments.overrides[code];
+			}
+		}
+		variables.overrides = cleaned;
+		variables.merged = {};
+	}
+
+	public array function getWordingRows(required string language) output="false" hint="Every phrase the owner can change in the language, sorted by key: [{ key, file, forms: [{ form, original, custom, english }] }]. original is Galaxie's text in that language (English when the language has none: english is then true). form is 'text', or the plural form (one, other...)." {
+		var code = resolveLanguage(arguments.language);
+		var base = listFirst(code, "-");
+		var mine = structKeyExists(variables.overrides, code) ? variables.overrides[code] : {};
+		var english = variables.text[variables.defaultLanguage];
+		var rows = [];
+		var key = "";
+		var entry = "";
+		var fromEnglish = false;
+		var forms = [];
+		var formName = "";
+		var formOrder = ["zero", "one", "two", "few", "many", "other"];
+		var keys = structKeyArray(english);
+		arraySort(keys, "textnocase");
+		for (key in keys) {
+			if (left(key, 1) eq "_") {
+				continue;
+			}
+			entry = english[key];
+			fromEnglish = true;
+			if (code neq variables.defaultLanguage) {
+				if (structKeyExists(variables.text, code) and structKeyExists(variables.text[code], key)) {
+					entry = variables.text[code][key];
+					fromEnglish = false;
+				} else if (base neq code and structKeyExists(variables.text, base) and structKeyExists(variables.text[base], key)) {
+					entry = variables.text[base][key];
+					fromEnglish = false;
+				}
+			} else {
+				fromEnglish = false;
+			}
+			forms = [];
+			if (isStruct(entry)) {
+				for (formName in formOrder) {
+					if (structKeyExists(entry, formName)) {
+						arrayAppend(forms, { "form": formName, "original": entry[formName], "custom": (structKeyExists(mine, key) and isStruct(mine[key]) and structKeyExists(mine[key], formName)) ? mine[key][formName] : "", "english": fromEnglish });
+					}
+				}
+			} else if (isSimpleValue(entry)) {
+				arrayAppend(forms, { "form": "text", "original": entry, "custom": (structKeyExists(mine, key) and isSimpleValue(mine[key])) ? mine[key] : "", "english": fromEnglish });
+			}
+			if (arrayLen(forms)) {
+				arrayAppend(rows, { "key": key, "file": structKeyExists(variables.keyFiles, key) ? variables.keyFiles[key] : "public", "forms": forms });
+			}
+		}
+		return rows;
+	}
+
+	public string function getCode(required string language) output="false" hint="The language as this service writes it (fr_FR -> fr-FR; no language -> en)." {
+		return resolveLanguage(arguments.language);
 	}
 
 	public array function getLoadErrors() output="false" hint="Files that couldn't be read at the last load, for the Languages window." {
@@ -404,20 +483,50 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 			return variables.merged[arguments.code];
 		}
 		words = structCopy(variables.text[variables.defaultLanguage]);
+		layOver(words, variables.defaultLanguage);
 		base = listFirst(arguments.code, "-");
 		if (base neq arguments.code and base neq variables.defaultLanguage and structKeyExists(variables.text, base)) {
 			for (key in variables.text[base]) {
 				words[key] = variables.text[base][key];
 			}
+			layOver(words, base);
 		}
 		if (arguments.code neq variables.defaultLanguage and structKeyExists(variables.text, arguments.code)) {
 			for (key in variables.text[arguments.code]) {
 				words[key] = variables.text[arguments.code][key];
 			}
 		}
+		if (arguments.code neq variables.defaultLanguage) {
+			layOver(words, arguments.code);
+		}
 		// Made whole, then put in, so another request never sees it half made.
 		variables.merged[arguments.code] = words;
 		return words;
+	}
+
+	private void function layOver(required struct words, required string code) output="false" hint="Puts the owner's wording for the language over words. A plural text keeps the forms the owner didn't change." {
+		var mine = "";
+		var key = "";
+		var formName = "";
+		var forms = "";
+		if (structIsEmpty(variables.overrides) or not structKeyExists(variables.overrides, arguments.code)) {
+			return;
+		}
+		mine = variables.overrides[arguments.code];
+		for (key in mine) {
+			if (isStruct(mine[key])) {
+				if (not structKeyExists(arguments.words, key) or not isStruct(arguments.words[key])) {
+					continue;
+				}
+				forms = structCopy(arguments.words[key]);
+				for (formName in mine[key]) {
+					forms[formName] = mine[key][formName];
+				}
+				arguments.words[key] = forms;
+			} else if (structKeyExists(arguments.words, key) and isSimpleValue(arguments.words[key])) {
+				arguments.words[key] = mine[key];
+			}
+		}
 	}
 
 	private string function pluralText(required struct forms, required any count, required string code) output="false" {
