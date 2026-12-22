@@ -18,10 +18,9 @@ carousel enclosure types, so this needs setContent() (full replace) same as thos
 left the enclosure editor's existing placeholder content - e.g. the hardcoded refreshOrm.gif default - sitting
 underneath the new gradient, a real bug the user hit live).
 
-v1 scope note: Grapick has no "parse this CSS gradient string back into handlers" API, so re-opening this editor on
-an existing HeroGradient shows that gradient as the initial preview background, but Grapick itself always starts
-fresh with two default stops - dragging/adding a stop takes over the live preview from there. The overlay text and
-its color ARE correctly restored. --->
+Re-opening the editor on a saved gradient (2026-12-22, owner): its colors, type, angle, center, shape and motion are all put back
+(parseGradient and restoreSavedGradient below). It used to start over with the two default stops, so Submit replaced the saved colors.
+A gradient the controls can't show exactly (a repeating one, one with several layers) is kept as it is, like a pasted one. --->
 <!--- 2026-12-09 (owner: every hero editor works like the post's): a Page Collection's gradient is now made exactly as a post's -
 the heading in the Hero text window, the save through savePostHeroGradient with pageCollectionId (models/services/Heroes.cfc), and
 the preview in the Hero window behind it, which a collection has too now. The collection's own text and color fields that were here
@@ -32,6 +31,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 	param name="URL.otherArgs" default="";
 	param name="URL.entityType" default="";
 	existingGradient = "linear-gradient(90deg, ##4facfe 0%, ##00f2fe 100%)";
+	hasSavedGradient = false;
 	existingOverlayText = "";
 	existingOverlayTextColor = "##ffffff";
 	existingOverlayFont = "";
@@ -46,6 +46,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		// 11-02: the post's saved gradient is the starting preview too (it wasn't loaded before), so its motion shows as picked.
 		if (isObject(editingGradientPost) and len(editingGradientPost.getHeroGradient() ?: "")) {
 			existingGradient = editingGradientPost.getHeroGradient();
+			hasSavedGradient = true;
 		}
 		if (isObject(editingGradientPost)) {
 			existingOverlayText = editingGradientPost.getHeroOverlayText() ?: "";
@@ -88,7 +89,9 @@ are gone. heroOwner.cfm says whose hero it is. --->
 	var gradientLibsLoaded = false;
 	galaxieLoader.grapickPickr(function() {
 		gradientLibsLoaded = true;
-		initGradientEditor();
+		<!--- After this window's own script further down (2026-12-22). When the libraries are already there (the window was opened before on
+		this page), this runs at once, before that script: the earlier window's functions ran, and then its variables were cleared. --->
+		setTimeout(function() { if ($('##gradientPickerContainer').length) { initGradientEditor(); } }, 0);
 	});
 	<!--- whenReady() (head.cfm) has no failure callback of its own - a blocked/404'd script just leaves its
 	"ready" callback never firing, silently. Surfacing that here with a generous timeout instead of leaving the
@@ -348,6 +351,8 @@ are gone. heroOwner.cfm says whose hero it is. --->
 	this replaced (see the big comment on #gradientPickerContainer .grp-handler-cp-c in the <style> block above). --->
 	var stopColorPickr = null;
 	var selectedHandler = null;
+	<!--- The gradient saved with this hero, without its motion; empty when it has none (2026-12-22). --->
+	var savedGradient = "<cfoutput>#hasSavedGradient ? encodeForJavaScript(existingGradient) : ""#</cfoutput>";
 	<!--- gradientCenter is a name from GRADIENT_CENTERS, or a preset's own position outside the picture (2026-12-21). --->
 	<!--- The new choices (11-02). Grapick writes "<type>-gradient(<direction>, <stops>)", so the center and shape (radial: "ellipse at
 	top left") and the sweep's start angle and center (conic: "from 90deg at 20% 20%") are given to it as the direction. --->
@@ -380,6 +385,70 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		$('#gradientAngle').val(p.angle);
 		gradientCenter = p.center;
 		pickChoice('#gradientCenter', gradientCenter);
+		applyGradientDirection();
+	}
+	<!--- Reads a saved gradient back into this window's own settings: { type, angle, center, shape, stops: [[position, color], ...] }.
+	Null when they can't show it exactly (repeating, several layers, sizes, corners, stops in pixels): it is then kept as it is. --->
+	function splitGradientList(text) {
+		var parts = [], depth = 0, part = '';
+		$.each(String(text).split(''), function (i, c) {
+			if (c === '(') { depth++; } else if (c === ')') { depth--; }
+			if (c === ',' && depth === 0) { parts.push($.trim(part)); part = ''; } else { part += c; }
+		});
+		parts.push($.trim(part));
+		return parts;
+	}
+	function parseGradient(css) {
+		css = $.trim(String(css || '').replace(/\s+/g, ' ')).replace(/\s*;$/, '');
+		var found = /^(linear|radial|conic)-gradient\((.*)\)$/i.exec(css);
+		if (!found || splitGradientList(css).length > 1) { return null; }
+		var result = { type: found[1].toLowerCase(), angle: 90, center: 'center', shape: 'ellipse', stops: [] };
+		var parts = splitGradientList(found[2]), first = parts[0].toLowerCase(), m, at;
+		if (result.type === 'linear') {
+			if ((m = /^(\d+)deg$/.exec(first))) { result.angle = Number(m[1]); parts.shift(); }
+			else if ((m = /^to (top|right|bottom|left)$/.exec(first))) { result.angle = { top: 0, right: 90, bottom: 180, left: 270 }[m[1]]; parts.shift(); }
+			else { result.angle = 180; }
+		} else if (result.type === 'radial') {
+			if ((m = /^(?:(ellipse|circle)\b ?)?(?:at (.+))?$/.exec(first))) {
+				result.shape = m[1] || 'ellipse'; at = m[2]; parts.shift();
+				if (at && at !== '50% 50%') { result.center = at; }
+			}
+		} else {
+			result.angle = 0;
+			if ((m = /^(?:from (\d+)deg ?)?(?:at (.+))?$/.exec(first))) {
+				result.angle = Number(m[1] || 0); at = m[2]; parts.shift();
+				if (at && at !== 'center') {
+					<!--- The sweep's centers are saved as percentages (gradientDirection); a word here would come out as another place. --->
+					if (!/^-?[\d.]+% -?[\d.]+%$/.test(at)) { return null; }
+					var named = $.grep(GRADIENT_CENTERS, function (c) { return c[1] === at; })[0];
+					result.center = named ? named[0] : at;
+				}
+			}
+		}
+		if (result.angle > 360 || parts.length < 2) { return null; }
+		for (var i = 0; i < parts.length; i++) {
+			m = /^(.+?)(?: (\d*\.?\d+)%)?$/.exec(parts[i]);
+			if (!m || !CSS.supports('color', m[1])) { return null; }
+			<!--- Without a position the first stop is at the start and the last one at the end; the browser works out one in between. --->
+			var position = m[2] !== undefined ? Number(m[2]) : (i === 0 ? 0 : (i === parts.length - 1 ? 100 : NaN));
+			if (!(position <= 100) || (i > 0 && position < result.stops[i - 1][0])) { return null; }
+			result.stops.push([position, m[1]]);
+		}
+		return result;
+	}
+	<!--- Puts the saved gradient's settings back in the controls, once they are all made. --->
+	function restoreSavedGradient() {
+		if (!savedGradient) { return; }
+		var saved = parseGradient(savedGradient);
+		if (!saved) { applyCustomGradient(savedGradient); return; }
+		gradientPicker.getHandlers().slice().forEach(function (h) { h.remove(); });
+		$.each(saved.stops, function (i, s) { gradientPicker.addHandler(s[0], s[1], 1); });
+		selectedHandler = gradientPicker.getSelected() || gradientPicker.getHandlers()[gradientPicker.getHandlers().length - 1];
+		if (stopColorPickr && selectedHandler) { stopColorPickr.setColor(selectedHandler.getColor()); }
+		getGradientTypeWidget().value(saved.type);
+		$('#gradientAngle').val(saved.angle);
+		gradientCenter = saved.center; gradientShape = saved.shape;
+		pickChoice('#gradientCenter', gradientCenter); pickChoice('#gradientShape', gradientShape);
 		applyGradientDirection();
 	}
 	function gradientType() { var w = getGradientTypeWidget(); return w ? w.value() : $('#gradientType').val(); }
@@ -554,6 +623,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		pickChoice('#gradientCenter', gradientCenter); pickChoice('#gradientShape', gradientShape);
 		pickChoice('#gradientMotion', gradientMotion); pickChoice('#gradientSpeed', gradientSpeed);
 		showGradientMotion();
+		restoreSavedGradient();
 
 		<!--- 2026-10-01: font picker is Post-only (the dropdown isn't rendered at all for a Page Collection -
 		see the cfif around it above), so guard its init the same way. Applies the chosen font to the live
