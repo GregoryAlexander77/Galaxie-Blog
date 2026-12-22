@@ -7,7 +7,7 @@ charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zo
 here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart, Shift + drag moves along it (the mouse
 wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
 am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
-its own Reset zoom sits beside Close.
+its own Reset zoom sits beside Close. The hover popup (2026-12-22) is the window's own: above the plot with an arrow, never over the bars.
 Drill-downs (2026-12-20, owner): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
 an engagement column, a weekday-hour square or a post for what's behind it; a month on the people chart opens its weeks, a week its
 days (Back in the toolbar goes up again). A tile scrolls to its chart.
@@ -67,6 +67,16 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsTable th, #statsRoot .statsTable td { padding: 3px 10px 3px 0; text-align: right; }
 	#statsRoot .statsTable th:first-child, #statsRoot .statsTable td:first-child { text-align: left; }
 	#statsRoot .statsLoading { opacity: .5; pointer-events: none; }
+	#statsTip { position: fixed; z-index: 40000; pointer-events: none; display: none; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,.45); box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; max-width: 360px; }
+	#statsTip .statsTipTitle { font-weight: bold; margin-bottom: 2px; }
+	#statsTip .statsTipRow { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+	#statsTip .statsTipKey { display: inline-block; width: 12px; height: 3px; border-radius: 2px; flex: none; }
+	#statsTip .statsTipName { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+	#statsTip .statsTipValue { font-variant-numeric: tabular-nums; padding-left: 12px; font-weight: bold; }
+	#statsTip .statsTipArrow { position: absolute; width: 0; height: 0; border: 8px solid transparent; }
+	#statsTip.statsTipUp .statsTipArrow { bottom: -16px; border-top-color: rgba(128,128,128,.7); }
+	#statsTip.statsTipRight .statsTipArrow { left: -16px; border-right-color: rgba(128,128,128,.7); }
+	#statsTip.statsTipLeft .statsTipArrow { right: -16px; border-left-color: rgba(128,128,128,.7); }
 	#statsRoot .statsLink { cursor: pointer; }
 	#statsRoot .statsLink:hover .statsRowName { text-decoration: underline; }
 	#statsRoot .statsHeat td.statsLink:hover { outline: 2px solid var(--s2); }
@@ -196,6 +206,48 @@ $(document).ready(function () {
 		series: [{ name, data, color, dash }]
 	************************************************************************************************ */
 	var draw = {};
+	/* The hover popup (2026-12-22, owner: "the information popup often hides the item underneath that I have to click. can you move
+	the popup a bit further away and have a callout with a small arrow > to point to the graph on hover?"). Every chart draws its own
+	popup instead of Kendo's or Chart.js's: it sits above the chart's plot area, clear of every column and point, with an arrow
+	pointing down at the hovered one; when there's no room above (the window's top edge), it goes beside the hovered one, pointing at
+	it. The Most read bars put it beside the bar's end. It never takes the mouse (pointer-events: none), so a click reaches the bar. */
+	var tip = $("#statsTip");
+	if (!tip.length) {
+		tip = $('<div id="statsTip" role="tooltip"><div class="statsTipBody"></div><span class="statsTipArrow"></span></div>').appendTo(document.body);
+	}
+	tip.hide();
+	function tipHide() { tip.hide(); }
+	// rows: [{ name, value, color, dash }]. a (viewport pixels): x, top, bottom, left, right of the hovered thing, and plotTop.
+	function tipShow(title, rows, a, side) {
+		var surface = root[0].style.getPropertyValue("--statsSurface") || "#ffffff";
+		tip.find(".statsTipBody").html('<div class="statsTipTitle">' + esc(title) + "</div>" + rows.map(function (r) {
+			return '<div class="statsTipRow"><span class="statsTipKey" style="background:' + r.color + (r.dash ? "; height: 0; border-top: 2px dashed " + r.color + "; background: none" : "") + '"></span><span class="statsTipName">' + esc(r.name) + '</span><span class="statsTipValue">' + num(r.value) + "</span></div>";
+		}).join(""));
+		tip.css({ background: surface, color: ink, left: 0, top: 0 }).removeClass("statsTipUp statsTipLeft statsTipRight").show();
+		var w = tip.outerWidth(), h = tip.outerHeight(), vw = window.innerWidth, vh = window.innerHeight, gap = 12, arrow = 8, left, top, ax;
+		var above = Math.min(a.top, a.plotTop) - gap - arrow - h;
+		if (!side && above >= 4) {
+			left = Math.max(4, Math.min(vw - w - 4, a.x - w / 2));
+			ax = Math.max(12, Math.min(w - 12, a.x - left));
+			tip.addClass("statsTipUp").css({ left: left, top: above }).find(".statsTipArrow").css({ left: ax - arrow, top: "" });
+			return;
+		}
+		// Beside it: right of it, or left of it when that would leave the screen.
+		top = Math.max(4, Math.min(vh - h - 4, (side ? (a.top + a.bottom) / 2 : a.top) - h / 2));
+		ax = Math.max(12, Math.min(h - 12, (side ? (a.top + a.bottom) / 2 : a.top) - top));
+		if (a.right + gap + arrow + w <= vw - 4) {
+			tip.addClass("statsTipRight").css({ left: a.right + gap + arrow, top: top });
+		} else {
+			tip.addClass("statsTipLeft").css({ left: Math.max(4, a.left - gap - arrow - w), top: top });
+		}
+		tip.find(".statsTipArrow").css({ top: ax - arrow, left: "" });
+	}
+	function tipRows(series, i) {
+		return series.filter(function (s) { return s.data[i] !== null && s.data[i] !== undefined; }).map(function (s) { return { name: s.name, value: s.data[i], color: s.color, dash: s.dash }; });
+	}
+	root.on("mouseleave", tipHide);
+	$(document).on("scroll.statsTip wheel.statsTip", function () { if ($("#statsRoot").length) { tipHide(); } else { $(document).off(".statsTip"); tip.remove(); } });
+
 
 	if (cfg.kendo) {
 		// As many date labels as fit side by side (Kendo would tilt them, or draw them over each other).
@@ -211,19 +263,42 @@ $(document).ready(function () {
 			var o = {
 				chartArea: { background: "transparent" },
 				legend: { position: "bottom", labels: { color: ink } },
-				categoryAxis: { categories: labels, labels: { color: ink, step: labelStep(id, labels.length), rotation: 0 }, majorGridLines: { visible: false }, line: { color: grid } },
-				valueAxis: { labels: { color: ink, format: "n0" }, line: { visible: false }, majorGridLines: { color: grid }, min: 0 },
-				tooltip: { visible: true, shared: true, format: "n0" },
+				categoryAxis: { name: "cat", categories: labels, labels: { color: ink, step: labelStep(id, labels.length), rotation: 0 }, majorGridLines: { visible: false }, line: { color: grid } },
+				valueAxis: { name: "val", labels: { color: ink, format: "n0" }, line: { visible: false }, majorGridLines: { color: grid }, min: 0 },
+				tooltip: { visible: false },
 				transitions: false
 			};
 			if (whole) { o.valueAxis.majorUnit = whole; }
 			return o;
 		};
-		var kendoMake = function (id, options) {
+		var kendoMake = function (id, options, tipFor) {
 			var el = $("#" + id);
 			if (el.data("kendoChart")) { el.data("kendoChart").destroy(); el.empty(); }
+			if (tipFor) {
+				options.plotAreaHover = function (e) { kendoTip(el, e.category, tipFor); };
+				options.plotAreaLeave = tipHide;
+			}
 			el.kendoChart(options);
+			el.off("mouseleave.statsTip").on("mouseleave.statsTip", tipHide);
 			charts[id] = el.data("kendoChart");
+		};
+		// Where the hovered category is, from the chart's own axes (slot gives the chart's coordinates).
+		var kendoTip = function (el, category, tipFor) {
+			var chart = el.data("kendoChart"), i = tipFor.labels.indexOf(category);
+			if (!chart || i < 0) { tipHide(); return; }
+			try {
+				var cat = chart.findAxisByName("cat"), val = chart.findAxisByName("val"), box = el[0].getBoundingClientRect();
+				var c = cat.slot(i), v = val.slot(0, Math.max(0.0001, tipFor.top(i))), r = val.range(), plot = val.slot(r.min, r.max);
+				if (tipFor.horizontal) {
+					tipShow(tipFor.title(i), tipFor.rows(i), { x: box.left + v.origin.x + v.size.width, top: box.top + c.origin.y, bottom: box.top + c.origin.y + c.size.height, left: box.left + v.origin.x, right: box.left + v.origin.x + v.size.width + 34, plotTop: box.top + c.origin.y }, true);
+				} else {
+					tipShow(tipFor.title(i), tipFor.rows(i), { x: box.left + c.origin.x + c.size.width / 2, top: box.top + v.origin.y, bottom: box.top + v.origin.y + v.size.height, left: box.left + c.origin.x, right: box.left + c.origin.x + c.size.width, plotTop: box.top + plot.origin.y });
+				}
+			} catch (err) { tipHide(); }
+		};
+		var tipSpec = function (labels, series, stacked) {
+			return { labels: labels, title: function (i) { return labels[i]; }, rows: function (i) { return tipRows(series, i); },
+				top: function (i) { return series.reduce(function (m, s) { var v = Number(s.data[i] || 0); return stacked ? m + v : Math.max(m, v); }, 0); } };
 		};
 		draw.line = function (id, labels, series, onClick) {
 			var o = kendoBase(id, labels, series, false);
@@ -233,7 +308,7 @@ $(document).ready(function () {
 			o.pannable = { lock: "y", key: "shift" };
 			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "none" } };
 			o.legend.visible = series.length > 1;
-			kendoMake(id, o);
+			kendoMake(id, o, tipSpec(labels, series, false));
 		};
 		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = kendoBase(id, labels, series, stacked);
@@ -242,7 +317,7 @@ $(document).ready(function () {
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
 			o.pannable = { lock: "y", key: "shift" };
 			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "none" } };
-			kendoMake(id, o);
+			kendoMake(id, o, tipSpec(labels, series, stacked));
 		};
 		draw.bars = function (id, labels, values, barColor, onClick) {
 			var o = kendoBase(id, labels, [{ data: values }], false);
@@ -251,9 +326,8 @@ $(document).ready(function () {
 			o.seriesDefaults = { type: "bar", overlay: { gradient: "none" }, gap: 0.5, border: { width: 0 } };
 			o.series = [{ name: "Reads", data: values, color: barColor, labels: { visible: true, color: ink, format: "n0", position: "outsideEnd", background: "transparent" } }];
 			o.legend.visible = false;
-			o.tooltip = { visible: true, template: "#= kendo.htmlEncode(category) #: #= kendo.toString(value, 'n0') #" };
 			if (onClick) { o.seriesClick = function (e) { onClick(labels.indexOf(e.category)); }; }
-			kendoMake(id, o);
+			kendoMake(id, o, { labels: labels, horizontal: true, title: function (i) { return labels[i]; }, rows: function (i) { return [{ name: "Reads", value: values[i], color: barColor }]; }, top: function (i) { return values[i]; } });
 		};
 		draw.resetZoom = function () { if (state.data) { render(state.data); } };
 		draw.ready = function (go) { go(); };
@@ -264,13 +338,32 @@ $(document).ready(function () {
 			el.empty().append("<canvas></canvas>");
 			charts[id] = new Chart(el.find("canvas")[0], config);
 		};
+		// The hover popup (see tipShow): from the hovered elements' own positions on the canvas.
+		var chartJsTip = function (ctx) {
+			var chart = ctx.chart, t = ctx.tooltip;
+			if (!t || t.opacity === 0 || !t.dataPoints || !t.dataPoints.length) { tipHide(); return; }
+			var i = t.dataPoints[0].dataIndex, box = chart.canvas.getBoundingClientRect(), horizontal = chart.options.indexAxis === "y";
+			var top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity, x = 0;
+			chart.data.datasets.forEach(function (ds, d) {
+				var meta = chart.getDatasetMeta(d), el = meta.data[i];
+				if (!el || meta.hidden) { return; }
+				var p = el.getProps(["x", "y", "base", "width", "height"], true), half = horizontal ? (p.height || 8) / 2 : (p.width || 8) / 2;
+				if (horizontal) { top = Math.min(top, p.y - half); bottom = Math.max(bottom, p.y + half); left = Math.min(left, p.base); right = Math.max(right, p.x); x = p.x; }
+				else { top = Math.min(top, p.y, p.base === undefined ? p.y : p.base); bottom = Math.max(bottom, p.y); left = Math.min(left, p.x - half); right = Math.max(right, p.x + half); x = p.x; }
+			});
+			if (top === Infinity) { tipHide(); return; }
+			var rows = chart.data.datasets.filter(function (ds, d) { return !chart.getDatasetMeta(d).hidden && ds.data[i] !== null && ds.data[i] !== undefined; }).map(function (ds) {
+				return { name: ds.label, value: ds.data[i], color: ds.borderColor || ds.backgroundColor, dash: ds.borderDash && ds.borderDash.length };
+			});
+			tipShow(chart.data.labels[i], rows, { x: box.left + x, top: box.top + top, bottom: box.top + bottom, left: box.left + left, right: box.left + right + (horizontal ? 34 : 0), plotTop: box.top + chart.chartArea.top }, horizontal);
+		};
 		var chartJsOptions = function (labels, zoom) {
 			var o = {
 				responsive: true,
 				maintainAspectRatio: false,
 				animation: false,
 				interaction: { mode: "index", intersect: false },
-				plugins: { legend: { position: "bottom", labels: { color: ink, usePointStyle: true, boxWidth: 7, boxHeight: 7, padding: 14 } }, tooltip: { callbacks: { label: function (c) { return " " + c.dataset.label + ": " + num(c.parsed.y); } } } },
+				plugins: { legend: { position: "bottom", labels: { color: ink, usePointStyle: true, boxWidth: 7, boxHeight: 7, padding: 14 } }, tooltip: { enabled: false, external: chartJsTip } },
 				scales: {
 					x: { ticks: { color: ink, autoSkip: true, maxTicksLimit: cfg.mobile ? 6 : 12, maxRotation: 0 }, grid: { display: false }, border: { color: grid } },
 					y: { beginAtZero: true, ticks: { color: ink, precision: 0 }, grid: { color: grid }, border: { display: false } }
@@ -312,7 +405,6 @@ $(document).ready(function () {
 			o.indexAxis = "y";
 			o.interaction = { mode: "nearest", axis: "y", intersect: false };
 			o.plugins.legend.display = false;
-			o.plugins.tooltip.callbacks.label = function (c) { return " " + num(c.parsed.x); };
 			o.scales = {
 				x: { beginAtZero: true, ticks: { color: ink, precision: 0 }, grid: { color: grid }, border: { display: false } },
 				y: { ticks: { color: ink, autoSkip: false, callback: function (v) { var t = String(labels[v]); return t.length > 38 ? t.slice(0, 36) + "\u2026" : t; } }, grid: { display: false } }
@@ -530,6 +622,7 @@ $(document).ready(function () {
 	}
 
 	function render(d) {
+		tipHide();
 		var labels = d.buckets.map(function (b) { return b.label; });
 		var grainWord = { day: "day", week: "week", month: "month" }[d.grain];
 		tiles(d);
