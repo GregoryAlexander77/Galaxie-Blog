@@ -14,6 +14,10 @@
 #   galaxie-release latest                the releases this blog may take (with CHANNEL set) and the newest; apply latest takes it
 #   galaxie-release promote <tag>         galaxieblog.org only: lets customer blogs take <tag> (PROMOTE_FILE); unpromote <tag> takes it back
 #   galaxie-release clear                 only clear Lucee's template cache
+#   galaxie-release precheck <tag>        the pre-checks only: leftovers, the site around the blog (ROOT), disk space, the blog's errors
+#   galaxie-release sites list            every blog in sites.conf (multi-site management), with its release
+#   galaxie-release sites check <tag>     the pre-checks and check on every blog in sites.conf, in order, and a summary; changes nothing
+#   galaxie-release sites add <name> <folder> <address> [root folder]   adds a blog to sites.conf (and sets up its release folder)
 #
 # Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
 #   SITE     the blog's folder                 /home/galaxieblog/public_html
@@ -24,13 +28,16 @@
 #   APPROVAL_MINUTES  how long apply and rollback wait for approval in the blog   15
 #   CHANNEL  a customer blog: the list of releases it may take, eg https://updates.galaxieblog.org/releases.txt (empty: any tag)
 #   PROMOTE_FILE  galaxieblog.org: where promote writes that list (the updates site's releases.txt)
+#   ROOT     the site around the blog, when the blog is in a subfolder (eg /home/swc/public_html for .../public_html/blog): precheck reads its pages
+#   STATUS_TOKEN  an API token with the Site status part: precheck reads the blog's errors from GET /status (optional)
+#   SITES_CONF    the list of blogs for  sites ...                 /root/galaxie-release/sites.conf
 # Options: --no-web (no cache clear or smoke test), --yes (apply without asking; only with --no-approval),
 #          --no-approval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
 #          Who used it goes in the history and state/no-approval.log).
 #
 # Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config/releaseRequest.ini.cfm, the blog
 # shows it in the admin, and someone with Approve Releases approves or cancels it in the admin's approval window, after a code or a
-# passkey. Only when the blog has releaseUpdater=yes in config/galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config/releaseHold.ini.cfm) refuses every apply.
+# passkey. Only when the blog has releaseUpdater=yes under [default] in config/galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config/releaseHold.ini.cfm) refuses every apply.
 set -u
 HOME_DIR=${HOME_DIR:-/root/galaxie-release}
 [ -f "$HOME_DIR/settings" ] && . "$HOME_DIR/settings"
@@ -41,6 +48,8 @@ REMOTE=${REMOTE:-https://github.com/GregoryAlexander77/Galaxie-Blog.git}
 APPROVAL_MINUTES=${APPROVAL_MINUTES:-15}
 CHANNEL=${CHANNEL:-}
 PROMOTE_FILE=${PROMOTE_FILE:-}
+ROOT=${ROOT:-}
+STATUS_TOKEN=${STATUS_TOKEN:-}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
@@ -226,7 +235,12 @@ smoke() {
 
 # ---------- approval in the blog (2026-12-19; models/services/ReleaseApproval.cfc)
 REQ=$SITE/config/releaseRequest.ini.cfm; ANS=$SITE/config/releaseAnswer.ini.cfm; HOLD=$SITE/config/releaseHold.ini.cfm
-approval_on() { grep -qiE '^[[:space:]]*releaseUpdater[[:space:]]*=[[:space:]]*yes' "$SITE/config/galaxie.ini.cfm" 2>/dev/null; }
+approval_on() {   # releaseUpdater=yes under [default], the only place the blog reads it (models/services/ReleaseApproval.cfc)
+  awk '{ l = tolower($0); gsub(/\r/, "", l) }
+    l ~ /^[[:space:]]*\[.*\][[:space:]]*$/ { s = (l ~ /^[[:space:]]*\[default\][[:space:]]*$/); next }
+    s && l ~ /^[[:space:]]*releaseupdater[[:space:]]*=[[:space:]]*yes[[:space:]]*$/ { f = 1 }
+    END { exit !f }' "$SITE/config/galaxie.ini.cfm" 2>/dev/null
+}
 held() { approval_on && [ -f "$HOLD" ]; }
 asks_blog() { [ $APPROVAL = 1 ] && [ -f "$SITE/models/services/ReleaseApproval.cfc" ] && approval_on; }
 ini_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1 | tr -d '\r'; }
@@ -315,6 +329,140 @@ go() {   # go <from tag> <to tag> <what>
   echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
 }
 
+# ---------- multi-site management (2026-12-22, step 3): every Galaxie blog on this server, listed in sites.conf
+# A block per site:          [savewoodcreek]
+#   path    = the blog's folder (SITE)                    /home/swc/public_html/blog
+#   url     = the blog's address (URL)                    https://www.savewoodcreek.org/blog
+#   root    = the site around the blog, if it has one     /home/swc/public_html
+#   home    = its release folder (HOME_DIR), one per site  /root/galaxie-release/sites/savewoodcreek
+#   owner   = the user that owns its files (OWNER)
+#   channel = early, live or hold (hold: skipped)         live
+#   order   = lower goes first                            30
+#   token   = a read-only API token with the Site status part (optional): the pre-checks then read its errors
+#   releases = its release list (CHANNEL), for a customer blog (optional)
+# A site's own settings file in its home wins over the block.
+SITES_CONF=${SITES_CONF:-/root/galaxie-release/sites.conf}
+SEP=$'\x1f'   # between the fields of a sites_read line (with a tab, read would run empty fields together)
+need_sites() { [ -f "$SITES_CONF" ] || die "no $SITES_CONF yet: add a blog with  galaxie-release sites add <name> <folder> <address> [root folder]"; }
+sites_read() {   # prints "order name path url root home owner channel token releases" (SEP between) for each block, in order
+  awk -v base="$(dirname "$SITES_CONF")" '
+    function flush() { if (n != "") { if (h == "") h = base "/sites/" n; if (ch == "") ch = "live"; if (o == "") o = 50;
+        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", o, n, p, u, r, h, ow, ch, tk, rl } }
+    /^[[:space:]]*(#|;|$)/ { next }
+    /^[[:space:]]*\[[^]]+\][[:space:]]*$/ { flush(); n = $0; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", n); p = u = r = h = ow = ch = o = tk = rl = ""; next }
+    { line = $0; sub(/[[:space:]]+#.*$/, "", line); k = line; sub(/=.*/, "", k); gsub(/[[:space:]]/, "", k); v = line; sub(/^[^=]*=/, "", v); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+      if (k == "path") p = v; else if (k == "url") u = v; else if (k == "root") r = v; else if (k == "home") h = v; else if (k == "owner") ow = v
+      else if (k == "channel") ch = v; else if (k == "order") o = v; else if (k == "token") tk = v; else if (k == "releases") rl = v }
+    END { flush() }' "$SITES_CONF" | tr -d '\r' | sort -t"$SEP" -k1,1n -k2,2
+}
+site_env() {   # runs this script for one site:  site_env <path> <url> <home> <owner> <root> <token> <releases> <command> [args]
+  local p=$1 u=$2 h=$3 ow=$4 r=$5 tk=$6 rl=$7; shift 7
+  local o=(); [ $WEB = 0 ] && o+=(--no-web)
+  env SITE="$p" URL="$u" HOME_DIR="$h" OWNER="${ow:-$OWNER}" ROOT="$r" STATUS_TOKEN="$tk" CHANNEL="$rl" SITES_CONF="$SITES_CONF" bash "$0" "$@" "${o[@]}"
+}
+
+# ---------- pre-checks (2026-12-22): what broke savewoodcreek.org on 2026-12-20, found before anything is written. ROOT is the site
+# around the blog (optional), STATUS_TOKEN a token with the Site status part (optional). Prints PRECHECK lines; exit 1 on a STOP.
+precheck() {   # precheck <tag>
+  local tc cur cc stops=0 warns=0 rel free list tree curtree f refs ref p
+  tc=$(fetch "$1") || exit 1; cur=$(current)
+  tree=$(g ls-tree -r --name-only "$tc")
+  [ -n "$cur" ] && cc=$(fetch "$cur" 2>/dev/null) && curtree=$(g ls-tree -r --name-only "$cc")
+  load_excludes "$tc"
+  pstop() { echo "PRECHECK STOP: $*"; stops=$((stops+1)); }
+  pwarn() { echo "PRECHECK WARN: $*"; warns=$((warns+1)); }
+  # Leftovers: Application files the release doesn't have (apply offers to move them; here they're only listed)
+  list=$(tr 'A-Z' 'a-z' <<< "$tree")
+  while IFS= read -r f; do
+    p=${f#"$SITE"/}; excluded "$p" && continue
+    [ "$(tr 'A-Z' 'a-z' <<< "$p")" = org/camden/blog/application.cfm ] && continue
+    grep -qxF "$(tr 'A-Z' 'a-z' <<< "$p")" <<< "$list" || pwarn "leftover $p: an Application file from an older version takes over its folder (apply offers to move it)"
+  done < <(find "$SITE" -type f \( -iname application.cfc -o -iname application.cfm \) 2>/dev/null)
+  # The site around the blog
+  if [ -n "${ROOT:-}" ] && [ "${ROOT%/}" != "${SITE%/}" ]; then
+    case "$SITE/" in "${ROOT%/}"/*) rel=${SITE#"${ROOT%/}"/}; rel=${rel%/};; *) rel=""; pwarn "root $ROOT doesn't hold the blog's folder $SITE: its pages aren't checked";; esac
+    if [ -n "$rel" ]; then
+      while IFS= read -r f; do
+        if grep -qiE "ApplicationProxyReference|extends[[:space:]]*=[[:space:]]*[\"']?[^\"' >]*\b${rel//\//.}\.application\b|include[^>]*${rel}/application\.cf" "$f" 2>/dev/null; then
+          pstop "${f#"${ROOT%/}"/} extends or includes the blog's Application file: every page there runs the blog's start-up. Give it its own Application.cfc with its own name."
+        fi
+      done < <(find "${ROOT%/}" -path "${SITE%/}" -prune -o -type f \( -iname application.cfc -o -iname application.cfm -o -iname applicationproxyreference.cfc \) -print 2>/dev/null)
+      while IFS= read -r f; do
+        refs=$(grep -oE "(https?://[^/\"' )]+)?[/\"'(=]${rel}/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,5}" "$f" 2>/dev/null | sed -E "s#^(https?://[^/]+)?[/\"'(=]##; s#^${rel}/##" | sort -u)
+        for ref in $refs; do
+          grep -qxF "$ref" <<< "$tree" && continue
+          excluded "$ref" && continue
+          if [ -n "${curtree:-}" ] && grep -qxF "$ref" <<< "$curtree"; then pstop "${f#"${ROOT%/}"/} uses /$rel/$ref, which $1 moves or deletes: change that page first"
+          elif [ ! -e "$SITE/$ref" ]; then pwarn "${f#"${ROOT%/}"/} uses /$rel/$ref, which isn't there now either (already a 404; not this release)"; fi
+        done
+      done < <(find "${ROOT%/}" -path "${SITE%/}" -prune -o -type f -size -2M \( -iname '*.cfm' -o -iname '*.cfc' -o -iname '*.htm' -o -iname '*.html' -o -iname '*.css' -o -iname '*.js' \) -print 2>/dev/null)
+    fi
+  fi
+  # Disk space for the backup and the new files
+  free=$(df -Pk "$SITE" 2>/dev/null | awk 'NR==2 {print $4}')
+  if [ -n "$free" ]; then
+    if [ "$free" -lt 204800 ]; then pstop "only $((free/1024)) MB free where the blog is"; elif [ "$free" -lt 1048576 ]; then pwarn "only $((free/1024)) MB free where the blog is"; fi
+  fi
+  # The blog's own report (GET /status, with a token that has the Site status part)
+  if [ -n "${STATUS_TOKEN:-}" ]; then
+    local js
+    js=$(curl -fsS -m 30 -H "Authorization: Bearer $STATUS_TOKEN" "${URL%/}/api/v1/index.cfm/status" 2>/dev/null)
+    if [ -z "$js" ]; then pwarn "the blog's status (${URL%/}/api/v1/index.cfm/status) didn't answer: is the site up, and is the token right?"
+    else
+      local n; n=$(sed -nE 's/.*"last24Hours":[[:space:]]*([0-9]+).*/\1/p' <<< "$js" | head -1)
+      [ -n "$n" ] && [ "$n" -gt 20 ] && pwarn "$n errors in the last 24 hours: the site may already be broken (see Blog Updates and the error log)"
+      [ -n "$n" ] && echo "PRECHECK ok: the blog answers; errors in the last 24 hours: $n"
+    fi
+  fi
+  echo "PRECHECK: stops $stops, warnings $warns"
+  [ $stops -eq 0 ]
+}
+
+sites_list() {
+  local o n p u r h ow ch tk rl cur
+  printf '%-5s %-18s %-7s %-22s %s\n' order site channel release address
+  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+    cur=$( [ -f "$h/state/current" ] && cut -d' ' -f1 "$h/state/current" || echo "(not adopted)")
+    printf '%-5s %-18s %-7s %-22s %s\n' "$o" "$n" "$ch" "$cur" "$u"
+  done < <(sites_read)
+}
+
+sites_check() {   # sites_check <tag>: the pre-checks and check on every site, in order; changes nothing
+  local o n p u r h ow ch tk rl out res summary=() worst=0
+  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+    echo; echo "==== $n ($u)"
+    if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
+    out=$(mktemp)
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" 2>&1 | tee "$out"
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" 2>&1 | tee -a "$out"
+    if grep -qE '^(STOP|PRECHECK STOP)' "$out"; then res="STOP ($(grep -cE '^(STOP|PRECHECK STOP)' "$out"))"; worst=1
+    elif grep -q '^PRECHECK WARN' "$out"; then res="OK, with $(grep -c '^PRECHECK WARN' "$out") warning(s)"
+    else res=OK; fi
+    summary+=("$n: $res"); rm -f "$out"
+  done < <(sites_read)
+  echo; echo "==== Summary for $1"; printf '  %s\n' "${summary[@]}"
+  [ $worst = 0 ] && echo "Every site is OK to apply." || echo "STOP: fix the sites marked STOP first (paste this output to Claude). Nothing was changed."
+  return $worst
+}
+
+sites_add() {   # sites_add <name> <path> <url> [root]
+  local n=$1 p=$2 u=$3 r=${4:-} h last
+  [[ "$n" =~ ^[A-Za-z0-9_-]+$ ]] || die "a site's name is letters, digits, - and _ (eg savewoodcreek)"
+  [ -d "$p" ] || die "no folder $p"
+  [ -f "$SITES_CONF" ] && grep -qE "^[[:space:]]*\[$n\][[:space:]]*$" "$SITES_CONF" && die "$n is already in $SITES_CONF"
+  mkdir -p "$(dirname "$SITES_CONF")"
+  [ -f "$SITES_CONF" ] || printf '# Galaxie blogs on this server, for  galaxie-release sites ...  (tools/release/README.md, multi-site management)\n' > "$SITES_CONF"
+  last=$( [ -s "$SITES_CONF" ] && sites_read 2>/dev/null | tail -1 | cut -d"$SEP" -f1 ); last=${last:-0}
+  h=$(dirname "$SITES_CONF")/sites/$n
+  printf '\n[%s]\npath    = %s\nurl     = %s\n%shome    = %s\nchannel = live\norder   = %s\n' "$n" "$p" "$u" "${r:+root    = $r
+}" "$h" "$((last+10))" >> "$SITES_CONF"
+  echo "Added $n to $SITES_CONF:"; sed -n "/^\[$n\]/,/^order/p" "$SITES_CONF" | sed 's/^/  /'
+  echo "Its release folder is $h. To use an existing one (eg /root/galaxie-release for the first blog), change home there."
+  [ -d "$h/galaxie.git" ] || site_env "$p" "$u" "$h" "" "$r" "" "" setup
+  echo "Next:  galaxie-release sites check <tag>   (adopt it first if it says no release is recorded:"
+  echo "       SITE=$p URL=$u HOME_DIR=$h galaxie-release adopt <the tag that matches it>)"
+}
+
 case "$CMD" in
   setup)
     [ -d "$GITDIR" ] && { echo "Already set up: $GITDIR"; exit 0; }
@@ -361,6 +509,15 @@ case "$CMD" in
     held && echo "Updates: on hold in the blog"
     [ -f "$STATE/history" ] && { echo "History (newest last):"; tail -n 10 "$STATE/history" | sed 's/^/  /'; };;
   clear) clearcache;;
+  precheck) need_setup; need_tag; resolve_latest; precheck "$TAG";;
+  sites)
+    case "$TAG" in
+      list) need_sites; sites_list;;
+      check) need_sites; [ -n "${ARGS[2]:-}" ] || die "which release? for example: galaxie-release sites check build-20261222b"; TAG=${ARGS[2]}; sites_check "$TAG";;
+      add) [ -n "${ARGS[4]:-}" ] || die "galaxie-release sites add <name> <the blog's folder> <its address> [the site's root folder]"
+        sites_add "${ARGS[2]}" "${ARGS[3]}" "${ARGS[4]}" "${ARGS[5]:-}";;
+      *) die "galaxie-release sites list | sites check <tag> | sites add <name> <folder> <address> [root]";;
+    esac;;
   latest)
     [ -n "$CHANNEL" ] || die "no CHANNEL (release list) in the settings: this blog may take any tag"
     list=$(channel_list) || exit 1; echo "Releases this blog may take ($CHANNEL), newest last:"; echo "$list" | sed 's/^/  /'
@@ -395,5 +552,5 @@ case "$CMD" in
     cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
     echo "quick - $(date -u +%FT%TZ) quick mode on until $until UTC by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
-  *) sed -n '2,33p' "$0";;
+  *) sed -n '2,40p' "$0";;
 esac
