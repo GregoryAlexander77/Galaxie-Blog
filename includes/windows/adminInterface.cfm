@@ -1313,6 +1313,11 @@ and only when releaseUpdater=yes is in config/galaxie.ini.cfm. See models/servic
 <cfcase value=141>
 	<cfinclude template="../../admin/adminInterface/releaseApproval.cfm">
 </cfcase>
+<!--- 151 Sites (2026-12-22, multi-site management step 5): every Galaxie site on one screen. Administrators, and only with sitesPage=yes in
+config/galaxie.ini.cfm. See models/services/SitesWatch.cfc. --->
+<cfcase value=151>
+	<cfinclude template="../../admin/adminInterface/sites.cfm">
+</cfcase>
 <!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
 blog's owner and the roles with the Manage plugins capability turn them on and off (Plugins.cfc canManage). 135: a plugin's own settings page. --->
 <cfcase value=134>

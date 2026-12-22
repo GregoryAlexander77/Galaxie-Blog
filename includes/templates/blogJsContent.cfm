@@ -905,6 +905,12 @@
 				var windowHeight = "<cfif session.isMobile>50%<cfelse>35%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>40%</cfif>";
 				var windowTitle = "Insert Documents";
+			} else if (Id == 151){
+				// Sites (2026-12-22, multi-site management): every Galaxie site on one screen. See admin/adminInterface/sites.cfm.
+				var windowName = "sitesWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>85%</cfif>";
+				var windowTitle = "Sites";
 			} else if (Id == 141){
 				// Approve an update (2026-12-19, owner): the release updater waits for an answer here. See admin/adminInterface/releaseApproval.cfm.
 				var windowName = "releaseApprovalWindow";

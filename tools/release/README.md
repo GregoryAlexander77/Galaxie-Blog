@@ -132,6 +132,22 @@ also asks once for the ColdFusion Administrator password, for every blog). For e
 blogs after it aren't touched. A blog whose post-checks fail is rolled back at once (written in its history as a rollback
 without approval, "by sites apply, after the post-checks failed") and the run stops.
 
+### Every site on one screen: the Sites window
+
+One blog, usually galaxieblog.org, can watch every Galaxie site you look after, on any server: Admin, Tools, **Sites**
+(Administrators only). It's off until `sitesPage=yes` is under `[default]` in that blog's `config/galaxie.ini.cfm`.
+
+Add each site with its address, its server and its channel. For more than up or down, make a sites token on that site
+(Integrations, a new API token with only Site status) and paste it in: the window then shows its build, Galaxie and database
+versions, errors in the last 24 hours with the newest one, the last time it couldn't start, and memory, with each server's
+memory divided by its sites. The token is kept encrypted, with a key in `galaxie.ini.cfm` (`[sites] encryptionKey`).
+
+Every 5 minutes (a scheduled task, `galaxieSitesWatch<blogId>`, made with the first site) the blog opens each site's home
+page and status address. A site that is down, more than twice as slow as usual, or behind the newest build on the promoted
+list (Promoted builds, `releases.txt`) is shown first. A site that fails two checks in a row is down: the blog's email
+address gets one message then, and one when it's back. The list and the last results are in `config/sitesWatch.json.cfm` and
+`config/sitesWatchState.json.cfm`, which are never served.
+
 ## After an update: reinit and the post-checks
 
 From 5.35, `apply` and `rollback` reinitialize the blog themselves: the updater writes a one-time key to

@@ -1334,7 +1334,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "137", "EditFile" ],
 			// Documents (2026-12-17): Manage Documents, made by Documents.cfc ensureCapability.
 			[ "139", "ManageDocuments" ],
-			[ "8,127,136", "Administrator" ]
+			[ "8,127,136,151", "Administrator" ]
 		];
 		var windows = {};
 		var group = [];
