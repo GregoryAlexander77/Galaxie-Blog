@@ -600,9 +600,13 @@ function Invoke-ForSite($x, [string[]]$what) {
 	if ($x.releases) { $a += @('-Channel', $x.releases) }; if ($x.cfadminuser) { $a += @('-CfAdminUser', $x.cfadminuser) }
 	if ($NoWeb) { $a += '-NoWeb' }
 	$lines = New-Object Collections.Generic.List[string]
-	& $exe @a 2>&1 | ForEach-Object { $l = "$_"; Write-Host $l; $lines.Add($l) }   # shown as it comes (an apply may wait for approval)
+	& $exe @a 2>&1 | ForEach-Object {   # shown as it comes (an apply may wait for approval)
+		$l = "$_"
+		if ($script:HideOk -and $l -like 'OK to apply*') { $l = 'NOT OK to apply: the files are fine, but the pre-checks above said STOP' }
+		Write-Host $l; $lines.Add($l)
+	}
 	$script:ChildExit = $LASTEXITCODE
-	return , $lines.ToArray()
+	return $lines.ToArray()   # callers wrap it in @( ): no leading comma, or it would be an array inside an array
 }
 # ---------- after an update (2026-12-22, multi-site management): the blog reinitializes itself, then the post-checks
 function Invoke-Reinit {
@@ -627,6 +631,7 @@ function Save-ErrorsBefore {
 	$js = Get-Status
 	if ($js) { Set-Content -LiteralPath $f -Value ([int]$js.data.errors.last24Hours) } elseif (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
 }
+$ErrorPage = 'An unexpected error occurred'   # the blog's error page (Application.cfc onError) answers 200
 function Get-Page([string]$u) {
 	# @{ code; ms; text } for one address (a page that answers with an error still gives its code)
 	$sw = [Diagnostics.Stopwatch]::StartNew()
@@ -644,6 +649,7 @@ function Invoke-Postcheck([string]$t) {
 	$p = Get-Page $homeUrl
 	if ($p.code -ne 200) { PFail "the home page answers $($p.code)" }
 	elseif ($p.text -match 'This site is being updated|This site is not available right now') { PFail 'the home page shows the being updated or not available page' }
+	elseif ($p.text -match $ErrorPage) { PFail "the home page shows the blog's error page ($([regex]::Match($p.text, 'Error [0-9A-F]{6}').Value))" }
 	else {
 		if ($p.ms -gt 3000) { PFail "the home page took $($p.ms) ms (more than 3 seconds)" } else { Write-Host "POSTCHECK ok: home page $($p.ms) ms" }
 		$msFile = Join-Path $State 'home-ms'
@@ -654,10 +660,17 @@ function Invoke-Postcheck([string]$t) {
 	if ($rss.code -ne 200) { PFail "the RSS feed answers $($rss.code)" }
 	else {
 		$m = [regex]::Match($rss.text, '(?s)<item>.*?<link>([^<]+)</link>')
-		if ($m.Success) { $c = (Get-Page $m.Groups[1].Value.Trim()).code; if ($c -eq 200) { Write-Host 'POSTCHECK ok: the newest post answers 200' } else { PFail "the newest post ($($m.Groups[1].Value.Trim())) answers $c" } }
+		if ($m.Success) {
+			$pp = Get-Page $m.Groups[1].Value.Trim()
+			if ($pp.code -ne 200) { PFail "the newest post ($($m.Groups[1].Value.Trim())) answers $($pp.code)" }
+			elseif ($pp.text -match $ErrorPage) { PFail "the newest post ($($m.Groups[1].Value.Trim())) shows the blog's error page" }
+			else { Write-Host 'POSTCHECK ok: the newest post answers 200' }
+		}
 	}
-	$c = (Get-Page "$($Url.TrimEnd('/'))/admin/").code
-	if ($c -eq 200) { Write-Host 'POSTCHECK ok: the admin sign-in page answers 200' } else { PFail "the admin sign-in page answers $c" }
+	$pa = Get-Page "$($Url.TrimEnd('/'))/admin/"
+	if ($pa.code -ne 200) { PFail "the admin sign-in page answers $($pa.code)" }
+	elseif ($pa.text -match $ErrorPage) { PFail "the admin sign-in page shows the blog's error page" }
+	else { Write-Host 'POSTCHECK ok: the admin sign-in page answers 200' }
 	# The site around the blog: its front page, and every script and stylesheet it loads from the same site
 	$r = $Root.TrimEnd('\', '/'); $sep = [IO.Path]::DirectorySeparatorChar
 	if ($r -and $r -ne $Site -and ($Site + $sep).StartsWith($r + $sep, [StringComparison]::OrdinalIgnoreCase)) {
@@ -751,8 +764,9 @@ function Test-Sites([string]$t) {
 	foreach ($x in Read-Sites) {
 		Write-Host ''; Write-Host "==== $($x.name) ($($x.url))" -ForegroundColor Cyan
 		if ($x.channel -eq 'hold') { Write-Host 'on hold (channel = hold): skipped'; $summary += "$($x.name): on hold, skipped"; continue }
-		$out = @(Invoke-ForSite $x @('precheck', $t)) + @(Invoke-ForSite $x @('check', $t))
-		if (@($out | Where-Object { $_ -match '^PRECHECK STOP' }).Count -gt 0) { Write-Host 'NOT OK to apply: the pre-checks above said STOP' -ForegroundColor Red }
+		$out = @(Invoke-ForSite $x @('precheck', $t))
+		$script:HideOk = (@($out | Where-Object { $_ -match '^PRECHECK STOP' }).Count -gt 0)
+		try { $out += @(Invoke-ForSite $x @('check', $t)) } finally { $script:HideOk = $false }
 		$stops = @($out | Where-Object { $_ -match '^(PRECHECK )?STOP' }).Count; $warns = @($out | Where-Object { $_ -match '^PRECHECK WARN' }).Count
 		if ($stops -gt 0) { $summary += "$($x.name): STOP ($stops)"; $worst = 1 } elseif ($warns -gt 0) { $summary += "$($x.name): OK, with $warns warning(s)" } else { $summary += "$($x.name): OK" }
 	}

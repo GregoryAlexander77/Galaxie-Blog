@@ -440,6 +440,7 @@ status_json() { [ -n "${STATUS_TOKEN:-}" ] && curl -fsS -m 30 -H "Authorization:
 json_num() { sed -nE "s/.*\"$1\":[[:space:]]*([0-9]+).*/\1/p" <<< "$2" | head -1; }
 json_str() { sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" <<< "$2" | head -1; }
 errors_before() { local js; js=$(status_json) && json_num last24Hours "$js" > "$STATE/errors-before" || rm -f "$STATE/errors-before"; }
+ERROR_PAGE='An unexpected error occurred'   # the blog's error page (Application.cfc onError) answers 200
 fetch_url() {   # fetch_url <address>: sets code and secs, and leaves the page in the file $PAGE
   local out; PAGE=$(mktemp)
   out=$(curl -s -o "$PAGE" -w '%{http_code} %{time_total}' -L --max-time 60 "$1" 2>/dev/null) || out="000 60"
@@ -454,6 +455,7 @@ postcheck() {   # postcheck <tag>: the blog really works after an update. Prints
   ms=$(awk -v s="$secs" 'BEGIN { printf "%d", s * 1000 }')
   if [ "$code" != 200 ]; then pfail "the home page answers $code"
   elif grep -qiE 'This site is being updated|This site is not available right now' "$PAGE"; then pfail "the home page shows the being updated or not available page"
+  elif grep -qiE "$ERROR_PAGE" "$PAGE"; then pfail "the home page shows the blog's error page ($(grep -oiE 'Error [0-9A-F]{6}' "$PAGE" | head -1))"
   else
     [ "$ms" -gt 3000 ] && pfail "the home page took $ms ms (more than 3 seconds)" || echo "POSTCHECK ok: home page $ms ms"
     last=$(cat "$STATE/home-ms" 2>/dev/null)
@@ -466,13 +468,19 @@ postcheck() {   # postcheck <tag>: the blog really works after an update. Prints
   else
     post=$(tr -d '\r\n' < "$PAGE" | grep -oE '<item>.*' | grep -oE '<link>[^<]+</link>' | head -1 | sed -E 's#</?link>##g')
     rm -f "$PAGE"
-    if [ -n "$post" ]; then fetch_url "$post"; rm -f "$PAGE"
-      [ "$code" = 200 ] && echo "POSTCHECK ok: the newest post answers 200" || pfail "the newest post ($post) answers $code"
+    if [ -n "$post" ]; then fetch_url "$post"
+      if [ "$code" != 200 ]; then pfail "the newest post ($post) answers $code"
+      elif grep -qiE "$ERROR_PAGE" "$PAGE"; then pfail "the newest post ($post) shows the blog's error page"
+      else echo "POSTCHECK ok: the newest post answers 200"; fi
+      rm -f "$PAGE"
     fi
   fi
   rm -f "$PAGE" 2>/dev/null
-  fetch_url "${URL%/}/admin/"; rm -f "$PAGE"
-  [ "$code" = 200 ] && echo "POSTCHECK ok: the admin sign-in page answers 200" || pfail "the admin sign-in page answers $code"
+  fetch_url "${URL%/}/admin/"
+  if [ "$code" != 200 ]; then pfail "the admin sign-in page answers $code"
+  elif grep -qiE "$ERROR_PAGE" "$PAGE"; then pfail "the admin sign-in page shows the blog's error page"
+  else echo "POSTCHECK ok: the admin sign-in page answers 200"; fi
+  rm -f "$PAGE"
   # The site around the blog: its front page, and every script and stylesheet it loads from the same site
   if [ -n "${ROOT:-}" ] && [ "${ROOT%/}" != "${SITE%/}" ]; then
     case "$SITE/" in "${ROOT%/}"/*) r=${SITE#"${ROOT%/}"/}; r=${r%/}; root=${URL%/}; root=${root%/"$r"};; *) root="";; esac
@@ -552,8 +560,9 @@ sites_check() {   # sites_check <tag>: the pre-checks and check on every site, i
     if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
     out=$(mktemp)
     site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" < /dev/null 2>&1 | tee "$out"
-    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" < /dev/null 2>&1 | tee -a "$out"
-    grep -q '^PRECHECK STOP' "$out" && echo "NOT OK to apply: the pre-checks above said STOP"
+    if grep -q '^PRECHECK STOP' "$out"; then
+      site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" < /dev/null 2>&1 | sed 's/^OK to apply:.*/NOT OK to apply: the files are fine, but the pre-checks above said STOP/' | tee -a "$out"
+    else site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" < /dev/null 2>&1 | tee -a "$out"; fi
     if grep -qE '^(STOP|PRECHECK STOP)' "$out"; then res="STOP ($(grep -cE '^(STOP|PRECHECK STOP)' "$out"))"; worst=1
     elif grep -q '^PRECHECK WARN' "$out"; then res="OK, with $(grep -c '^PRECHECK WARN' "$out") warning(s)"
     else res=OK; fi
