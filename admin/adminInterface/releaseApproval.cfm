@@ -27,7 +27,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	#ra h4 { margin: 18px 0 6px; }
 </style>
 <cfoutput>
-<div id="ra">
+<div id="ra" data-request="#raMay ? encodeForHtmlAttribute(raRequest.id) : ''#">
 <cfif not raMay>
 	<blockquote class="k-notification-info"><p>Approving updates is for those with Approve Releases (Administrators have it; it can be given to other roles in Roles).</p></blockquote>
 <cfelse>

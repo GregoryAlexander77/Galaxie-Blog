@@ -1502,7 +1502,8 @@ for the passkey prompt above. --->
 </cfif>
 <!--- Approve an update (2026-12-19, owner: "I would prefer a popup window in a kendo window"): while the release updater on the server
 waits for an answer, window 141 opens by itself, here and with ?approveRelease=1. The page asks every 15 seconds
-while it is in view, and opens the window once for each update; closed, it stays closed until the next one. Only with
+while it is in view, and opens the window once for each update; closed, it stays closed until the next one. A window still open
+from an earlier update is replaced by the new one (2026-12-22). Only with
 releaseUpdater=yes in config/galaxie.ini.cfm, for those with Approve Releases (models/services/ReleaseApproval.cfc). --->
 <cfif application.blog.users.windowOpens(141)>
 	<cftry>
@@ -1518,7 +1519,9 @@ releaseUpdater=yes in config/galaxie.ini.cfm, for those with Approve Releases (m
 				var shownFor = "";
 				function openApproval(id) {
 					shownFor = id;
-					if (!$("##releaseApprovalWindow").data("kendoWindow")) { createAdminInterfaceWindow(141); }
+					// Leave a window that already shows this request alone (a code may be half typed); any other one is replaced.
+					if (id && $("##releaseApprovalWindow ##ra").attr("data-request") === id) { return; }
+					createAdminInterfaceWindow(141);
 				}
 				<cfif releaseHomeRequest.waiting or structKeyExists(url, "approveRelease")>setTimeout(function () { openApproval("#encodeForJavaScript(releaseHomeRequest.id)#"); }, 400);</cfif>
 				setInterval(function () {
