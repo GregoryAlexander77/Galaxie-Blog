@@ -1458,6 +1458,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	public string function makeCommentLink(string postId, required date datePosted, required string postAlias, required numeric commentId) output="false" hint="Generates links for a comment. We don't  need to cache this as we already have all of the date in the recent comments query object." {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var commentLink = "";
+		// With more than one language, the post's own language decides its address (/fr/...), as in every other link (5.35).
+		if (len(arguments.postId) and languagesOn()) {
+			return makeLink(postId=arguments.postId, commentId=arguments.commentId);
+		}
 		commentLink = instance.blogUrl & "/" 
 			   & year(arguments.datePosted) & "/" 
 			   & month(arguments.datePosted) & "/" 

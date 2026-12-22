@@ -358,7 +358,9 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				emailDesc = emailDesc,
 				emailBody = emailBody,
 				callToActionText = callToActionText,
-				callToActionLink = callToActionLink
+				callToActionLink = callToActionLink,
+				// The page they subscribed on, as the words above: without it the footer was in the main language.
+				language = application.blog.getPageLanguage()
 			);
 
 			// Email the subscriber asking them to confirm

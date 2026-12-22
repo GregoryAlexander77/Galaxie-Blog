@@ -501,8 +501,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				request.galaxieLanguagePath = rest;
 			}
 		}
-		if (not len(code) and len(url.lang ?: "") and len(url.lang) le 20) {
-			language = translations.findLanguage(url.lang);
+		// A component is called with the language in a header (blogJsContent.cfm): Adobe ColdFusion takes ?lang= for an argument of the function.
+		if (not len(code) and (len(url.lang ?: "") or len(cgi.http_x_galaxie_language)) and len(url.lang ?: "") le 20 and len(cgi.http_x_galaxie_language) le 20) {
+			language = translations.findLanguage(len(url.lang ?: "") ? url.lang : cgi.http_x_galaxie_language);
 			if (not structIsEmpty(language) and not language.isMain) {
 				code = language.code;
 			}

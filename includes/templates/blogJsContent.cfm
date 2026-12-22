@@ -8,10 +8,15 @@
 	<script type="<cfoutput>#scriptTypeString#</cfoutput>">	
 		<cfif len(request.galaxieLanguage ?: "")>
 		// A page in another language than the blog's main one (5.35, /fr/...): the windows and calls it makes to the blog carry the
-		// language, so they answer in it (Application.cfc languageRequest reads ?lang=).
+		// language, so they answer in it (Application.cfc languageRequest reads ?lang=). A call to a component (.cfc) carries it in a
+		// header instead: Adobe ColdFusion refuses a call with an argument the function doesn't have, so ?lang= stopped them all.
 		$.ajaxPrefilter(function (options) {
 			var u = options.url;
 			if (typeof u === "string" && !/[?&]lang=/.test(u) && (u.charAt(0) === "/" || u.indexOf(location.origin + "/") === 0)) {
+				if (/\.cfc(\?|\u0023|$)/i.test(u)) {
+					options.headers = $.extend({}, options.headers, { "X-Galaxie-Language": "<cfoutput>#encodeForJavaScript(request.galaxieLanguage)#</cfoutput>" });
+					return;
+				}
 				var hash = u.indexOf("\u0023") >= 0 ? u.substring(u.indexOf("\u0023")) : "";
 				u = hash ? u.substring(0, u.indexOf("\u0023")) : u;
 				options.url = u + (u.indexOf("?") < 0 ? "?" : "&") + "lang=<cfoutput>#encodeForJavaScript(encodeForUrl(request.galaxieLanguage))#</cfoutput>" + hash;

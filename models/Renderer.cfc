@@ -4277,7 +4277,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		savecontent variable="emailBody" {
 			writeOutput('
 			<!DOCTYPE html>
-			<html xml:lang="en" lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+			<html xml:lang="' & encodeForHtmlAttribute(listFirst(emailLanguage, "-")) & '" lang="' & encodeForHtmlAttribute(listFirst(emailLanguage, "-")) & '" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 			<head>
 			<!-- Help character display properly -->
 			<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
