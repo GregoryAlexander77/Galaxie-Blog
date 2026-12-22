@@ -1214,6 +1214,8 @@
 		</td>
 	  </tr>
 	</cfif>
+	<!--- The post's language and its translations (5.35): only on a blog with more than one language. --->
+	<cfif application.blog.languagesOn() and isNumeric(URL.optArgs)><cfinclude template="postTranslations.cfm"></cfif>
 	<!--- Forms shown below this post's text, chosen under "Show on" in the form editor (2026-10-13), so nobody wonders where they come from. --->
 	<cfif structKeyExists(application, "webForms") and isNumeric(URL.optArgs)>
 		<cfset postWebFormPlacements = application.webForms.getPlacementsForPost(val(URL.optArgs))>

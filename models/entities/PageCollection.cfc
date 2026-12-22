@@ -55,5 +55,8 @@ component displayName="PageCollection" persistent="true" table="PageCollection" 
 	// BlogOption.CollectionsMenuLabel). Replaces the old hard-coded rule that listed every collection whose alias started
 	// with "docs-" under a menu called "Docs".
 	property name="ShowInMenu" ormtype="boolean" default="false";
+	// Translations (5.35): as on Post. Kept for translated collections, which come in a later release.
+	property name="Language" ormtype="string" length="20" default="";
+	property name="TranslationGroup" ormtype="string" length="40" default="";
 	property name="Created" ormtype="timestamp";
 }

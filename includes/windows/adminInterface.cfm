@@ -1300,6 +1300,10 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=137>
 	<cfinclude template="../../admin/adminInterface/fileManager.cfm">
 </cfcase>
+<!--- 160 Languages (5.35, multi-language step 4): the languages the blog offers its readers. Edit Server Settings; see models/Translations.cfc. --->
+<cfcase value=160>
+	<cfinclude template="../../admin/adminInterface/languages.cfm">
+</cfcase>
 <!--- 139 Documents (2026-12-17, owner): files for readers to download, in folders, and who can open each. Manage Documents; see models/services/Documents.cfc. --->
 <cfcase value=139>
 	<cfinclude template="../../admin/adminInterface/documents.cfm">

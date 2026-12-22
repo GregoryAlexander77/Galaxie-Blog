@@ -104,7 +104,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 						<cfoutput>
 						<div class="subscribeFeedsTitle"><cfoutput>#application.blog.t("subscribe.feedsTitle")#</cfoutput></div>
 						<ul class="subscribeFeeds">
-							<li><a href="#replaceList(reReplace(application.blogHostUrl, '/+$', '') & '/rss.cfm?mode=full', '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i><cfoutput>#application.blog.t("subscribe.everyPost")#</cfoutput></a></li>
+							<li><a href="#replaceList(reReplace(application.blogHostUrl, '/+$', '') & '/rss.cfm?mode=full' & (len(request.galaxieLanguage ?: '') ? '&lang=' & encodeForUrl(request.galaxieLanguage) : ''), '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i><cfoutput>#application.blog.t("subscribe.everyPost")#</cfoutput></a></li>
 							<cfloop array="#subscribeFeeds#" index="subscribeFeed">
 							<li><a href="#replaceList(subscribeFeed.url, '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" title="#encodeForHtml(subscribeFeed.title)#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i>#encodeForHtml(subscribeFeed.name)#</a></li>
 							</cfloop>

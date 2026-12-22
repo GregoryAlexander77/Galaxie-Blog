@@ -165,7 +165,7 @@
 				<nav>
 					<ol class="cd-breadcrumb triangle">
 						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
-						<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>" aria-label="Blog">Blog</a></li>
+						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="Blog">Blog</a></li>
 						<li class="current"><a href="<cfoutput>#application.blog.makeCollectionLink(homepageCollectionId)#</cfoutput>" class="k-content"><cfoutput>#breadcrumbCollection.getTitle()#</cfoutput></a></li>
 					</ol>
 				</nav>
@@ -179,7 +179,7 @@
 				<nav>
 					<ol class="cd-breadcrumb triangle">
 						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
-						<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>" aria-label="Blog">Blog</a></li>
+						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="Blog">Blog</a></li>
 						<cfoutput query="getParentCategories">
 						<cfif getParentCategories.recordcount>
 						<li><a href="#CategoryLink#" aria-label="#CategoryLink#" class="k-content" aria-label="#encodeForHtmlAttribute(application.blog.t('nav.blogCategory'))#">#category#</a></li>
@@ -325,7 +325,7 @@
 						parentLoopIndex = 2;
 					} else {
 						parentSite = false;
-						parentLink = application.blogHostUrl;
+						parentLink = application.blog.getHomeLink();
 						parentLabel = application.BlogDbObj.getBlogTitle();
 						parentLoopIndex = 1;
 					}
@@ -514,7 +514,7 @@
 	</cfloop>
 </cfif>
 											<cfif parentSite and !isPageMode()>
-												<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>"  aria-label="Blog">Blog</a></li>
+												<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"  aria-label="Blog">Blog</a></li>
 											</cfif>
 												<cfloop from="1" to="#arrayLen(getCategories)#" index="i">
 												<cfsilent>

@@ -6,6 +6,11 @@
 	params = structNew();
 	// This should be good for a while....
 	params.maxEntries = 99999;
+	// Every language's posts (5.35), each with its translations as xhtml:link alternates below.
+	sitemapLanguages = application.blog.languagesOn();
+	if (sitemapLanguages) {
+		params.anyLanguage = true;
+	}
 	// Get the posts ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ).
 	// Original code: cfset getPosts = application.blog.posts.getPost(params, false, false, false, false)
 	// A development site (Blog Settings, Is Production unchecked; 2026-11-18) gets an empty sitemap, so search engines aren't
@@ -78,7 +83,7 @@
 	}
 	cfcontent(type="text/xml", reset="true");
 </cfscript><cfoutput><?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"<cfif sitemapLanguages> xmlns:xhtml="http://www.w3.org/1999/xhtml"</cfif>>
 	</cfoutput>
 	<cfif isProductionSite><cfoutput>
 	<url>
@@ -87,7 +92,15 @@
 		<changefreq>hourly</changefreq>
 		<priority>0.8</priority>
 	</url>
-	</cfoutput></cfif>
+	</cfoutput>
+	<!--- The home page in the blog's other languages (5.35): /fr/ and so on. --->
+	<cfif sitemapLanguages><cfloop array="#application.blog.getAlternateLinks(0)#" index="sitemapHome"><cfif not sitemapHome.isMain><cfoutput>
+	<url>
+		<loc>#xmlFormat(sitemapHome.href)#</loc>
+		<changefreq>hourly</changefreq>
+	</url>
+	</cfoutput></cfif></cfloop></cfif>
+	</cfif>
 	<!--- Loop through the posts array --->
 	<cfloop array="#sitemapCollections#" index="collectionLink"><cfoutput>
 	<url>
@@ -102,11 +115,18 @@
 		<cfset postLink = application.blog.makeLink(getPosts[i]["PostId"])>
 		--->
 		<cfscript>
+			sitemapAlternates = [];
+			if (sitemapLanguages) {
+				// The post's own language decides its address (/fr/...); makeLink reads it with the post.
+				postLink = application.blog.makeLink(getPosts[i]["PostId"]);
+				sitemapAlternates = application.blog.getAlternateLinks(getPosts[i]["PostId"]);
+			} else {
 			postLink = application.blog.makeLink(
 			   isPage=getPosts[i]["IsPage"], 
 			   postAlias=getPosts[i]["PostAlias"], 
 			   datePosted=getPosts[i]["DatePosted"]
 		);
+			}
 			// If the application.serverRewriteRuleInPlace variable has been set to true, we need to eliminate 'index.cfm' from the URL
 			if (application.serverRewriteRuleInPlace) {
 				postLink = replaceNoCase(postLink, '/index.cfm', '');
@@ -118,7 +138,8 @@
 		<cfoutput>
 		<url>
 		<loc>#xmlFormat(postLink)#</loc>
-		<lastmod>#dateStr#</lastmod>
+		<lastmod>#dateStr#</lastmod><cfloop array="#sitemapAlternates#" index="sitemapAlternate">
+		<xhtml:link rel="alternate" hreflang="#xmlFormat(sitemapAlternate.code)#" href="#xmlFormat(application.serverRewriteRuleInPlace ? replaceNoCase(sitemapAlternate.href, '/index.cfm', '') : sitemapAlternate.href)#"/></cfloop>
 		</url>
 		</cfoutput>
 	</cfloop>

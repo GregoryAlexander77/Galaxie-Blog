@@ -85,6 +85,34 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 	//	from other blog software. See models/BlogPackage.cfc. Only for people who can change server settings.
 	// ************************************************************************************************
 
+	// ************************************************************************************************
+	//	Languages (5.35, admin/adminInterface/languages.cfm): the languages the blog offers its readers. Edit Server Settings.
+	// ************************************************************************************************
+
+	remote function saveLanguages(required any csrfToken = "", string languages = "[]" hint="JSON: [{ code, name, locale, direction, isMain, active }] in the order to show them.") returnformat="json" output="false"
+			hint="Saves the blog's languages. Returns { success, errorMessage, languages }." {
+		var response = { "success": false, "errorMessage": "", "languages": [] };
+		var list = [];
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		try {
+			list = isJson(arguments.languages) ? deserializeJson(arguments.languages) : [];
+			if (not isArray(list)) {
+				list = [];
+			}
+			response[ "languages" ] = application.blog.getTranslations().saveLanguages(list);
+			// Every cached page shows the switcher and the main language's lists, so start them again.
+			application.blog.flushGalaxieCache(type="all");
+			response[ "success" ] = true;
+		} catch (any cfcatch) {
+			response[ "errorMessage" ] = cfcatch.message;
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
 	remote function exportBlogPackage(required any csrfToken = "", string downloadToken = "" hint="Sent back as the galaxieBackupDone cookie with the zip, so the page can say the download is complete (2026-12-09).") returnformat="plain" output="false"
 			hint="Downloads this blog's content as a Galaxie Blog package (a zip)." {
 		var made = "";

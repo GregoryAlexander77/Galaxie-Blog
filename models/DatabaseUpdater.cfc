@@ -806,6 +806,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	public numeric function ensureContentIndexes() output="false" hint="The indexes the posts, comments, scenes, forms, bookings, shop and members tables need (2026-11-04, owner). SQL Server and PostgreSQL don't index the columns that point to another table (the ...Ref columns), and the ORM doesn't either, so every post list joined its categories, tags and pictures by reading whole tables; the tables Galaxie makes itself had no indexes on any database. MySQL and MariaDB already index the ORM's links, so there only the missing ones are added. Run by a new install and, once, on an application start (Application.cfc); returns how many were left for tables that don't exist yet, so it runs again until they are done. Adds only what is missing, never fails the caller." {
 		return ensureIndexes([
+			// Translations (5.35): a post's versions are found by their group, and lists filter by language.
+			{ name: "IX_Post_TranslationGroup", table: "Post", columns: [ { name: "TranslationGroup", prefix: 40 } ] },
+			{ name: "IX_Post_Language", table: "Post", columns: [ { name: "Language", prefix: 20 }, { name: "BlogRef" } ] },
 			{ name: "IX_PostCategoryLookup_PostRef", table: "PostCategoryLookup", columns: [ { name: "PostRef" } ] },
 			{ name: "IX_PostCategoryLookup_CategoryRef", table: "PostCategoryLookup", columns: [ { name: "CategoryRef" } ] },
 			{ name: "IX_PostTagLookup_PostRef", table: "PostTagLookup", columns: [ { name: "PostRef" } ] },

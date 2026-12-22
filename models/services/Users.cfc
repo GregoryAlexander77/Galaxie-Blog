@@ -1327,6 +1327,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "99,100,101,104,116", "EditPost,ReleasePost" ],
 			// Settings, import, forms, bookings, the shop, integrations.
 			[ "38,39,40,41,83,84,85,87,88,89,90,91,92,94,95,96,111,112,113,114,123,129,133", "EditServerSetting" ],
+			// Languages (5.35).
+			[ "160", "EditServerSetting" ],
 			// Approving a release (2026-12-19c): Approve Releases, made by ReleaseApproval.cfc ensureCapability.
 			[ "141", "ApproveReleases" ],
 			[ "134,135", "plugins" ],

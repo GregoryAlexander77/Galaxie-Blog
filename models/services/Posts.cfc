@@ -131,7 +131,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR IsPage IS NULL)
 				AND #hqlDate("year", "DatePosted")# >= #fromYear#
-				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# #variables.blog.postLanguageHql()#
 				GROUP BY
 				#hqlDate("year", "DatePosted")#, #hqlDate("month", "DatePosted")#
 				ORDER BY
@@ -221,6 +221,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		if (not arrayLen(getPost)) {
 			return false;
 		}
+		// A translation is never emailed (5.35) - see sendPostEmailToSubscribers.
+		if (not variables.blog.getTranslations().sendsSubscriberEmail(arguments.postId)) {
+			return false;
+		}
 		// Pages are never emailed to subscribers, only blog posts (2026-10-09) - see sendPostEmailToSubscribers.
 		if (not postIsBlogPost(arguments.postId)) {
 			promptToEmailToSubscribers = false;
@@ -272,6 +276,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		// for a later date was emailed to every subscriber the moment it went live.
 		if (not postIsBlogPost(arguments.postId)) {
 			response[ "notBlogPost" ] = true;
+			return serializeJson(response);
+		}
+		// A translation sends no email (5.35): subscribers had one for the original, and they get a language of their own in a later
+		// release. byPassErrors doesn't skip this one either.
+		if (not variables.blog.getTranslations().sendsSubscriberEmail(arguments.postId)) {
+			response[ "translation" ] = true;
 			return serializeJson(response);
 		}
 		// A post with a [CHECK: ...] note still in it is never emailed, and byPassErrors doesn't skip this one either (2026-12-21, owner).
@@ -878,7 +888,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND (Post.IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" OR Post.IsPage IS NULL)
+			writeOutput(" OR Post.IsPage IS NULL) #variables.blog.postLanguageHql()#
 				ORDER BY Post.DatePosted DESC ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
@@ -1040,7 +1050,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfloop(list=structKeyList(reads), index="postId") {
 				arrayAppend(readIds, javacast("int", postId));
 			}
-			live = ormExecuteQuery("SELECT Post.PostId FROM Post as Post WHERE Post.PostId IN (:ids) AND Post.Released = :yes AND Post.Remove = :no AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.BlogRef.BlogId = :blogId",
+			live = ormExecuteQuery("SELECT Post.PostId FROM Post as Post WHERE Post.PostId IN (:ids) AND Post.Released = :yes AND Post.Remove = :no AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.BlogRef.BlogId = :blogId #variables.blog.postLanguageHql()#",
 				{ ids = readIds, yes = true, no = false, blogId = application.BlogDbObj.getBlogId() });
 			for (postId in live) {
 				arrayAppend(ranked, { id: postId, reads: reads[postId] });
@@ -1053,7 +1063,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 		}
 		if (arrayLen(ids) lt arguments.count) {
-			older = ormExecuteQuery("SELECT Post.PostId FROM Post as Post WHERE Post.Released = :yes AND Post.Remove = :no AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.BlogRef.BlogId = :blogId AND Post.DatePosted IS NOT NULL
+			older = ormExecuteQuery("SELECT Post.PostId FROM Post as Post WHERE Post.Released = :yes AND Post.Remove = :no AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.BlogRef.BlogId = :blogId #variables.blog.postLanguageHql()# AND Post.DatePosted IS NOT NULL
 				ORDER BY Post.NumViews/(#hqlDate("month", "now")#-#hqlDate("month", "Post.DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "Post.DatePosted")#)+1) DESC",
 				{ yes = true, no = false, blogId = application.BlogDbObj.getBlogId() }, false, { maxresults = arguments.count * 2 });
 			for (postId in older) {
@@ -1916,6 +1926,17 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				writeOutput(" AND Post.PostAlias = ");
 				cfqueryparam(value=left(arguments.params.byAlias,100), cfsqltype="cf_sql_varchar", maxlength="100");
 			}
+			// Languages (5.35): as in getPostFromWhere.cfm, so the pages of a list count the same posts.
+			if (variables.blog.languagesOn() and not structKeyExists(arguments.params,"byEntry") and not structKeyExists(arguments.params,"anyLanguage")) {
+				if (len(variables.blog.getPageLanguageCode())) {
+					writeOutput(" AND Post.Language = ");
+					cfqueryparam(value=variables.blog.getPageLanguageCode(), cfsqltype="cf_sql_varchar", maxlength="20");
+				} else {
+					writeOutput(" AND (Post.Language IS NULL OR Post.Language = '' OR Post.Language = ");
+					cfqueryparam(value=variables.blog.getTranslations().getMain().code, cfsqltype="cf_sql_varchar", maxlength="20");
+					writeOutput(") ");
+				}
+			}
 			if (structKeyExists(arguments.params,"byDay")) {
 				writeOutput(" AND #hqlDate("day", "Post.DatePosted")# = ");
 				cfqueryparam(value=arguments.params.byDay, cfsqltype="integer");
@@ -2504,7 +2525,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		transaction {
 			// Load the entity.
 			PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" );
-			PostDbObj.setPostAlias(variables.blog.fitAlias(arguments.postAlias));
+			arguments.postAlias = variables.blog.fitAlias(arguments.postAlias);
+			// A page can't be called after one of the blog's languages (fr, de): /fr/ is the French side of the blog (5.35).
+			if (isBoolean(PostDbObj.getIsPage() ?: false) and PostDbObj.getIsPage() and variables.blog.getTranslations().isReservedAlias(arguments.postAlias)) {
+				arguments.postAlias = arguments.postAlias & "-page";
+			}
+			PostDbObj.setPostAlias(arguments.postAlias);
 			PostDbObj.setDate(variables.blog.blogNow());
 			// Save the Post.
 			EntitySave(PostDbObj);

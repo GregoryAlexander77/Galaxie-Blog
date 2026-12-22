@@ -48,12 +48,12 @@ Note: the following logic should not be cached as each theme may return a differ
 		<span id="footerInnerContainer">
 		<cfif displayContentOutputData>
 			<!--- The owner's own footer from the Composite Footer content template. Note: the footer and span tags are removed by tinymce so we need to manually include them --->
-			<cfif showFooterLogoAboveContent><a href="<cfoutput>#application.blogHostUrl#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("footer.logo"))#</cfoutput>"/></a></cfif>
+			<cfif showFooterLogoAboveContent><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("footer.logo"))#</cfoutput>"/></a></cfif>
 			<cfoutput>#contentOutputData#</cfoutput>
 		<cfelse>
 			<!--- Neutral default for any blog. The site-specific text that used to be here (the galaxieblog.org promo on Lucee, the gregoryalexander.com credits on Adobe ColdFusion) now lives in each site's own Composite Footer. --->
 			<!--- No picture at all when the footer logo is switched off (Site Wizard, 2026-10-21). --->
-			<cfif len(footerImage)><a href="<cfoutput>#application.blogHostUrl#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("footer.logo"))#</cfoutput>"/></a></cfif>
+			<cfif len(footerImage)><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("footer.logo"))#</cfoutput>"/></a></cfif>
 			<!--- Shown only to a logged-in admin. The footer is cached as HTML for every visitor, so this stays hidden here and index.cfm reveals it after the cached footer when an admin is logged in. --->
 			<p id="footerCustomizeHint" hidden>You can replace this footer with your own in the administrative site: Themes, then Composite Footer.</p>
 		</cfif>

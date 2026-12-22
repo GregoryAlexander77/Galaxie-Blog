@@ -106,6 +106,10 @@ component displayName="Post" persistent="true" table="Post" output="no" hint="OR
 	// Who can read the post (2026-11-19, owner, members-only content step 1): empty = everyone, "members" = signed-in members, "groups:,1,4," = members in those groups (step 3). Members.cfc canReadPost.
 	property name="ReadAccess" ormtype="string" length="255" default="";
 	property name="CanonicalURL" ormtype="string" length="1000" default="";
+	// Translations (5.35, multi-language step 4; models/Translations.cfc): the language's code (fr, pt-BR), empty for the blog's main language, and a
+	// UUID shared by a post and its translations, empty until the first translation is made.
+	property name="Language" ormtype="string" length="20" default="";
+	property name="TranslationGroup" ormtype="string" length="40" default="";
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
 	property name="JsonLd" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="PostHeader" ormtype="string" sqltype="nvarchar(max)" default="";

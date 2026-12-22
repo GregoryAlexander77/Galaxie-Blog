@@ -472,12 +472,62 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		abort;
 	}
 
+	// Languages (5.35, models/Translations.cfc). On a blog that offers more than one language, an address that starts with one of its
+	// languages (/fr/2026/12/19/mon-article, or /index.cfm/fr/... without a rewrite rule) is a page in that language: request.galaxieLanguage
+	// is its code, and parseses.cfm and index.cfm read the rest of the address (request.galaxieLanguagePath). The windows and feeds the
+	// page calls get ?lang=fr. /fr/rss.cfm and /fr/atom.cfm are the language's feeds. A blog with one language does nothing here.
+	private void function languageRequest() output="true" {
+		var translations = "";
+		var afterPage = "";
+		var code = "";
+		var rest = "";
+		var language = {};
+		if (isAdminRequest() or not structKeyExists(application, "blog")) {
+			return;
+		}
+		try {
+			translations = application.blog.getTranslations();
+			if (not translations.isOn()) {
+				return;
+			}
+		} catch (any cfcatch) {
+			return;
+		}
+		if (listLast(cgi.script_name, "/") eq "index.cfm") {
+			afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), "^.*?index\.cfm", ""), "^/*", "/");
+			code = translations.fromPath(afterPage);
+			if (len(code)) {
+				rest = translations.stripPrefix(afterPage, code);
+				request.galaxieLanguagePath = rest;
+			}
+		}
+		if (not len(code) and len(url.lang ?: "") and len(url.lang) le 20) {
+			language = translations.findLanguage(url.lang);
+			if (not structIsEmpty(language) and not language.isMain) {
+				code = language.code;
+			}
+		}
+		if (not len(code)) {
+			return;
+		}
+		request.galaxieLanguage = code;
+		request.galaxieLanguagePrefix = translations.prefixFor(code);
+		// Cached pieces of a page (includes/helpers/galaxieCache.cfm) are kept apart for each language.
+		request.galaxieCacheSuffix = "+lang=" & lCase(code);
+		if (reFindNoCase("^/(rss|atom)\.cfm$", rest)) {
+			url.lang = code;
+			include "#lCase(listFirst(listLast(rest, "/"), "."))#.cfm";
+			abort;
+		}
+	}
+
 	private void function stopFileProbes() output="true" {
 		// Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
 		// /blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does.
 		var afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), ".+\.cfm/? *", ""), "^/+", "");
 		// An author's page is built from their name (postedby/J._R._Smith), which may have a dot: never stopped here.
-		if (listLast(cgi.script_name, "/") neq "index.cfm" or not find(".", afterPage) or reFindNoCase("^postedby/", afterPage)) {
+		// A language's feeds (/fr/rss.cfm, /fr/atom.cfm, 5.35) are answered by languageRequest.
+		if (listLast(cgi.script_name, "/") neq "index.cfm" or not find(".", afterPage) or reFindNoCase("^postedby/", afterPage) or reFindNoCase("^[a-z]{2,3}(-[a-z0-9]{2,8}){0,2}/(rss|atom)\.cfm$", afterPage)) {
 			return;
 		}
 		onMissingTemplate(cgi.script_name & cgi.path_info);
@@ -654,6 +704,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Closing half of the pair at the top of this function - restore normal output before the real
 		// (non-admin) page template takes over, which relies on plain HTML output throughout.
 		setting enablecfoutputonly="false";
+
+		// The page's language (5.35): /fr/... on a blog that offers French, or ?lang=fr on the windows and feeds. Before the custom feeds,
+		// so /fr/rss.cfm is the French feed.
+		languageRequest();
 
 		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
 		customFeedRequest();

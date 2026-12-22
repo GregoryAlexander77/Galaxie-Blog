@@ -21,6 +21,10 @@ Important note: the URL and param variables that are used in this function are s
 	 */ 
 	function parseMySES() {
 		var urlVars=reReplaceNoCase(trim(cgi.path_info), '.+\.cfm/? *', '');
+		// A page in another language (5.35): the address without its /fr prefix (Application.cfc languageRequest).
+		if (structKeyExists(request, "galaxieLanguagePath")) {
+			urlVars = request.galaxieLanguagePath;
+		}
 		var r = structNew();
 		var theLen = listLen(urlVars,"/");
 

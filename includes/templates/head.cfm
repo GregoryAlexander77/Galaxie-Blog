@@ -187,6 +187,17 @@ Analytics is not loaded until the visitor agrees. The choice is kept in their br
 <cfif postFound>
 <meta name="description" content="#descriptionMetaTagValue#" />
 <link rel="canonical" href="#canonicalUrl#" />
+<cfif application.blog.languagesOn()><cfsilent>
+<!--- The page in its other languages (5.35): hreflang links and og:locale, for a post or page and for the home page. --->
+<cfscript>
+	hreflangPostId = -1;
+	if (getPageMode() eq "post" and pageTypeId neq 9 and isDefined("getPost") and isArray(getPost) and arrayLen(getPost)) {
+		hreflangPostId = getPost[1]["PostId"];
+	} else if (not len(urlAfterIndexCfm ?: "x") and not (isDefined("url.startRow") and val(url.startRow) gt 1)) {
+		hreflangPostId = 0;
+	}
+</cfscript>
+</cfsilent><cfif hreflangPostId gte 0>#application.blog.getAlternateLinksHtml(hreflangPostId)#</cfif></cfif>
 <!-- Twitter meta tags. -->			
 <meta name="twitter:card" content="#twitterCardType#">
 <!--- twitter:site is the blog's X user name (Blog Options, Sharing; 2026-11-23). It used to hold "@" and the page's address, which X
@@ -253,8 +264,8 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 </cfif><!---<cfif videoType neq "" and getPageMode() eq 'post'>--->
 <!--TODO <meta property="og:type" content="blog" />-->
 <!--- The feeds are files: no /index.cfm in their addresses (2026-10-16), or a site without URL rewriting linked to its home page. --->
-<link rel="alternate" type="application/rss+xml" title="RSS" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/rss.cfm?mode=full" />
-<link rel="alternate" type="application/atom+xml" title="Atom" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/atom.cfm?mode=full" />
+<link rel="alternate" type="application/rss+xml" title="RSS" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/rss.cfm?mode=full<cfif len(request.galaxieLanguage ?: "")>&amp;lang=#encodeForUrl(request.galaxieLanguage)#</cfif>" />
+<link rel="alternate" type="application/atom+xml" title="Atom" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/atom.cfm?mode=full<cfif len(request.galaxieLanguage ?: "")>&amp;lang=#encodeForUrl(request.galaxieLanguage)#</cfif>" />
 <cfsilent>
 <!--- What plugins add to the head (2026-12-13, Plugins.cfc headTags), eg. the Fediverse plugin's link to a post's ActivityPub version. --->
 <cfscript>

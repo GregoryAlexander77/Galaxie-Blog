@@ -140,9 +140,9 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 
 			<channel>
 			<title>#xmlFormat(instance.blogTitle)##xmlFormat(arguments.additionalTitle)#</title>
-			<link>#StringUtilsObj.trimStr(xmlFormat(application.blogHostUrl))#</link>#atomSelfLink#
+			<link>#StringUtilsObj.trimStr(xmlFormat(len(variables.blog.getPageLanguageCode()) ? variables.blog.getHomeLink() : application.blogHostUrl))#</link>#atomSelfLink#
 			<description>#xmlFormat(instance.blogDescription)#</description>
-			<language>en</language>
+			<language>#xmlFormat(variables.blog.getPageLanguage())#</language>
 			<pubDate>#dateFormat(variables.blog.blogNow(),"ddd, dd mmm yyyy") & " " & timeFormat(variables.blog.blogNow(),"HH:mm:ss") & " " & formatRSSOffset(variables.blog.blogNow())#</pubDate>
 			<lastBuildDate>{LAST_BUILD_DATE}</lastBuildDate>
 			<generator>Galaxie Blog</generator>
@@ -413,10 +413,10 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 		}
 		savecontent variable="feed" {
 			writeOutput("<?xml version=""1.0"" encoding=""utf-8""?>
-<feed xmlns=""http://www.w3.org/2005/Atom"" xml:lang=""en"">
+<feed xmlns=""http://www.w3.org/2005/Atom"" xml:lang=""#xmlFormat(variables.blog.getPageLanguage())#"">
 	<title type=""text"">#xmlFormat(instance.blogTitle)##xmlFormat(arguments.additionalTitle)#</title>
 	<subtitle type=""text"">#xmlFormat(instance.blogDescription)#</subtitle>
-	<link rel=""alternate"" type=""text/html"" href=""#xmlFormat(feedHostUrl)#""/>
+	<link rel=""alternate"" type=""text/html"" href=""#xmlFormat(len(variables.blog.getPageLanguageCode()) ? variables.blog.getHomeLink() : feedHostUrl)#""/>
 	");
 			if (len(arguments.selfUrl)) {
 				writeOutput("<link rel=""self"" type=""application/atom+xml"" href=""#xmlFormat(arguments.selfUrl)#""/>");

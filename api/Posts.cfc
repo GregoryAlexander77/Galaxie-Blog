@@ -3176,6 +3176,25 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
+	remote function makeTranslation(
+		required string csrfToken="",
+		postId="0",
+		string language=""
+	) returnformat="json" output="false" hint="Makes a translation of a post in one of the blog's languages (5.35, admin/adminInterface/postTranslations.cfm): a new unreleased post, which the editor then opens. Returns { success, postId, errorMessage }." {
+		var response = { "success": false, "errorMessage": "", "postId": 0 };
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		securePost(val(arguments.postId), "AddPost,EditPost,ReleasePost");
+		try {
+			response[ "postId" ] = application.blog.getTranslations().makeTranslation(val(arguments.postId), arguments.language);
+			application.blog.flushGalaxieCache(type="post", postId=val(arguments.postId));
+			response[ "success" ] = true;
+		} catch (any cfcatch) { response[ "errorMessage" ] = "The translation could not be made: " & errorText(cfcatch.message); }
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
 	remote function saveAdminNote(
 		required string csrfToken="",
 		string kind="",

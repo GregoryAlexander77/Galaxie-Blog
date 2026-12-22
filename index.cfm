@@ -55,6 +55,10 @@ request that finished the install has this flag (Application.cfc), so every othe
 	// /index.cfm/something straight from the app server with nothing rewriting it first) leaves the leading
 	// slash untouched, which would otherwise make urlAfterIndexCfm never match a single-segment alias below.
 	urlAfterIndexCfm = reReplaceNoCase(urlAfterIndexCfm, '^/+', '');
+	// A page in another language (5.35, /fr/...): what comes after the language's prefix.
+	if (structKeyExists(request, "galaxieLanguagePath")) {
+		urlAfterIndexCfm = reReplaceNoCase(request.galaxieLanguagePath, '^/+', '');
+	}
 	if (len(urlAfterIndexCfm) eq 0 and isDefined("application.blog")) {
 		homepageSettings = application.blog.pageCollections.getHomepageSettings();
 		// One page ALONE is the whole homepage; one page with blog posts (or collections) is an introduction above them, on the
@@ -362,6 +366,17 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	<cfinclude template="#application.baseUrl#/includes/templates/topMenuHtml.cfm" />
 </cfmodule>
 </cfsavecontent>
+<!--- The language switcher (5.35), under the header: not cached with it, since it names this page's own translations. Only on a blog
+that offers more than one language. --->
+<cfif application.blog.languagesOn()>
+	<cfscript>
+		switcherPostId = 0;
+		if (getPageMode() eq "post" and pageTypeId neq 9 and isDefined("getPost") and isArray(getPost) and arrayLen(getPost)) {
+			switcherPostId = getPost[1]["PostId"];
+		}
+		headerHtml = headerHtml & '<style>.galaxieLanguageSwitcher ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; list-style: none; margin: 6px 14px; padding: 0; font-size: 0.9em; } .galaxieLanguageSwitcher a.galaxieLanguageCurrent { font-weight: bold; text-decoration: none; }</style>' & application.blog.getLanguageSwitcherHtml(switcherPostId);
+	</cfscript>
+</cfif>
 
 <cfif not stretchHeaderAcrossPage>
 <table id="mainBlog" class="k-alt" cellpadding="0" cellspacing="0" align="center">

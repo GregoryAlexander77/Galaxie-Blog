@@ -6,6 +6,18 @@
 
 	<!--- Defer this script --->
 	<script type="<cfoutput>#scriptTypeString#</cfoutput>">	
+		<cfif len(request.galaxieLanguage ?: "")>
+		// A page in another language than the blog's main one (5.35, /fr/...): the windows and calls it makes to the blog carry the
+		// language, so they answer in it (Application.cfc languageRequest reads ?lang=).
+		$.ajaxPrefilter(function (options) {
+			var u = options.url;
+			if (typeof u === "string" && !/[?&]lang=/.test(u) && (u.charAt(0) === "/" || u.indexOf(location.origin + "/") === 0)) {
+				var hash = u.indexOf("\u0023") >= 0 ? u.substring(u.indexOf("\u0023")) : "";
+				u = hash ? u.substring(0, u.indexOf("\u0023")) : u;
+				options.url = u + (u.indexOf("?") < 0 ? "?" : "&") + "lang=<cfoutput>#encodeForJavaScript(encodeForUrl(request.galaxieLanguage))#</cfoutput>" + hash;
+			}
+		});
+		</cfif>
 		<cfsilent>
 		//**************************************************************************************************************
 		// Standard listener scripts (custom windows are down the page a bit)
@@ -893,6 +905,12 @@
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>88%</cfif>";
 				var windowTitle = "File Manager";
+			} else if (Id == 160){
+				// Languages (5.35): the languages the blog offers its readers. See admin/adminInterface/languages.cfm.
+				var windowName = "languagesWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>70%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>70%</cfif>";
+				var windowTitle = "Languages";
 			} else if (Id == 139){
 				// Documents (2026-12-17, owner): see admin/adminInterface/documents.cfm.
 				var windowName = "documentsWindow";

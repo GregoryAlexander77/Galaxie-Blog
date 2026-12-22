@@ -310,6 +310,14 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);");
 		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
 	}
+	// Languages (5.35): the languages the blog offers its readers (window 160, admin/adminInterface/languages.cfm). Icon: settings.gif until
+	// there is one of its own.
+	if (application.blog.users.windowOpens(160)) {
+		iconList = listAppend(iconList, 'Languages');
+		titleList = listAppend(titleList, 'Languages');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(160);");
+		imageList = listAppend(imageList, fileExists(expandPath(application.baseUrl & "/images/icons/languages.gif")) ? "/images/icons/languages.gif" : "/images/icons/settings.gif");
+	}
 	if (application.blog.users.windowOpens(110)) {
 		iconList = listAppend(iconList, 'Themes');
 		titleList = listAppend(titleList, 'Themes & Content');
@@ -756,7 +764,7 @@ for the passkey prompt above. --->
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups, trusted commenters and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,TrustedCommenters,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, options and settings", icons: "SiteSetup,BlogOptions,BlogSettings" },
+						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, options and settings", icons: "SiteSetup,BlogOptions,BlogSettings,Languages" },
 						/* Extensions (owner, 2026-12-16): Plugins and Integrations add to the blog, they aren't settings. The picture is the
 						owner's extensions.gif; until it is there, the Plugins icon. */
 						{ key: "extensions", name: "Extensions", image: fileExists(expandPath(application.baseUrl & "/images/icons/extensions.gif")) ? "/images/icons/extensions.gif" : "/images/icons/plugin.gif", what: "Plugins, and connections to other services", icons: "Plugins,Integrations" },
@@ -1050,7 +1058,7 @@ for the passkey prompt above. --->
 							Users: "user admins authors", Roles: "role roles permissions capabilities rights access administrator editor author", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
 							Members: "member members-only accounts", MemberGroups: "groups member groups", TrustedCommenters: "trusted commenters approve approved automatically auto-approve straight away moderation", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
-							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles site social accounts follow social icons rel me",
+							Languages: "languages language translations translate translation french spanish german multilingual hreflang switcher", BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles site social accounts follow social icons rel me",
 							Integrations: "extensions connections services api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
 							RefreshSite: "refresh cache clear reinit reload", Documents: "documents document files downloads download pdf word excel share shared private groups members access who downloaded", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",

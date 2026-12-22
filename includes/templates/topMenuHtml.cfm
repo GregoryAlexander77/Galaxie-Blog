@@ -32,7 +32,7 @@
 				logoLink = application.parentSiteLink;
 				logoAriaLabel = application.parentSiteName;
 			} else {
-				logoLink = application.blogHostUrl;
+				logoLink = application.blog.getHomeLink();
 				logoAriaLabel = application.BlogDbObj.getBlogTitle();
 			}
 		</cfscript>

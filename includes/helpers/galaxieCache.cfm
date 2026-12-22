@@ -124,6 +124,14 @@ cache on every request. The end leaves too now; what the tag wraps is shown as i
 		if (len(attributes.cacheName) and !len(attributes.name)) {
 			attributes.name = attributes.cacheName;
 		}
+		// A page in another language than the blog's main one (5.35, /fr/...) keeps its own copy of each piece: Application.cfc
+		// languageRequest sets the suffix (+lang=fr). A blog with one language has none, so its names and files are as before.
+		if (len(request.galaxieCacheSuffix ?: "") and not find(request.galaxieCacheSuffix, attributes.name)) {
+			attributes.name = attributes.name & request.galaxieCacheSuffix;
+			if (len(attributes.file)) {
+				attributes.file = reFind("\.[A-Za-z0-9]{1,5}$", attributes.file) ? reReplace(attributes.file, "(\.[A-Za-z0-9]{1,5})$", request.galaxieCacheSuffix & "\1") : attributes.file & request.galaxieCacheSuffix;
+			}
+		}
 		// Validate the cache name
 		if (!len(attributes.name) or !isSimpleValue(attributes.name)) {
 			throw(message="galaxieCache: The name or cacheName attribute must be passed as a string.");

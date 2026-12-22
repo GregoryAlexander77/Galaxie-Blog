@@ -323,6 +323,148 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getLanguage().getDirection(getPageLanguage());
 	}
 
+	public any function getTranslations() output="false" hint="Translated posts and pages and the blog's languages (models/Translations.cfc, 5.35), created on first use." {
+		if (not structKeyExists(variables, "translationsObj")) {
+			lock name="galaxieTranslationsCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "translationsObj")) {
+					variables.translationsObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.Translations" : "models.Translations").init();
+				}
+			}
+		}
+		return variables.translationsObj;
+	}
+
+	public boolean function languagesOn() output="false" hint="True when the blog offers readers a language besides its main one (Languages window). False on almost every blog, which then works exactly as before." {
+		return getTranslations().isOn();
+	}
+
+	public string function getPageLanguageCode() output="false" hint="The page's language as it is kept on a post: the code of a translation (fr), or empty on a page in the main language." {
+		return request.galaxieLanguage ?: "";
+	}
+
+	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
+		var prefix = "";
+		var base = "";
+		if (not len(arguments.language)) {
+			arguments.language = getPageLanguageCode();
+		}
+		if (not len(arguments.language) or arguments.language eq "main" or not languagesOn()) {
+			return arguments.link;
+		}
+		prefix = getTranslations().prefixFor(arguments.language);
+		if (not len(prefix)) {
+			return arguments.link;
+		}
+		for (base in [instance.blogUrl, makeRewriteRuleSafeLink(instance.blogUrl)]) {
+			base = reReplace(base, "/+$", "");
+			if (left(arguments.link, len(base)) eq base and (len(arguments.link) eq len(base) or listFind("/,?,##", mid(arguments.link, len(base) + 1, 1)))) {
+				return base & prefix & (len(arguments.link) eq len(base) ? "/" : (mid(arguments.link, len(base) + 1, 1) eq "/" ? "" : "/") & mid(arguments.link, len(base) + 1, len(arguments.link)));
+			}
+		}
+		return arguments.link;
+	}
+
+	public array function getAlternateLinks(numeric postId = 0 hint="The post or page shown; 0 for the home page.") output="false" hint="The same page in each of the blog's languages, for hreflang links and the language switcher (5.35): [{ code, name, href, current, locale }]. For a post, only the languages it is released in; for the home page, every active language. Empty on a blog with one language, or for a post with no translations." {
+		var result = [];
+		var language = "";
+		var sibling = "";
+		var languages = [];
+		var pageCode = "";
+		var siblings = [];
+		if (not languagesOn()) {
+			return result;
+		}
+		languages = getTranslations().getLanguages();
+		pageCode = len(getPageLanguageCode()) ? getPageLanguageCode() : getTranslations().getMain().code;
+		if (arguments.postId gt 0) {
+			siblings = getTranslations().getSiblings(arguments.postId);
+			if (arrayLen(siblings) lt 2) {
+				return result;
+			}
+			for (sibling in siblings) {
+				for (language in languages) {
+					if (language.code eq sibling.language and (not sibling.removed) and sibling.released) {
+						arrayAppend(result, {
+							code: language.code,
+							name: language.name,
+							locale: language.locale,
+							isMain: language.isMain,
+							current: language.code eq pageCode,
+							href: makeLink(isPage=sibling.isPage ? 1 : 0, postAlias=sibling.alias, datePosted=sibling.datePosted, language=language.isMain ? "main" : language.code)
+						});
+					}
+				}
+			}
+			return arrayLen(result) gt 1 ? result : [];
+		}
+		for (language in languages) {
+			arrayAppend(result, { code: language.code, name: language.name, locale: language.locale, isMain: language.isMain, current: language.code eq pageCode, href: getHomeLink(language.isMain ? "main" : language.code) });
+		}
+		return result;
+	}
+
+	public string function getAlternateLinksHtml(numeric postId = 0) output="false" hint="The page's hreflang links (5.35): one per language the page is in, itself included, and x-default for the main language's version. Empty on a blog with one language." {
+		var links = getAlternateLinks(arguments.postId);
+		var html = "";
+		var link = "";
+		var locale = "";
+		for (link in links) {
+			html &= '<link rel="alternate" hreflang="' & encodeForHtmlAttribute(link.code) & '" href="' & encodeForHtmlAttribute(link.href) & '" />' & chr(10);
+			if (link.isMain) {
+				html &= '<link rel="alternate" hreflang="x-default" href="' & encodeForHtmlAttribute(link.href) & '" />' & chr(10);
+			}
+		}
+		for (link in links) {
+			locale = reReplace(replace(link.locale, "-", "_", "all"), "[^A-Za-z0-9_]", "", "all");
+			if (len(locale)) {
+				html &= '<meta property="og:locale' & (link.current ? '' : ':alternate') & '" content="' & locale & '" />' & chr(10);
+			}
+		}
+		return html;
+	}
+
+	public string function getLanguageSwitcherHtml(numeric postId = 0) output="false" hint="The language switcher (5.35): a link to the page in each of its languages, each named in its own language, the current one marked. On a page that isn't in a language, its link goes to that language's home page. Empty on a blog with one language." {
+		var links = getAlternateLinks(arguments.postId);
+		var homes = "";
+		var found = false;
+		var language = "";
+		var link = "";
+		var html = "";
+		if (not languagesOn()) {
+			return "";
+		}
+		// Every language the blog offers: the page's own version when there is one, otherwise that language's home page.
+		homes = getAlternateLinks(0);
+		for (language in homes) {
+			found = false;
+			for (link in links) {
+				if (link.code eq language.code) {
+					language.href = link.href;
+					found = true;
+				}
+			}
+			html &= '<li><a href="' & encodeForHtmlAttribute(language.href) & '" hreflang="' & encodeForHtmlAttribute(language.code) & '" lang="' & encodeForHtmlAttribute(language.code) & '"' & (language.current ? ' aria-current="true" class="galaxieLanguageCurrent"' : '') & '>' & encodeForHtml(language.name) & '</a></li>';
+		}
+		return '<nav class="galaxieLanguageSwitcher" aria-label="' & encodeForHtmlAttribute(t("language.switcher")) & '"><ul>' & html & '</ul></nav>';
+	}
+
+	public string function postLanguageHql(string alias = "Post") output="false" hint="An HQL condition for lists in the page's language (5.35): ' AND Post.Language = ''fr'' ', or for the main language the posts with no language. Empty on a blog with one language. The codes are checked when a language is saved (Translations.cfc), so they are safe to write into the query." {
+		var code = "";
+		if (not languagesOn() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
+			return "";
+		}
+		code = reReplace(getPageLanguageCode(), "[^A-Za-z0-9-]", "", "all");
+		if (len(code)) {
+			return " AND #arguments.alias#.Language = '#code#' ";
+		}
+		code = reReplace(getTranslations().getMain().code, "[^A-Za-z0-9-]", "", "all");
+		return " AND (#arguments.alias#.Language IS NULL OR #arguments.alias#.Language = '' OR #arguments.alias#.Language = '#code#') ";
+	}
+
+	public string function getHomeLink(string language = "" hint="A language code, main, or empty for the page's language.") output="false" hint="The home page's address in a language: the blog's address, with /fr/ for another language." {
+		return addLanguagePrefix(makeRewriteRuleSafeLink(instance.blogUrl), arguments.language);
+	}
+
 	public string function t(required string key, struct values = {}, string language = "") output="false" hint="The text for key in the page's language (Language.cfc t()): application.blog.t('comments.count', {count: 3})." {
 		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
 	}
@@ -658,6 +800,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			}
 			// Flush our cache when a post is made. This clears the files that show this post: the post itself, its comments, the rss feeds and the pods and cards that list posts.
 		} else if (arguments.type eq 'post') {
+			// A post's translations, kept in memory for the switcher and hreflang links (5.35).
+			if (structKeyExists(variables, "translationsObj")) {
+				variables.translationsObj.forget();
+			}
 			// Clear the posts that use this postId. The cached page of a post has a list of its related posts (with their titles and links), so the cached pages of the related posts have to be cleared too. The posts are related in both directions, and the relation may have just been removed (see the relatedPostIdList argument).
 			postIdsToFlush = arguments.postId;
 			if (isNumeric(arguments.postId)) {
@@ -1030,7 +1176,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	// 	Links
 	// *********************************************************************************************************
 
-	public string function makeCategoryLink(required numeric categoryId) output="false" hint="Generates links for a category." {
+	public string function makeCategoryLink(required numeric categoryId, string language = "" hint="The language of the page linked to (5.35): a code, main, or empty for the page's language.") output="false" hint="Generates links for a category." {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var categoryLink = "";
 		var Data = [];
@@ -1039,7 +1185,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			variables.catAliasCache = structNew();
 		}
 		if (structKeyExists(variables.catAliasCache, arguments.categoryId)) {
-			return variables.catAliasCache[arguments.categoryId];
+			return addLanguagePrefix(variables.catAliasCache[arguments.categoryId], arguments.language);
 		}
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
@@ -1060,11 +1206,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// Make the link safe for server side rewrite rules
 		variables.catAliasCache[arguments.categoryId] = makeRewriteRuleSafeLink(categoryLink);
-		// Return it
-		return variables.catAliasCache[arguments.categoryId];
+		// Return it, in the page's language (/fr/voyages, 5.35)
+		return addLanguagePrefix(variables.catAliasCache[arguments.categoryId], arguments.language);
 	}
 
-	public string function makeTagLink(required numeric tagId) output="false" hint="Generates links for a tag." {
+	public string function makeTagLink(required numeric tagId, string language = "" hint="As in makeCategoryLink.") output="false" hint="Generates links for a tag." {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var tagLink = "";
 		var Data = [];
@@ -1073,7 +1219,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			variables.tagAliasCache = structNew();
 		}
 		if (structKeyExists(variables.tagAliasCache, arguments.tagId)) {
-			return variables.tagAliasCache[arguments.tagId];
+			return addLanguagePrefix(variables.tagAliasCache[arguments.tagId], arguments.language);
 		}
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
@@ -1094,8 +1240,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// Make the link safe for server side rewrite rules
 		variables.tagAliasCache[arguments.tagId] = makeRewriteRuleSafeLink(tagLink);
-		// Return it
-		return variables.tagAliasCache[arguments.tagId];
+		// Return it, in the page's language (/fr/voyages, 5.35)
+		return addLanguagePrefix(variables.tagAliasCache[arguments.tagId], arguments.language);
 	}
 
 	public string function cleanIndexPath(required string path hint="A path from the root, without the query string.") output="false" hint="The public form of an address (2026-12-10, SEO audit): /index.cfm (the folder's own page) becomes /, and with a URL rewrite rule in place /index.cfm/a-post becomes /a-post. Redirects use it, so they never send a visitor or a search engine to /index.cfm." {
@@ -1110,10 +1256,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var link = "";
 		link = instance.blogUrl & '/postedby/' & replace(arguments.name," ","_", "all");
-		return makeRewriteRuleSafeLink(link);
+		return addLanguagePrefix(makeRewriteRuleSafeLink(link));
 	}
 
-	public string function makeLink(string postId="" hint="A postId is required if the postAlias and page arguments are not sent it. This creates a query to the db", string isPage="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string postAlias="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string datePosted="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string commentId="" hint="This is optional and is used when creating comment links") output="false" hint="Generates links for a post. This requires either a postId or the postAlias and isPage arguments." {
+	public string function makeLink(string postId="" hint="A postId is required if the postAlias and page arguments are not sent it. This creates a query to the db", string isPage="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string postAlias="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string datePosted="" hint="This is optional, however, you can skip requiring a query to the database if you pass in the postAlias, isPage and datePosted arguments", string commentId="" hint="This is optional and is used when creating comment links", string language="" hint="The post's language (5.35): its code (fr), or main. Looked up with the post when a postId is sent; otherwise empty means the page's language, since a list on a page shows posts in that language.") output="false" hint="Generates links for a post. This requires either a postId or the postAlias and isPage arguments." {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var Data = "";
 		var returnStr = "";
@@ -1132,7 +1278,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					Post.IsPage as IsPage,
 					PostUuid as PostUuid,
 					PostAlias as PostAlias,
-					DatePosted as DatePosted)
+					DatePosted as DatePosted,
+					Post.Language as Language)
 					FROM Post as Post
 					WHERE 0=0
 					AND DatePosted IS NOT NULL
@@ -1147,6 +1294,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				isPage = Data[1]["IsPage"];
 				postAlias = Data[1]["PostAlias"];
 				datePosted = Data[1]["DatePosted"];
+				if (not len(arguments.language)) {
+					arguments.language = len(Data[1]["Language"] ?: "") ? Data[1]["Language"] : "main";
+				}
 			}
 			// cfif arrayLen(Data)
 		} else if (len(arguments.isPage) and len(arguments.postAlias) and len(arguments.datePosted)) {
@@ -1162,6 +1312,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			} else {
 				returnStr = instance.blogUrl & "/" & year(datePosted) & "/" & month(datePosted) & "/" & day(datePosted) & "/" & postAlias;
 			}
+		}
+		// A translation's address has its language's prefix (/fr/2026/12/19/mon-article, 5.35).
+		if (len(returnStr)) {
+			returnStr = addLanguagePrefix(returnStr, arguments.language);
 		}
 		// Create comments if necessary
 		if (len(arguments.commentId)) {
@@ -2648,6 +2802,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		structDelete(variables, "tagAliasCache");
 		structDelete(variables, "collectionAliasCache");
 		structDelete(variables, "blogTimeZoneIdCache");
+		if (structKeyExists(variables, "translationsObj")) {
+			variables.translationsObj.forget();
+		}
 		try {
 			if (structKeyExists(this, "posts")) {
 				this.posts.clearMemoryCaches();
