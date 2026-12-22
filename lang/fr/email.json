@@ -1,0 +1,22 @@
+{
+	"email.about": "À propos",
+	"email.contact": "Contact",
+	"email.unsubscribe": "Se désabonner",
+	"email.finishSignInTitle": "Terminez votre connexion à {blog}",
+	"email.finishSignInDesc": "Cliquez sur le bouton pour terminer votre connexion avec {provider}. Vous n’avez à le faire qu’une seule fois. Le lien ne fonctionne qu’une fois, pendant {minutes} minutes.",
+	"email.finishSignInIgnore": "Si vous n’avez pas essayé de vous connecter avec {provider}, vous pouvez ignorer cet e-mail : rien ne change tant que le lien n’est pas utilisé.",
+	"email.finishSignInButton": "Terminer la connexion",
+	"email.signInTitle": "Connexion à {blog}",
+	"email.signInDesc": "Cliquez sur le bouton pour vous connecter. Le lien ne fonctionne qu’une fois, pendant {minutes} minutes.",
+	"email.signInIgnore": "Si vous n’avez pas demandé à vous connecter, vous pouvez ignorer cet e-mail : rien ne change tant que le lien n’est pas utilisé.",
+	"email.signInButton": "Se connecter",
+	"email.signInSubject": "Votre lien de connexion à {blog}",
+	"email.subscriptionTitle": "Confirmation de votre abonnement à {blog}",
+	"email.subscriptionDesc": "Veuillez confirmer votre abonnement à {blog}",
+	"email.subscriptionBody": "Veuillez cliquer sur le bouton « Confirmer l’abonnement » ci-dessous pour confirmer votre abonnement.",
+	"email.subscriptionButton": "Confirmer l’abonnement",
+	"email.subscriptionSubject": "Confirmation d’abonnement",
+	"email.viewOnWeb": "Voir sur le Web",
+	"email.commentAddedTitle": "Nouveau commentaire sur {post}",
+	"email.commentAddedDesc": "{name} a ajouté un commentaire"
+}

@@ -1,0 +1,22 @@
+{
+	"email.about": "Acerca de",
+	"email.contact": "Contacto",
+	"email.unsubscribe": "Cancelar la suscripción",
+	"email.finishSignInTitle": "Termina de iniciar sesión en {blog}",
+	"email.finishSignInDesc": "Haz clic en el botón para terminar de iniciar sesión con {provider}. Solo tienes que hacerlo una vez. El enlace funciona una sola vez, durante {minutes} minutos.",
+	"email.finishSignInIgnore": "Si no intentaste iniciar sesión con {provider}, puedes ignorar este correo; no cambia nada hasta que se use el enlace.",
+	"email.finishSignInButton": "Terminar de iniciar sesión",
+	"email.signInTitle": "Inicia sesión en {blog}",
+	"email.signInDesc": "Haz clic en el botón para iniciar sesión. El enlace funciona una sola vez, durante {minutes} minutos.",
+	"email.signInIgnore": "Si no pediste iniciar sesión, puedes ignorar este correo; no cambia nada hasta que se use el enlace.",
+	"email.signInButton": "Iniciar sesión",
+	"email.signInSubject": "Tu enlace para iniciar sesión en {blog}",
+	"email.subscriptionTitle": "Confirmación de la suscripción a {blog}",
+	"email.subscriptionDesc": "Confirma tu suscripción a {blog}",
+	"email.subscriptionBody": "Haz clic en el botón «Confirmar suscripción» de abajo para confirmar tu suscripción.",
+	"email.subscriptionButton": "Confirmar suscripción",
+	"email.subscriptionSubject": "Confirmación de suscripción",
+	"email.viewOnWeb": "Ver en la web",
+	"email.commentAddedTitle": "Nuevo comentario en {post}",
+	"email.commentAddedDesc": "{name} ha añadido un comentario"
+}
