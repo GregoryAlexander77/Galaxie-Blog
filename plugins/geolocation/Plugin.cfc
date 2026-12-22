@@ -107,7 +107,7 @@ component output="false" {
 
 	/**
 	 * @hint Every minute: a file the owner uploaded with Files, an update that's asked for or due, the next batch of past visitors,
-	 * and old files left to delete.
+	 * place names saved with a question mark, and old files left to delete.
 	 */
 	public void function onTick(required any plugin) {
 		variables.plugin = arguments.plugin;
@@ -132,7 +132,22 @@ component output="false" {
 				variables.plugin.log("Looking up past visitors: " & backfillError.message, "error");
 			}
 		}
+		repairPlaceNames();
 		deleteOldFiles();
+	}
+
+	private void function repairPlaceNames() hint="Places saved with a ? instead of a letter (2026-12-22, owner): looked up again, a batch a minute, then once a day (models/services/PlaceNames.cfc)." {
+		var message = "";
+		try {
+			if (application.blog.getPlaceNames().isDue()) {
+				message = application.blog.getPlaceNames().repair(variables.backfillBatch);
+				if (len(message)) {
+					variables.plugin.log(message);
+				}
+			}
+		} catch (any repairError) {
+			variables.plugin.log("Looking up place names with a question mark: " & repairError.message, "error");
+		}
 	}
 
 	public struct function adminAction(required string action, required struct data, required any plugin) {
@@ -211,6 +226,7 @@ component output="false" {
 			"backfill": variables.plugin.getSetting("backfill", "") eq "1",
 			"withoutLocation": withoutLocation,
 			"withLocation": withLocation,
+			"placesWaiting": application.blog.getPlaceNames().getState().waiting,
 			"timersRunning": variables.plugin.timersRunning(),
 			"credit": variables.credit,
 			"helpUrl": variables.helpUrl
