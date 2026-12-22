@@ -82,6 +82,11 @@
 		// - blogNowAtLoad: the blog's own clock (blogNow) when this window opened. The script adds the time the window has been
 		//   open, so the comparison uses the blog's time zone, not the time zone of the computer the editor runs on.
 		releasedPostEmailMode = application.blog.getReleasedPostEmailMode();
+		// A translation is never emailed (5.35, Translations.cfc sendsSubscriberEmail), so Submit doesn't ask about it either.
+		postIsTranslation = false;
+		try {
+			postIsTranslation = application.blog.languagesOn() and not application.blog.getTranslations().sendsSubscriberEmail(val(getPost[1]['PostId']));
+		} catch (any translationError) {}
 		postWasMailed = isBoolean(getPost[1]["Mailed"]) and getPost[1]["Mailed"];
 		blogNowAtLoad = application.blog.blogNow();
 		// Was this already mailed?
@@ -572,7 +577,7 @@
                 e.preventDefault();         
 				if (postDetailFormValidator.validate()) {
 					<!--- If the selected postType radio button is page, submit the page. Otherwise, raise a dialog asking the admin if they want to send email to subscribers --->
-					if ($("input[type=radio][name=postType]:checked" ).val() == 'page'){
+					if ($("input[type=radio][name=postType]:checked" ).val() == 'page' || <cfoutput>#postIsTranslation ? "true" : "false"#</cfoutput>){
 						<!--- Submit the page and don't generate an email (postDetails(action, sendEmail)) --->
 						postDetails('update', false);
 					} else {

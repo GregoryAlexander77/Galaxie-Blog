@@ -1440,7 +1440,22 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//		Kendo Settings
 		//****************************************************************************************
 
-		application.kendoCommercial = application.BlogOptionDbObj.getKendoCommercial();
+		// 2026-12-22: the first page after a cold restart could find this getter empty ("KENDOCOMMERCIAL is undefined" below, as a
+		// null leaves the variable undefined). Then the column is read directly; false only when that fails too.
+		local.kendoCommercialSetting = application.BlogOptionDbObj.getKendoCommercial();
+		if (isNull(local.kendoCommercialSetting) or not isBoolean(local.kendoCommercialSetting)) {
+			try {
+				local.kendoCommercialRow = queryExecute("SELECT KendoCommercial FROM BlogOption", {}, { datasource: application.dsn, maxrows: 1 });
+				local.kendoCommercialSetting = local.kendoCommercialRow.recordCount ? local.kendoCommercialRow.KendoCommercial : "";
+			} catch (any kendoSettingError) {
+				local.kendoCommercialSetting = "";
+			}
+			cflog(file="galaxieBlog", type="warning", text=(request.galaxieLogSite ?: "") & "BlogOption.KendoCommercial came back empty from ORM; read from the table: '#local.kendoCommercialSetting#'.");
+			if (not isBoolean(local.kendoCommercialSetting)) {
+				local.kendoCommercialSetting = false;
+			}
+		}
+		application.kendoCommercial = local.kendoCommercialSetting;
 		// Get the path to the Kendo UI folder.
 		application.kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath();
 		// When true, public-facing pages (not admin) default to Kendo Core instead of the larger Kendo Professional download, only switching to Professional for a specific post when postNeedsKendoCommercial() (blog.cfc) detects it's actually needed - see includes/templates/core/seoMetaTags.cfm. Admin pages always use kendoCommercial above, regardless of this setting.
