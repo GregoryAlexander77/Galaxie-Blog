@@ -1056,7 +1056,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			(arrayLen(result.failed) ? ". Not changed: " & arrayToList(result.failed, "; ") : "") &
 			(isBoolean(result.unicodeDatasource) and not result.unicodeDatasource ? ". The datasource doesn't send Unicode yet: on Adobe ColdFusion, check 'Enable High ASCII characters and Unicode' on its SQL Server datasource" : "") & ".";
 		try {
-			cflog(file = "galaxieBlog", type = arrayLen(result.failed) ? "error" : "information", text = result.message);
+			cflog(file = "galaxieBlog", type = arrayLen(result.failed) ? "error" : "information", text = (request.galaxieLogSite ?: "") & result.message);
 		} catch (any cfcatch) {}
 		return result;
 	}

@@ -1490,7 +1490,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			try {
 				application.sqlServerUnicodeResult = application.databaseUpdater.ensureSqlServerUnicode();
 			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="warning", text="ensureSqlServerUnicode: #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "ensureSqlServerUnicode: #cfcatch.message#");
 			}
 		}
 		/* A page collection with the same address as a page could not be reached: the page won and its menu link opened
