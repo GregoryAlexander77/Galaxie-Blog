@@ -17,9 +17,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	// //******************************************************************************************
 
 	// Current blog version (This is hardcoded, for now...)
-	version = "5.25";
-	versionName = "5.25 (Watch Dog)";
-	versionDate =  "December 9th 2026";
+	version = "5.35";
+	versionName = "5.35";
+	versionDate =  "December 2026";
 
 	// Require version 9 or higher as we are using ORM
 	majorVersion = listFirst(server.coldfusion.productversion);
