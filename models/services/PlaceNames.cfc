@@ -114,14 +114,14 @@ component output="false" {
 
 	private struct function findPlace(required string ip, required struct old, required struct known) output="false" hint="The place to save instead of old: { country, region, city }, with latitude, longitude and source when it's another place. {} when there's none." {
 		var whole = right(arguments.ip, 1) neq "x";
-		var ip = arguments.ip;
+		var address = arguments.ip;
 		var current = {};
 		var found = [];
 		// Visitor paths masks 203.0.113.45 as 203.0.113.x, and an IPv6 address as its first three groups and :x (VisitorPaths.cfc maskIp).
 		if (not whole) {
-			ip = find(":", ip) ? reReplace(ip, ":x$", "::1") : reReplace(ip, "\.x$", ".1");
+			address = find(":", address) ? reReplace(address, ":x$", "::1") : reReplace(address, "\.x$", ".1");
 		}
-		current = application.blog.plugins.geo(ip);
+		current = application.blog.plugins.geo(address);
 		current = { "code": uCase(toString(current.countryCode ?: "")), "country": left(toString(current.country ?: ""), 80), "region": left(toString(current.region ?: ""), 100),
 			"city": left(toString(current.city ?: ""), 100), "latitude": left(toString(current.latitude ?: ""), 20), "longitude": left(toString(current.longitude ?: ""), 20), "source": left(toString(current.source ?: ""), 40) };
 		if (current.code neq arguments.old.code) {
