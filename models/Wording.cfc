@@ -114,7 +114,8 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 			original = byKey[change.key][change.form];
 			// Line breaks would end up in JavaScript strings and email subjects: a phrase is one line.
 			value = reReplace(change.value, "[\r\n\t]+", " ", "all");
-			if (not len(value) or value eq corePhrase(original)) {
+			// compare, as eq ignores case: "SUBSCRIBE" is a change to "Subscribe".
+			if (not len(value) or compare(value, corePhrase(original)) eq 0) {
 				arrayAppend(work, { key: change.key, form: change.form, value: "" });
 				continue;
 			}
@@ -170,7 +171,7 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 						code: { value: code, cfsqltype: "cf_sql_varchar" },
 						textKey: { value: work[i].key, cfsqltype: "cf_sql_varchar" },
 						textForm: { value: work[i].form, cfsqltype: "cf_sql_varchar" },
-						textValue: { value: work[i].value, cfsqltype: "cf_sql_varchar" }
+						textValue: { value: work[i].value, cfsqltype: textType() }
 					});
 				}
 			}
@@ -202,6 +203,10 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 	private string function wrapPhrase(required string text, required string original) output="false" hint="The owner's phrase with the original's leading space and closing <br/> put back." {
 		var lead = reMatch("^\s+", arguments.original);
 		return (arrayLen(lead) ? lead[1] : "") & arguments.text & (right(arguments.original, 5) eq "<br/>" ? "<br/>" : "");
+	}
+
+	private string function textType() output="false" hint="SQL Server only keeps text in any language as NVARCHAR (Adobe ColdFusion sends cf_sql_varchar in the server's code page), and the other databases' drivers don't all take that type. As Documents.cfc txt()." {
+		return (application.databaseType ?: "") eq "sqlServer" ? "cf_sql_nvarchar" : "cf_sql_varchar";
 	}
 
 	private numeric function blogId() output="false" {

@@ -65,7 +65,7 @@ $(function () {
 	var token = "<cfoutput>#csrfToken#</cfoutput>";
 	var formLabels = { text: "", zero: "None", one: "One", two: "Two", few: "A few", many: "Many", other: "Others" };
 	var rows = [], errors = {}, body = $("#wordingRows"), status = $("#wordingStatus"), language = "";
-	function esc(text) { return $("<div>").text(text == null ? "" : String(text)).html(); }
+	function esc(text) { return $("<div>").text(text == null ? "" : String(text)).html().replace(/"/g, "&quot;"); }
 	function pick(one, name) { return one[name] != null ? one[name] : one[name.toUpperCase()]; }
 	function parse(response) { if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } } return response; }
 	function normalize(list) {

@@ -623,7 +623,7 @@ This section has been completely redesigned by Gregory --->
 		<tr height="35px" class="k-alt">
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
-				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
+				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#encodeForHtmlAttribute(submitButtonLabel)#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
 				<input type="reset" id="reset" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.cancel"))#</cfoutput>" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />
@@ -785,7 +785,7 @@ This section has been completely redesigned by Gregory --->
 			<td></td>
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
-				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
+				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#encodeForHtmlAttribute(submitButtonLabel)#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
 				<input type="reset" id="reset" value="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.cancel"))#</cfoutput>" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />

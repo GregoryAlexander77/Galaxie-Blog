@@ -146,7 +146,8 @@ component displayName="Translations" output="false" hint="Translated posts and p
 					blogId: { value: blogId(), cfsqltype: "cf_sql_integer" },
 					code: { value: entry.code, cfsqltype: "cf_sql_varchar" },
 					locale: { value: entry.locale, cfsqltype: "cf_sql_varchar" },
-					name: { value: entry.name, cfsqltype: "cf_sql_varchar" },
+					// NVARCHAR on SQL Server, or Adobe ColdFusion saves a name such as Russian's own as question marks.
+					name: { value: entry.name, cfsqltype: (application.databaseType ?: "") eq "sqlServer" ? "cf_sql_nvarchar" : "cf_sql_varchar" },
 					direction: { value: entry.direction, cfsqltype: "cf_sql_varchar" },
 					isMain: { value: entry.isMain ? 1 : 0, cfsqltype: "cf_sql_integer" },
 					active: { value: entry.active ? 1 : 0, cfsqltype: "cf_sql_integer" },
