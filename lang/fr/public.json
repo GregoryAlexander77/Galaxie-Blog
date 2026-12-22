@@ -775,7 +775,7 @@
 	"location.online": "En ligne : {link}",
 	"location.youCall": "Par téléphone : appelez le {phone} à l’heure de votre réservation.",
 	"location.weCall": "Par téléphone : nous vous appellerons au numéro que vous avez indiqué.",
-	"location.maps": "Ouvrir dans Plans",
+	"location.maps": "Voir sur la carte",
 	"events.title": "Événements",
 	"events.all": "Tous les événements",
 	"events.comingUp": "À venir",
