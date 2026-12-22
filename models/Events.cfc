@@ -93,7 +93,7 @@ public array function getEventsForAdmin() output="false" hint="Every event on th
 		item = {
 			postId: rows.PostRef,
 			title: rows.Title,
-			whenText: whenText(ev),
+			whenText: whenText(ev, application.blog.getAdminLanguage()),
 			status: ev.status,
 			isPast: (not nowUtc.isBefore(createObject("java", "java.time.Instant").parse(ev.endUtc))),
 			hasRsvp: ev.webFormId gt 0,

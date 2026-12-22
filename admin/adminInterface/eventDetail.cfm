@@ -52,7 +52,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 	for (thisPerson in eventPeople) {
 		arrayAppend(eventOrganizerChoices, { "ref": thisPerson.ref, "name": thisPerson.name, "group": thisPerson.kind eq "guest" ? "Members shown on the site" : "Users" });
 	}
-	eventRsvpState = isNewEvent ? {} : application.events.getRsvpState(theEvent);
+	eventRsvpState = isNewEvent ? {} : application.events.getRsvpState(theEvent, application.blog.getAdminLanguage());
 	eventPaymentsReady = application.payments.getStatus().ready;
 	arrayPrepend(eventZones, "UTC");
 </cfscript>
