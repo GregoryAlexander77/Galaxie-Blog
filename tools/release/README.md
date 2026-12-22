@@ -148,6 +148,73 @@ list (Promoted builds, `releases.txt`) is shown first. A site that fails two che
 address gets one message then, and one when it's back. The list and the last results are in `config/sitesWatch.json.cfm` and
 `config/sitesWatchState.json.cfm`, which are never served.
 
+### Remote jobs: check, apply or roll back from the Sites window
+
+Each server can run an agent that picks up jobs from the Sites window: check a release, apply it, or roll back. It is off
+until you set it up on that server, and each blog decides what a job may do there, with `remote` in its `sites.conf` block:
+
+```
+remote = off      # the default: no remote jobs for this blog
+remote = check    # remote jobs may only check a release
+remote = apply    # remote jobs may also apply a release and roll back
+```
+
+How it stays safe:
+
+- The agent only asks. Every minute it tells the Sites window which blogs it has (names, addresses, channels, releases and
+  `remote`, never their folders), and asks for a job with its own token. Nothing is sent to it, and it needs no open port.
+- A job only names an action, a blog and a tag. The server runs its own commands, with its own `sites.conf`.
+- It applies only a release tag signed with your key (`allowed_signers`, below). On a live blog, only a build on the
+  promoted list (`AGENT_RELEASES`, `-AgentReleases`).
+- Apply and roll back in the window need a fresh second sign-in step (your code or passkey). The blog's own approval
+  (`releaseUpdater=yes`) still applies.
+- Every job and its output are in the window and in `agent-jobs/` on the server. Remove the server in the window to stop its
+  token at once. Use HTTPS for the address of the blog with the Sites window.
+
+Set it up on a server:
+
+1. In the Sites window, Servers and remote jobs, add the server. Copy its token: it is shown once.
+2. Linux: in `/root/galaxie-release/settings`:
+   ```
+   AGENT_URL=https://galaxieblog.org
+   AGENT_TOKEN=gxa_...
+   AGENT_RELEASES=https://updates.galaxieblog.org/releases.txt
+   ```
+   and a cron line, in `/etc/cron.d/galaxie-agent`:
+   ```
+   * * * * * root /usr/local/bin/galaxie-release agent >> /var/log/galaxie-agent.log 2>&1
+   ```
+3. Windows: as the account the scheduled task will run as,
+   ```
+   galaxie-release.ps1 agent-setup -AgentUrl https://galaxieblog.org
+   ```
+   It asks for the token and the ColdFusion Administrator password, keeps them in `C:\galaxie-release\agent.xml`, encrypted by
+   Windows for that account on that computer, and prints the `schtasks` line that runs `galaxie-release.ps1 agent` every
+   minute. Pass `-AgentReleases` there too, in the task's command, for live blogs.
+4. Set `remote = check` for a blog, see it report in the window, run a check, then `remote = apply` when you're happy.
+
+One blog by hand: `sites check <tag> --site NAME`, `sites apply <tag> --site NAME`, `sites rollback --site NAME`
+(Windows: `-SiteName NAME`).
+
+#### The signing key (once, on your own computer)
+
+```
+ssh-keygen -t ed25519 -C "galaxie releases" -f ~/.ssh/galaxie-release-signing
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/galaxie-release-signing.pub
+git tag -s build-20261230a -m "build-20261230a"      # in place of git tag; then push the tag as usual
+```
+
+On each server, put the public key in `allowed_signers` next to the settings (`/root/galaxie-release/allowed_signers`;
+Windows: `C:\galaxie-release\allowed_signers`, or `SIGNERS`, `-Signers`), as one line:
+
+```
+* namespaces="git" ssh-ed25519 AAAA... galaxie releases
+```
+
+`galaxie-release signed <tag>` says whether a tag is signed with a key there. Keep the private key only on your computer,
+with a passphrase. `REQUIRE_SIGNED=yes` (`-RequireSigned`) makes every `apply` on that server, by hand too, need a signed tag.
+
 ## After an update: reinit and the post-checks
 
 From 5.35, `apply` and `rollback` reinitialize the blog themselves: the updater writes a one-time key to

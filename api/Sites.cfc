@@ -57,6 +57,75 @@ component displayName="Sites" extends="ApiBase" output="false" hint="The status 
 		return answer(watch().removeSite(reReplace(arguments.id, "[^a-z0-9]", "", "all")));
 	}
 
+	// Agents and remote jobs (2026-12-22). Applying a build or rolling back on another server needs a fresh second step
+	// (a code from the authenticator app or a passkey, TwoStep.cfc purpose "sites"), like approving a release.
+
+	private any function twoStep() output="false" {
+		if (not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "setSetting")) {
+			application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init();
+		}
+		return createObject("component", application.modelsComponentPath & ".TwoStep").init(application.signIn);
+	}
+
+	remote string function getAgents(string csrfToken = "") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		var out = {};
+		if (len(stop)) { return stop; }
+		out = watch().getAgents();
+		out["success"] = true;
+		out["hasCode"] = twoStep().isOn(val(session.userId ?: 0));
+		out["hasPasskey"] = twoStep().hasPasskeys(val(session.userId ?: 0));
+		return answer(out);
+	}
+
+	remote string function addAgent(string csrfToken = "", string server = "") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		if (len(stop)) { return stop; }
+		return answer(watch().addAgent(arguments.server));
+	}
+
+	remote string function removeAgent(string csrfToken = "", string id = "") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		if (len(stop)) { return stop; }
+		return answer(watch().removeAgent(reReplace(arguments.id, "[^a-z0-9]", "", "all")));
+	}
+
+	remote string function queueJob(string csrfToken = "", string agentId = "", string site = "", string action = "", string tag = "") returnformat="plain" output="false" hint="check, apply or rollback. Apply and rollback need a fresh second step first ({ fresh: true } asks for it)." {
+		var stop = gate(arguments.csrfToken);
+		var result = {};
+		if (len(stop)) { return stop; }
+		if (arguments.action neq "check" and not twoStep().isFresh("sites")) {
+			return answer({ "success": false, "fresh": true, "message": "Confirm it's you first." });
+		}
+		result = watch().queueJob(reReplace(arguments.agentId, "[^a-z0-9]", "", "all"), arguments.site, arguments.action, trim(arguments.tag), session.userName ?: "");
+		if (result.success and arguments.action neq "check") {
+			twoStep().forgetFresh("sites");
+		}
+		return answer(result);
+	}
+
+	remote string function freshCode(string csrfToken = "", string code = "") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		if (len(stop)) { return stop; }
+		return answer(twoStep().freshWithCode(arguments.code, "sites"));
+	}
+
+	remote string function freshPasskeyOptions(string csrfToken = "") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		var options = {};
+		if (len(stop)) { return stop; }
+		options = twoStep().freshPasskeyOptions();
+		return answer({ "success": not structIsEmpty(options), "options": options, "message": structIsEmpty(options) ? "You have no passkey. Use a code from your authenticator app." : "" });
+	}
+
+	remote string function freshPasskey(string csrfToken = "", string credential = "{}") returnformat="plain" output="false" {
+		var stop = gate(arguments.csrfToken);
+		var data = {};
+		if (len(stop)) { return stop; }
+		try { data = deserializeJSON(arguments.credential); } catch (any parseError) { data = {}; }
+		return answer(twoStep().freshWithPasskey(isStruct(data) ? data : {}, "sites"));
+	}
+
 	remote string function setReleasesUrl(string csrfToken = "", string url = "") returnformat="plain" output="false" {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }

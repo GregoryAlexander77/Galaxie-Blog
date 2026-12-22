@@ -65,6 +65,21 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	<p class="swDim">The sites on a server share one Java heap, so the server's figure is exact. A site's own figure is what the heap grew by while it started, an estimate.</p>
 	<div class="swServers"></div>
 
+	<h4>Servers and remote jobs</h4>
+	<p class="swDim">A server with an agent (<code>galaxie-release agent</code>, every minute) fetches jobs from here: check a site, apply a build, or roll back. Each server decides what a job may do for each site (<code>remote = off</code>, <code>check</code> or <code>apply</code> in its sites.conf) and applies only a build signed with your key. Applying and rolling back ask you to confirm it's you.</p>
+	<p><label>Build for Check a build and Apply a build <input type="text" class="k-textbox swJobTag" maxlength="60" placeholder="build-20261222c" style="width: 14em"></label></p>
+	<div class="swAgents"><p class="swDim">Loading...</p></div>
+	<p class="swButtons"><input type="text" class="k-textbox swAgentName" maxlength="40" placeholder="GA" style="width: 10em">
+		<button type="button" class="k-button swAgentAdd"><i class="fontAwesomeIcon fas fa-plus"></i> Add a server's agent</button></p>
+	<div class="swAgentToken" style="display:none"><blockquote class="k-notification-warning"><p><b>Copy this token now</b>, it isn't shown again. On that server (tools/release/README.md, Remote jobs):</p><pre class="swTokenText" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre></blockquote></div>
+	<div class="swFresh" style="display:none">
+		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> Applying a build or rolling back on a server needs a fresh second step.</p>
+		<p><label>Code from your authenticator app<br><input type="text" class="k-textbox swCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="width: 10em"></label></p>
+		<p class="swButtons"><button type="button" class="k-button swCodeButton">Confirm with the code</button><button type="button" class="k-button swKeyButton"><i class="fontAwesomeIcon fas fa-fingerprint"></i> Use a passkey</button><button type="button" class="k-button swFreshCancel">Cancel</button></p></blockquote>
+	</div>
+	<h4>Jobs</h4>
+	<div class="swJobs"></div>
+
 	<h4>Promoted builds</h4>
 	<p class="swDim">The list of builds that live sites may take (releases.txt). With it, a site behind the newest promoted build shows at the top.</p>
 	<p><input type="text" class="k-textbox swReleases" style="width: 100%; max-width: 34em" maxlength="300" placeholder="https://updates.galaxieblog.org/releases.txt">
@@ -96,7 +111,8 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		function render(state) {
 			var html = "", i, s, c, st, srv, k;
 			sites = state.sites || [];
-			root.find(".swLastRun").text(state.lastRun ? "Last checked " + when(state.lastRun) + ". Checked every 5 minutes." : "Not checked yet.");
+			root.find(".swLastRun").text((state.lastRun ? "Last checked " + when(state.lastRun) + "." : "Not checked yet.") + (state.taskOk ? " Checked every 5 minutes." : " The 5-minute check couldn't be scheduled on this server (see the error log), so only Check now runs it."))
+				.toggleClass("swWarn", !state.taskOk);
 			root.find(".swReleases").val(state.releasesUrl || "");
 			if (!sites.length) {
 				root.find(".swTable").html('<blockquote class="k-notification-info"><p>No sites yet. Add each Galaxie site you look after, this one too. For the build, errors and memory, make a sites token on each site (Integrations, a new API token with only Site status) and paste it here. Without a token only the home page is checked.</p></blockquote>');
@@ -155,7 +171,95 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		root.find(".swReleasesSave").on("click", function () {
 			post("setReleasesUrl", { url: root.find(".swReleases").val() }).then(function (r) { show(r.message, r.success); }, failed);
 		});
+		// ---- Servers and remote jobs
+		var agents = [], afterFresh = null;
+		function fromB64url(v) { var t = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) { t += "="; } var b = atob(t), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function renderAgents(r) {
+			var html = "", i, j, a, st, jb;
+			agents = r.agents || [];
+			if (!agents.length) { html = '<p class="swDim">No agents yet.</p>'; }
+			for (i = 0; i < agents.length; i++) {
+				a = agents[i];
+				html += '<div style="margin: 0 0 12px"><b>' + esc(a.server) + '</b> <span class="' + (a.late ? 'swWarn' : 'swDim') + '">' + (a.lastSeen ? 'last heard from ' + esc(when(a.lastSeen)) + (a.late ? ': more than 5 minutes ago' : '') : 'not heard from yet') + '</span>'
+					+ ' <button type="button" class="k-button swAgentRemove" data-i="' + i + '">Remove</button>';
+				if (a.sites && a.sites.length) {
+					html += '<table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
+					for (j = 0; j < a.sites.length; j++) {
+						st = a.sites[j];
+						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + esc(st.remote) + '</td><td class="swActions">'
+							+ (st.remote !== "off" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="check">Check a build</button>' : '<span class="swDim">off on that server</span>')
+							+ (st.remote === "apply" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="apply">Apply a build</button><button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="rollback">Roll back</button>' : '')
+							+ '</td></tr>';
+					}
+					html += '</table>';
+				}
+				html += '</div>';
+			}
+			root.find(".swAgents").html(html);
+			html = "";
+			for (i = 0; i < (r.jobs || []).length && i < 20; i++) {
+				jb = r.jobs[i];
+				html += '<tr><td>' + esc(when(jb.at)) + '<br><span class="swDim">' + esc(jb.by) + '</span></td><td>' + esc(jb.server) + '</td><td>' + esc(jb.site) + '</td><td>' + esc(jb.action) + (jb.tag ? ' ' + esc(jb.tag) : '') + '</td><td><span class="' + (jb.status === "done" ? "swGood" : (jb.status === "failed" || jb.status === "refused" ? "swBad" : "swWarn")) + '">' + esc(jb.status) + '</span>'
+					+ (jb.output ? '<details><summary class="swDim">output</summary><pre style="white-space: pre-wrap; max-height: 24em; overflow: auto">' + esc(jb.output) + '</pre></details>' : '') + '</td></tr>';
+			}
+			root.find(".swJobs").html(html ? '<table class="swSites"><tr><th>When</th><th>Server</th><th>Site</th><th>Job</th><th>Result</th></tr>' + html + '</table>' : '<p class="swDim">None yet.</p>');
+			root.find(".swCode").closest("p").toggle(!!r.hasCode); root.find(".swCodeButton").toggle(!!r.hasCode); root.find(".swKeyButton").toggle(!!r.hasPasskey && !!window.PublicKeyCredential);
+		}
+		function loadAgents() { return post("getAgents").then(function (r) { if (r && r.success) { renderAgents(r); } }, function () {}); }
+		function queue(i, site, action, tag) {
+			busy("Queueing the job...");
+			post("queueJob", { agentId: agents[i].id, site: site, action: action, tag: tag || "" }).then(function (r) {
+				idle();
+				if (r && r.fresh) { afterFresh = function () { queue(i, site, action, tag); }; root.find(".swFresh").show(); root.find(".swCode").trigger("focus"); return; }
+				show(r.message, r.success); loadAgents();
+			}, failed);
+		}
+		function passedFresh(r) { idle(); if (r && r.success) { root.find(".swFresh").hide(); root.find(".swCode").val(""); if (afterFresh) { afterFresh(); afterFresh = null; } } else { show((r && r.message) || "That didn't work.", false); } }
+		root.on("click", ".swJob", function () {
+			var i = +$(this).attr("data-i"), site = $(this).attr("data-site"), action = $(this).attr("data-action"), tag = $.trim(root.find(".swJobTag").val());
+			if (action !== "rollback" && !/^[A-Za-z0-9._-]+$/.test(tag)) { show("Type the build to check or apply first, such as build-20261222c.", false); root.find(".swJobTag").trigger("focus"); return; }
+			queue(i, site, action, tag);
+		});
+		root.on("click", ".swAgentRemove", function () {
+			var a = agents[+$(this).attr("data-i")];
+			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove " + a.server + "'s agent?", message: "Its token stops working at once, and its waiting jobs are dropped.", icon: "k-ext-warning",
+				width: "#application.kendoExtendedUiWindowWidth#", height: "215px" })).done(function (response) {
+				if (response["button"] !== "Yes") { return; }
+				post("removeAgent", { id: a.id }).then(function (r) { show(r.message, r.success); loadAgents(); }, failed);
+			});
+		});
+		root.find(".swAgentAdd").on("click", function () {
+			post("addAgent", { server: root.find(".swAgentName").val() }).then(function (r) {
+				show(r.message, r.success);
+				if (r.success) {
+					root.find(".swAgentName").val("");
+					root.find(".swTokenText").text("Linux, in /root/galaxie-release/settings:\n  AGENT_URL=#encodeForJavaScript(application.blogHostUrl)#\n  AGENT_TOKEN=" + r.token
+						+ "\n\nWindows, once, as the account the scheduled task runs as (it asks for the token and keeps it encrypted):\n  galaxie-release.ps1 agent-setup -AgentUrl #encodeForJavaScript(application.blogHostUrl)#");
+					root.find(".swAgentToken").show();
+					loadAgents();
+				}
+			}, failed);
+		});
+		root.find(".swFreshCancel").on("click", function () { afterFresh = null; root.find(".swFresh").hide(); });
+		root.find(".swCodeButton").on("click", function () { busy("Checking the code..."); post("freshCode", { code: root.find(".swCode").val() }).then(passedFresh, failed); });
+		root.find(".swCode").on("keydown", function (ev) { if (ev.key === "Enter") { root.find(".swCodeButton").trigger("click"); } });
+		root.find(".swKeyButton").on("click", function () {
+			post("freshPasskeyOptions", {}).then(function (r) {
+				if (!r || !r.success) { throw new Error((r && r.message) || "No passkey."); }
+				var o = r.options;
+				return navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
+					allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: fromB64url(id) }; }) } });
+			}).then(function (cred) {
+				busy("Checking the passkey...");
+				return post("freshPasskey", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON),
+					authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
+			}).then(passedFresh, function (ex) { idle(); show(ex && ex.name === "NotAllowedError" ? "The passkey wasn't used." : ((ex && ex.message) || "The passkey didn't work."), false); });
+		});
 		load();
+		loadAgents();
+		// While the window is open, the jobs and agents refresh every 20 seconds.
+		var swTimer = setInterval(function () { if (!document.body.contains(root[0])) { clearInterval(swTimer); return; } loadAgents(); }, 20000);
 	})();
 </script>
 </cfif>
