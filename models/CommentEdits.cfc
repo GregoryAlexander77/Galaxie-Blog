@@ -207,7 +207,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		answer.postId = found.postId;
 		answer.name = found.member.name;
 		answer.email = found.member.email;
-		answer.edited = dateFormat(application.blog.blogNow(), "mmmm d, yyyy") & " at " & timeFormat(application.blog.blogNow(), "h:mm tt");
+		answer.edited = application.blog.formatPageDate(application.blog.blogNow(), "long") & " at " & application.blog.formatPageTime(application.blog.blogNow());
 		return answer;
 	}
 

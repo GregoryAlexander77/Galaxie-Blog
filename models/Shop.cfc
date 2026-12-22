@@ -739,7 +739,7 @@ public struct function getOrder(required numeric shopOrderId) output="false" hin
 			arrayAppend(result.downloads, {
 				name: valueOrEmpty(item.getProductName()),
 				url: application.blogHostUrl & "/api/shopDownload.cfm?t=" & item.getDownloadToken(),
-				expires: isNull(item.getDownloadExpiresAt()) ? "" : dateFormat(item.getDownloadExpiresAt(), "mmmm d, yyyy"),
+				expires: isNull(item.getDownloadExpiresAt()) ? "" : application.blog.formatPageDate(item.getDownloadExpiresAt(), "long"),
 				used: val(valueOrEmpty(item.getDownloadCount()))
 			});
 		}
@@ -859,7 +859,7 @@ public array function getMemberOrders(required struct member hint="Members.cfc g
 		order = getOrder(o.getShopOrderId());
 		arrayAppend(list, {
 			"orderNumber": order.orderNumber,
-			"date": isDate(order.paidAt) ? dateFormat(order.paidAt, "mmmm d, yyyy") : "",
+			"date": isDate(order.paidAt) ? application.blog.formatPageDate(order.paidAt, "long") : "",
 			"status": order.statusLabel,
 			"totalText": money(order.total, order.currency),
 			"itemsHtml": order.itemsHtml,

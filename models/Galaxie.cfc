@@ -293,6 +293,56 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.placeNamesObj;
 	}
 
+	public any function getLanguage() output="false" hint="The blog's words in each language and dates and numbers in each language's way (models/services/Language.cfc, 5.35 multi-language). Reads the lang/ files once, on first use; a reinit makes a new blog object and so reads them again." {
+		if (not structKeyExists(variables, "languageObj")) {
+			lock name="galaxieLanguageCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "languageObj")) {
+					variables.languageObj = createObject("component", application.modelsComponentPath & ".services.Language").init(expandPath(application.baseUrl & "/lang/") & "/");
+				}
+			}
+		}
+		return variables.languageObj;
+	}
+
+	public string function getMainLanguage() output="false" hint="The blog's main language as a BCP 47 tag (en-US), from Blog Settings' locale (Blog.BlogLocale, a Java locale name such as en_US). en-US when it is empty." {
+		var blogLocale = trim(application.BlogDbObj.getBlogLocale() ?: "");
+		if (not len(blogLocale) or not reFindNoCase("^[a-z]{2,3}([_-][a-z0-9]{2,8})*$", blogLocale)) {
+			return "en-US";
+		}
+		return replace(blogLocale, "_", "-", "all");
+	}
+
+	public string function getPageLanguage() output="false" hint="The language of the page being made: the request's own (request.galaxieLanguage, set from the address once translated posts arrive), or the blog's main language." {
+		if (structKeyExists(request, "galaxieLanguage") and len(request.galaxieLanguage)) {
+			return request.galaxieLanguage;
+		}
+		return getMainLanguage();
+	}
+
+	public string function getPageDirection() output="false" hint="rtl or ltr, for the page's dir attribute." {
+		return getLanguage().getDirection(getPageLanguage());
+	}
+
+	public string function t(required string key, struct values = {}, string language = "") output="false" hint="The text for key in the page's language (Language.cfc t()): application.blog.t('comments.count', {count: 3})." {
+		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function formatPageDate(required any value, string style = "long", string language = "") output="false" hint="A date in the page's language: short, medium, long or full." {
+		return getLanguage().formatDate(arguments.value, arguments.style, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function formatPageMonth(required any value, string language = "") output="false" hint="A date's short month name in the page's language (Dec), for the date badges on cards." {
+		return getLanguage().formatMonth(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function formatPageTime(required any value, string language = "") output="false" hint="A time of day in the page's language." {
+		return getLanguage().formatTime(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function formatPageNumber(required any value, numeric decimals = -1, string language = "") output="false" hint="A number with the page language's separators." {
+		return getLanguage().formatNumber(arguments.value, arguments.decimals, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
 	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {
 		if (not structKeyExists(variables, "statisticsObj")) {
 			lock name="galaxieStatisticsCreate_#application.applicationName#" type="exclusive" timeout="10" {

@@ -134,7 +134,7 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		}
 		arrayAppend(parts, '{"@type":"WebSite","@id":' & jsonString(home & "##website") & ',"url":' & jsonString(home) & ',"name":' & jsonString(arguments.name)
 			& (len(arguments.description) ? ',"description":' & jsonString(arguments.description) : '')
-			& ',"inLanguage":"en-US","publisher":{"@id":' & jsonString(org) & '}}');
+			& ',"inLanguage":' & jsonString(application.blog.getPageLanguage()) & ',"publisher":{"@id":' & jsonString(org) & '}}');
 		arrayAppend(parts, '{"@type":"Organization","@id":' & jsonString(org) & ',"name":' & jsonString(arguments.name) & ',"url":' & jsonString(home)
 			& (len(arguments.logoUrl) ? ',"logo":' & jsonString(arguments.logoUrl) : '')
 			& (arrayLen(sameAsJson) ? ',"sameAs":[' & arrayToList(sameAsJson, ",") & ']' : '') & '}');

@@ -289,7 +289,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 			Page output
 //********************************************************************************************************************--->
 </cfsilent>
-<cfsavecontent variable="pageHtml"><html lang="en-US"><head><cfoutput>
+<cfsavecontent variable="pageHtml"><cfoutput><html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#"<cfif application.blog.getPageDirection() eq "rtl"> dir="rtl"</cfif>><head></cfoutput><cfoutput>
 <cfinclude template="#application.baseUrl#/includes/templates/head.cfm" />
 <cfscript>
 	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {

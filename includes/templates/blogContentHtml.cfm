@@ -464,7 +464,7 @@
 							<cfif !isPageMode()>
 							<p class="postDate">
 								<!--- We are getting the accent color to set the color in the month class instead of using Kendo's 'k-primary' class to render the primary accent color background. This is a change that I implemented chasing a perfect Google Lighthouse Score (background and foreground contrast issue ) --->
-								<span class="month">#dateFormat(datePosted, "mmm")#</span>
+								<span class="month">#application.blog.formatPageMonth(datePosted)#</span>
 								<span class="day k-alt">#day(datePosted)#</span>
 							</p>
 							</cfif><!---<cfif isPageMode()>--->
@@ -497,7 +497,7 @@
 									<td style="vertical-align: top">
 										<p class="postDate">
 											<!--- We are getting the accent color to set the color in the month class instead of using Kendo's 'k-primary' class to render the primary accent color background. This is a change that I implemented chasing a perfect Google Lighthouse Score (background and foreground contrast issue ) --->
-											<span class="month">#dateFormat(datePosted, "mmm")#</span>
+											<span class="month">#application.blog.formatPageMonth(datePosted)#</span>
 											<span class="day k-alt">#day(datePosted)#</span>
 										</p>
 									</td>
@@ -983,7 +983,7 @@
 									<i class="fas fa-envelope-open-text" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Subscribe
 								</button>
 							</cfif>
-								<p>This entry was posted on #dateFormat(datePosted, "mmmm d, yyyy")# at #timeFormat(datePosted, "h:mm tt")# and has received #numViews# views. </p>
+								<p>This entry was posted on #application.blog.formatPageDate(datePosted, "long")# at #application.blog.formatPageTime(datePosted)# and has received #numViews# views. </p>
 						<cfif not application.includeDisqus> 
 								<h3 class="topContent">Comments</h3>
 								<!--- The count in words (2026-11-07, owner: "There are 1 comments" didn't make sense). Live updates rewrite the whole sentence

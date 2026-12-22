@@ -137,7 +137,7 @@ component displayName="Privacy" output="false" hint="Privacy (5.0.x, 2026-10-31,
 <p>We don't sell or rent your information, and we don't share it except as described here or when the law requires it.</p>
 <h2>Your choices</h2>
 <p>You can ask to see the information we hold about you, have it corrected, or have it deleted. To ask, <a href=""#application.blogHostUrl#/?contact"">contact us</a>.</p>
-<p><i>Last updated #dateFormat(application.blog.blogNow(), 'mmmm d, yyyy')#.</i></p>
+<p><i>Last updated #application.blog.formatPageDate(application.blog.blogNow(), 'long')#.</i></p>
 	");
 		}
 		return trim(html);

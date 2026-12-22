@@ -152,7 +152,7 @@ There <cfif arrayLen(results) eq 1>was one result<cfelse>were #arrayLen(results)
 					<td width="45px;">
 						<p class="postDate">
 							<!-- We are using Kendo's 'k-primary' class to render the primary accent color background. The primay color is set by the theme that is declared. -->
-							<span class="month k-primary">#dateFormat(posted, "mmm")#</span>
+							<span class="month k-primary">#application.blog.formatPageMonth(posted)#</span>
 							<span class="day k-alt">#day(posted)#</span>
 						</p>
 					</td>

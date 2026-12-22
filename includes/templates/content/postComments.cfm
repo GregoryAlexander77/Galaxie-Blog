@@ -84,7 +84,7 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												 <cfelse>
 													#commenterFullName#
 												 </cfif></b><cfif commentByAuthor> &middot; Author</cfif>
-												 on #dateFormat(commentDatePosted, "mmmm d, yyyy")# at #timeFormat(commentDatePosted, "h:mm tt")#<cfif structKeyExists(commentEdited, commentId) and isDate(commentEdited[commentId])> &middot; <span class="galaxieCommentEdited" title="Edited #dateFormat(commentEdited[commentId], "mmmm d, yyyy")# at #timeFormat(commentEdited[commentId], "h:mm tt")#">edited</span></cfif></p>
+												 on #application.blog.formatPageDate(commentDatePosted, "long")# at #application.blog.formatPageTime(commentDatePosted)#<cfif structKeyExists(commentEdited, commentId) and isDate(commentEdited[commentId])> &middot; <span class="galaxieCommentEdited" title="Edited #dateFormat(commentEdited[commentId], "mmmm d, yyyy")# at #timeFormat(commentEdited[commentId], "h:mm tt")#">edited</span></cfif></p>
 											</td>
 										 </tr>
 										 <tr class="#rowClass#">

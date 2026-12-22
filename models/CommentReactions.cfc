@@ -135,7 +135,7 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 				"url": len(postUrl) ? postUrl & "##c" & rows.CommentRef : "",
 				"commenter": rows.CommenterName & "",
 				"excerpt": len(text) gt 140 ? left(text, 137) & "..." : text,
-				"date": isDate(rows.Date) ? dateFormat(rows.Date, "mmmm d, yyyy") : ""
+				"date": isDate(rows.Date) ? application.blog.formatPageDate(rows.Date, "long") : ""
 			});
 		}
 		if (isNumeric(arguments.visitorId)) {
@@ -153,7 +153,7 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 					"postId": rows.PostRef,
 					"title": rows.Title & "",
 					"url": postLink(rows.PostRef, urls),
-					"date": isDate(rows.Date) ? dateFormat(rows.Date, "mmmm d, yyyy") : ""
+					"date": isDate(rows.Date) ? application.blog.formatPageDate(rows.Date, "long") : ""
 				});
 			}
 		}

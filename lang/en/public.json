@@ -1,0 +1,14 @@
+{
+	"_language": "English",
+	"_direction": "ltr",
+	"_regions": "US",
+	"_format.date.short": "M/d/yy",
+	"_format.date.medium": "MMM d, y",
+	"_format.date.long": "MMMM d, y",
+	"_format.date.full": "EEEE, MMMM d, y",
+	"_format.time": "h:mm a",
+	"format.dateAtTime": "{date} at {time}",
+	"language.switcher": "Language",
+	"language.alsoIn": "This page is also in {language}",
+	"language.dismiss": "No thanks"
+}

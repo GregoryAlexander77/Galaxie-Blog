@@ -964,7 +964,7 @@ public array function getAccountSignups(required struct member) output="false" h
 			"formTitle": rows.FormTitle,
 			"postTitle": isNull(rows.PostTitle) ? "" : rows.PostTitle,
 			"postUrl": val(rows.PostRef) gt 0 and len(rows.PostTitle) ? application.blog.posts.getPostUrlByPostId(rows.PostRef) : "",
-			"date": isDate(rows.Created) ? dateFormat(rows.Created, "mmmm d, yyyy") : ""
+			"date": isDate(rows.Created) ? application.blog.formatPageDate(rows.Created, "long") : ""
 		});
 	}
 	return list;
