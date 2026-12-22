@@ -20,6 +20,9 @@
 #   galaxie-release sites apply <tag>     apply on every blog in order; stops at the first problem, rolls back a blog whose post-checks fail
 #   galaxie-release postcheck             the post-checks only (apply runs them): home page, newest post, admin, the site around it, status
 #   galaxie-release sites add <name> <folder> <address> [root folder]   adds a blog to sites.conf (and sets up its release folder)
+#   galaxie-release sites check|apply <tag> --site <name>, sites rollback --site <name>   the same for one blog
+#   galaxie-release agent                 every minute (cron): runs the jobs the Sites window queued for this server (remote jobs)
+#   galaxie-release signed <tag>          whether <tag> is signed with a key in SIGNERS
 #
 # Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
 #   SITE     the blog's folder                 /home/galaxieblog/public_html
@@ -33,6 +36,10 @@
 #   ROOT     the site around the blog, when the blog is in a subfolder (eg /home/swc/public_html for .../public_html/blog): precheck reads its pages
 #   STATUS_TOKEN  an API token with the Site status part: precheck reads the blog's errors from GET /status (optional)
 #   SITES_CONF    the list of blogs for  sites ...                 /root/galaxie-release/sites.conf
+#   SIGNERS       the keys a release tag may be signed with (Git's allowed signers file)   /root/galaxie-release/allowed_signers
+#   REQUIRE_SIGNED=yes  apply refuses a tag that isn't signed with one of them (a remote job always requires it)
+#   AGENT_URL, AGENT_TOKEN  galaxie-release agent: the blog with the Sites window, and this server's agent token from it
+#   AGENT_RELEASES  the promoted builds a remote job may apply to a live site   https://updates.galaxieblog.org/releases.txt
 # Options: --no-web (no cache clear or smoke test), --yes (apply without asking; only with --no-approval),
 #          --no-approval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
 #          Who used it goes in the history and state/no-approval.log).
@@ -52,11 +59,20 @@ CHANNEL=${CHANNEL:-}
 PROMOTE_FILE=${PROMOTE_FILE:-}
 ROOT=${ROOT:-}
 STATUS_TOKEN=${STATUS_TOKEN:-}
+SIGNERS=${SIGNERS:-/root/galaxie-release/allowed_signers}
+REQUIRE_SIGNED=${REQUIRE_SIGNED:-no}
+AGENT_URL=${AGENT_URL:-}
+AGENT_TOKEN=${AGENT_TOKEN:-}
+AGENT_RELEASES=${AGENT_RELEASES-https://updates.galaxieblog.org/releases.txt}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
 FORCE=0; WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
-for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; --no-approval) APPROVAL=0;; --force) FORCE=1;; *) ARGS+=("$a");; esac; done
+ONLY=""; NEXT=""   # --site <name>: sites check, apply and rollback for that one blog
+for a in "$@"; do
+  if [ "$NEXT" = site ]; then ONLY=$a; NEXT=""; continue; fi
+  case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; --no-approval) APPROVAL=0;; --force) FORCE=1;; --site) NEXT=site;; --site=*) ONLY=${a#--site=};; *) ARGS+=("$a");; esac
+done
 CMD=${ARGS[0]:-help}; TAG=${ARGS[1]:-}
 
 die() { echo "STOP: $*" >&2; exit 1; }
@@ -88,6 +104,19 @@ fetch() {   # fetch one tag (only that commit), and refuse a tag that has moved 
   if [ -n "$known" ] && [ "$known" != "$c" ]; then die "$t was $known when first fetched and is $c now: a moved tag is never applied"; fi
   [ -z "$known" ] && echo "$t $c $(date -u +%FT%TZ)" >> "$STATE/tags"
   echo "$c"
+}
+
+# ---------- signed releases (2026-12-22, multi-site management): a tag signed with the owner's SSH key, checked against SIGNERS
+# (Git's allowed signers file: one line per key,  <name> namespaces="git" ssh-ed25519 AAAA...). Fetching a tag fetches its signature.
+signed() {   # signed <tag>: prints Git's answer; true when the tag is signed with a key in SIGNERS
+  [ -f "$SIGNERS" ] || { echo "no $SIGNERS (the keys release tags may be signed with)"; return 1; }
+  g -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$SIGNERS" verify-tag "$1" 2>&1
+}
+need_signed() {   # stops unless <tag> is signed: with REQUIRE_SIGNED=yes, and always for a remote job (AGENT_JOB, which no settings file sets)
+  local out
+  [ "$REQUIRE_SIGNED" = yes ] || [ "${AGENT_JOB:-}" = 1 ] || return 0
+  out=$(signed "$1") || die "$1 isn't signed with a key in $SIGNERS, so it isn't applied: $(tr '\n' ' ' <<< "$out")"
+  echo "signed: $(grep -m1 -i 'good' <<< "$out" || echo "$out" | head -1)"
 }
 
 # ---------- excludes (tools/release/exclude.txt of the release, plus $HOME_DIR/exclude.local)
@@ -347,20 +376,23 @@ go() {   # go <from tag> <to tag> <what>
 #   order   = lower goes first                            30
 #   token   = a read-only API token with the Site status part (optional): the pre-checks then read its errors
 #   releases = its release list (CHANNEL), for a customer blog (optional)
+#   remote  = what a remote job from the Sites window may do here: off (the default), check, or apply (check, apply, roll back)
 # A site's own settings file in its home wins over the block.
 SITES_CONF=${SITES_CONF:-/root/galaxie-release/sites.conf}
 SEP=$'\x1f'   # between the fields of a sites_read line (with a tab, read would run empty fields together)
 need_sites() { [ -f "$SITES_CONF" ] || die "no $SITES_CONF yet: add a blog with  galaxie-release sites add <name> <folder> <address> [root folder]"; }
-sites_read() {   # prints "order name path url root home owner channel token releases" (SEP between) for each block, in order
+sites_read() {   # prints "order name path url root home owner channel token releases remote" (SEP between) for each block, in order (only ONLY's with --site)
   awk -v base="$(dirname "$SITES_CONF")" '
     function flush() { if (n != "") { if (h == "") h = base "/sites/" n; if (ch == "") ch = "live"; if (o == "") o = 50;
-        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", o, n, p, u, r, h, ow, ch, tk, rl } }
+        if (rm != "check" && rm != "apply") rm = "off"
+        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", o, n, p, u, r, h, ow, ch, tk, rl, rm } }
     /^[[:space:]]*(#|;|$)/ { next }
-    /^[[:space:]]*\[[^]]+\][[:space:]]*$/ { flush(); n = $0; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", n); p = u = r = h = ow = ch = o = tk = rl = ""; next }
+    /^[[:space:]]*\[[^]]+\][[:space:]]*$/ { flush(); n = $0; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", n); p = u = r = h = ow = ch = o = tk = rl = rm = ""; next }
     { line = $0; sub(/[[:space:]]+#.*$/, "", line); k = line; sub(/=.*/, "", k); gsub(/[[:space:]]/, "", k); v = line; sub(/^[^=]*=/, "", v); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
       if (k == "path") p = v; else if (k == "url") u = v; else if (k == "root") r = v; else if (k == "home") h = v; else if (k == "owner") ow = v
-      else if (k == "channel") ch = v; else if (k == "order") o = v; else if (k == "token") tk = v; else if (k == "releases") rl = v }
-    END { flush() }' "$SITES_CONF" | tr -d '\r' | sort -t"$SEP" -k1,1n -k2,2
+      else if (k == "channel") ch = v; else if (k == "order") o = v; else if (k == "token") tk = v; else if (k == "releases") rl = v
+      else if (k == "remote") rm = v }
+    END { flush() }' "$SITES_CONF" | tr -d '\r' | sort -t"$SEP" -k1,1n -k2,2 | awk -F"$SEP" -v only="$ONLY" 'only == "" || $2 == only' 
 }
 site_env() {   # runs this script for one site:  site_env <path> <url> <home> <owner> <root> <token> <releases> <command> [args]
   local p=$1 u=$2 h=$3 ow=$4 r=$5 tk=$6 rl=$7; shift 7
@@ -522,47 +554,123 @@ postcheck() {   # postcheck <tag>: the blog really works after an update. Prints
 }
 
 sites_apply() {   # sites_apply <tag>: every blog in order; stops at the first problem, and rolls back a blog whose post-checks fail
-  local o n p u r h ow ch tk rl out res summary=() names=() rc
-  while IFS=$SEP read -r o n p u r h ow ch tk rl; do [ "$ch" = hold ] || names+=("$n"); done < <(sites_read)
+  local o n p u r h ow ch tk rl rm out res summary=() names=() rc stopped=0
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do [ "$ch" = hold ] || names+=("$n"); done < <(sites_read)
   [ ${#names[@]} -gt 0 ] || die "every blog in $SITES_CONF is on hold"
   echo "sites apply $1, in this order: ${names[*]}"
   echo "Each blog still asks for approval in its admin when it has releaseUpdater=yes. A blog whose post-checks fail is rolled back"
   echo "at once and the run stops there. Leftover Application files are moved to that blog's backups."
   if [ $YES = 0 ]; then read -r -p "Go? [y/N] " ok; [ "$ok" = y ] || die "nothing was changed"; fi
-  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do
     echo; echo "==== $n ($u)"
     if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
     out=$(mktemp)
     site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" < /dev/null 2>&1 | tee "$out"
-    if grep -q '^PRECHECK STOP' "$out"; then summary+=("$n: STOP before the update (pre-checks); nothing changed"); rm -f "$out"; break; fi
+    if grep -q '^PRECHECK STOP' "$out"; then summary+=("$n: STOP before the update (pre-checks); nothing changed"); rm -f "$out"; stopped=1; break; fi
     site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" apply "$1" --yes < /dev/null 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}
-    if [ "$rc" != 0 ] || grep -q '^STOP' "$out"; then summary+=("$n: STOP, not updated: $(grep -m1 '^STOP' "$out" | cut -c7-)"); rm -f "$out"; break; fi
+    if [ "$rc" != 0 ] || grep -q '^STOP' "$out"; then summary+=("$n: STOP, not updated: $(grep -m1 '^STOP' "$out" | cut -c7-)"); rm -f "$out"; stopped=1; break; fi
     if grep -q '^POSTCHECK FAIL' "$out"; then
       echo "The post-checks failed: rolling $n back"
       AUTO_REASON="sites apply, after the post-checks failed" site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" rollback --yes --no-approval < /dev/null 2>&1
-      summary+=("$n: FAILED the post-checks and was rolled back ($(grep -c '^POSTCHECK FAIL' "$out") failure(s))"); rm -f "$out"; break
+      summary+=("$n: FAILED the post-checks and was rolled back ($(grep -c '^POSTCHECK FAIL' "$out") failure(s))"); rm -f "$out"; stopped=1; break
     fi
     grep -q '^Already at' "$out" && res="already at $1" || res="updated to $1"
     summary+=("$n: $res$(grep -q '^POSTCHECK WARN' "$out" && echo ", with $(grep -c '^POSTCHECK WARN' "$out") warning(s)")"); rm -f "$out"
   done < <(sites_read)
   echo; echo "==== Summary for $1"; printf '  %s\n' "${summary[@]}"
-  local done_n=${#summary[@]} all=$(sites_read | wc -l)
-  if [ "$done_n" -lt "$all" ]; then echo "Stopped: the blogs after it weren't touched."; return 1; fi
+  # stopped, not a count: a STOP on the last blog (or the only one, with --site) used to end with "Every blog is done" (2026-12-22)
+  if [ $stopped = 1 ]; then [ -z "$ONLY" ] && echo "Stopped: the blogs after it weren't touched." || echo "Stopped."; return 1; fi
   echo "Every blog is done."
 }
 
+sites_rollback() {   # sites_rollback: one blog (--site) back to the release before its current one, with the post-checks
+  local o n p u r h ow ch tk rl rm out rc
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do
+    echo "==== $n ($u): rollback"
+    out=$(mktemp)
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" rollback --yes < /dev/null 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}
+    if [ "$rc" != 0 ] || grep -q '^STOP' "$out"; then echo "==== $n: STOP, not rolled back"; rm -f "$out"; return 1; fi
+    if grep -q '^POSTCHECK FAIL' "$out"; then echo "==== $n: rolled back, but the post-checks failed ($(grep -c '^POSTCHECK FAIL' "$out")): look at the lines above"; rm -f "$out"; return 1; fi
+    echo "==== $n: rolled back to $(grep -m1 -oE '^rollback: [^ ]+ -> [^ ]+' "$out" | sed 's/.*-> //')"; rm -f "$out"
+  done < <(sites_read)
+}
+
+# ---------- remote jobs (2026-12-22, multi-site management: plan "Managing every server from one place"). Every minute, from cron:
+#   * * * * * root /usr/local/bin/galaxie-release agent >> /var/log/galaxie-agent.log 2>&1
+# The agent tells the blog with the Sites window (AGENT_URL) which blogs this server has (names, addresses, releases and what
+# remote jobs may do: never their folders), asks for jobs with this server's AGENT_TOKEN, and runs one job a minute with the
+# local commands. A job only names an action (check, apply, rollback), a blog and a tag. This server decides what it lets a job do
+# (remote = off, check or apply for each blog in sites.conf), applies only a tag signed with a key in SIGNERS, and on a live blog
+# only one on the promoted list (AGENT_RELEASES). Every job and its output go in HOME_DIR/agent-jobs/.
+agent_call() {   # agent_call <op> [curl args]: the blog's answer, or false
+  curl -fsS -m 60 -H "Authorization: Bearer $AGENT_TOKEN" "$@" "${AGENT_URL%/}/api/sitesAgent.cfm?op=$1" 2>/dev/null
+}
+refuse() { echo "REFUSED: $*"; return 3; }
+run_job() {   # run_job <site> <action> <tag>: 0 done, 3 refused here, anything else failed
+  local site=$1 action=$2 tag=$3 line o n p u r h ow ch tk rl rm list
+  [[ "$site" =~ ^[A-Za-z0-9_-]+$ ]] && [[ "$tag" =~ ^[A-Za-z0-9._-]*$ ]] || { refuse "not a blog name or a tag"; return 3; }
+  line=$(ONLY=$site sites_read)
+  [ -n "$line" ] || { refuse "there's no blog called $site in $SITES_CONF"; return 3; }
+  IFS=$SEP read -r o n p u r h ow ch tk rl rm <<< "$line"
+  case "$rm:$action" in
+    off:*) refuse "remote jobs are off for $site (remote = off in $SITES_CONF)"; return 3;;
+    check:apply|check:rollback|check:promote) refuse "remote jobs may only check $site (remote = check in $SITES_CONF)"; return 3;;
+  esac
+  [ "$ch" = hold ] && [ "$action" != check ] && { refuse "$site is on hold (channel = hold)"; return 3; }
+  case "$action" in
+    check) [ -n "$tag" ] || { refuse "check needs a tag"; return 3; }
+      AGENT_JOB=1 bash "$0" sites check "$tag" --site "$site" < /dev/null;;
+    apply) [ -n "$tag" ] || { refuse "apply needs a tag"; return 3; }
+      if [ "$ch" = live ] && [ -n "$AGENT_RELEASES" ]; then
+        list=$(curl -fsS -m 30 "$AGENT_RELEASES" 2>/dev/null | tr -d '\r') || { echo "STOP: could not read the promoted builds $AGENT_RELEASES"; return 1; }
+        awk -v t="$tag" '$1==t {f=1} END {exit !f}' <<< "$list" || { refuse "$tag isn't promoted yet ($AGENT_RELEASES), and $site is a live blog"; return 3; }
+      fi
+      AGENT_JOB=1 bash "$0" sites apply "$tag" --site "$site" --yes < /dev/null;;
+    rollback) AGENT_JOB=1 bash "$0" sites rollback --site "$site" < /dev/null;;
+    promote) [ -n "$tag" ] || { refuse "promote needs a tag"; return 3; }   # galaxieblog.org: lets live blogs take a tag this blog has run
+      AGENT_JOB=1 site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" promote "$tag" < /dev/null;;
+    *) refuse "a job is check, apply, rollback or promote"; return 3;;
+  esac
+}
+agent() {
+  local report="" o n p u r h ow ch tk rl rm cur jobs kind id site action tag start out rc dir
+  [ -n "$AGENT_URL" ] && [ -n "$AGENT_TOKEN" ] || die "no AGENT_URL and AGENT_TOKEN in $HOME_DIR/settings (the Sites window gives them when you add this server's agent)"
+  need_sites
+  exec 9> "$HOME_DIR/agent.lock"; flock -n 9 || { echo "agent: the last run is still going"; return 0; }
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do
+    cur=$( [ -f "$h/state/current" ] && cut -d' ' -f1 "$h/state/current" )
+    report+="$n|$u|$ch|$o|${cur:-}|$rm"$'\n'
+  done < <(sites_read)
+  agent_call hello --data-urlencode "sites=$report" > /dev/null || { echo "agent: $AGENT_URL didn't take the report (is the token right, and sitesPage=yes there?)"; return 1; }
+  jobs=$(agent_call jobs) || { echo "agent: $AGENT_URL didn't answer for jobs"; return 1; }
+  [ -n "$jobs" ] || return 0
+  IFS=$'\t' read -r kind id site action tag <<< "$(head -1 <<< "$jobs")"
+  [ "$kind" = job ] && [[ "$id" =~ ^[a-z0-9]+$ ]] || return 0
+  start=$(agent_call start --data-urlencode "id=$id") || return 1
+  [ "$start" = ok ] || return 0
+  dir="$HOME_DIR/agent-jobs"; mkdir -p "$dir"; out="$dir/$(date -u +%Y%m%d-%H%M%S)-$id-$action-$site.txt"
+  echo "agent: job $id, $action $site $tag"
+  { echo "Job $id from $AGENT_URL at $(date -u +%FT%TZ): $action $site $tag"; run_job "$site" "$action" "$tag"; echo "(exit $?)"; } > "$out" 2>&1
+  rc=$(tail -1 "$out" | sed -nE 's/^\(exit ([0-9]+)\)$/\1/p'); rc=${rc:-1}
+  echo "agent: job $id finished with $rc ($out)"
+  tail -c 20000 "$out" > "$out.sent"
+  agent_call result --data-urlencode "id=$id" --data-urlencode "rc=$rc" --data-urlencode "output@$out.sent" > /dev/null \
+    || echo "agent: the result of job $id couldn't be sent; it's in $out"
+  rm -f "$out.sent"
+}
+
 sites_list() {
-  local o n p u r h ow ch tk rl cur
+  local o n p u r h ow ch tk rl rm cur
   printf '%-5s %-18s %-7s %-22s %s\n' order site channel release address
-  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do
     cur=$( [ -f "$h/state/current" ] && cut -d' ' -f1 "$h/state/current" || echo "(not adopted)")
     printf '%-5s %-18s %-7s %-22s %s\n' "$o" "$n" "$ch" "$cur" "$u"
   done < <(sites_read)
 }
 
 sites_check() {   # sites_check <tag>: the pre-checks and check on every site, in order; changes nothing
-  local o n p u r h ow ch tk rl out res summary=() worst=0
-  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+  local o n p u r h ow ch tk rl rm out res summary=() worst=0
+  while IFS=$SEP read -r o n p u r h ow ch tk rl rm; do
     echo; echo "==== $n ($u)"
     if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
     out=$(mktemp)
@@ -631,7 +739,7 @@ case "$CMD" in
   apply)
     need_setup; need_tag; resolve_latest; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
     [ "$cur" = "$TAG" ] && { echo "Already at $TAG."; exit 0; }
-    tc=$(fetch "$TAG") || exit 1; channel_ok "$TAG" "$tc"
+    tc=$(fetch "$TAG") || exit 1; channel_ok "$TAG" "$tc"; need_signed "$TAG"
     go "$cur" "$TAG" "apply";;
   rollback)
     need_setup; cur=$(current); [ -n "$cur" ] || die "no release recorded yet"
@@ -647,14 +755,18 @@ case "$CMD" in
   precheck) need_setup; need_tag; resolve_latest; precheck "$TAG";;
   postcheck) need_setup; cur=$(current); postcheck "${TAG:-$cur}";;
   sites)
+    [ -n "$ONLY" ] && [ "$TAG" != add ] && [ "$TAG" != list ] && { [ -f "$SITES_CONF" ] && [ -n "$(sites_read)" ] || die "there's no blog called $ONLY in $SITES_CONF"; }
     case "$TAG" in
       list) need_sites; sites_list;;
       apply) need_sites; [ -n "${ARGS[2]:-}" ] || die "which release? for example: galaxie-release sites apply build-20261222b"; TAG=${ARGS[2]}; sites_apply "$TAG";;
       check) need_sites; [ -n "${ARGS[2]:-}" ] || die "which release? for example: galaxie-release sites check build-20261222b"; TAG=${ARGS[2]}; sites_check "$TAG";;
+      rollback) need_sites; [ -n "$ONLY" ] || die "which blog? for example: galaxie-release sites rollback --site savewoodcreek"; sites_rollback;;
       add) [ -n "${ARGS[4]:-}" ] || die "galaxie-release sites add <name> <the blog's folder> <its address> [the site's root folder]"
         sites_add "${ARGS[2]}" "${ARGS[3]}" "${ARGS[4]}" "${ARGS[5]:-}";;
-      *) die "galaxie-release sites list | sites check <tag> | sites apply <tag> | sites add <name> <folder> <address> [root]";;
+      *) die "galaxie-release sites list | sites check <tag> | sites apply <tag> | sites rollback --site <name> | sites add <name> <folder> <address> [root]";;
     esac;;
+  agent) agent;;
+  signed) need_setup; need_tag; fetch "$TAG" > /dev/null || exit 1; if out=$(signed "$TAG"); then echo "$out"; echo "$TAG is signed with a key in $SIGNERS"; else echo "$out"; die "$TAG isn't signed with a key in $SIGNERS"; fi;;
   latest)
     [ -n "$CHANNEL" ] || die "no CHANNEL (release list) in the settings: this blog may take any tag"
     list=$(channel_list) || exit 1; echo "Releases this blog may take ($CHANNEL), newest last:"; echo "$list" | sed 's/^/  /'
@@ -662,11 +774,12 @@ case "$CMD" in
   promote)
     need_setup; need_tag; [ -n "$PROMOTE_FILE" ] || die "no PROMOTE_FILE in the settings: promote runs on galaxieblog.org only"
     c=$(fetch "$TAG") || exit 1
+    need_signed "$TAG"   # a remote promote (AGENT_JOB) only for a signed tag, like apply
     if [ $FORCE = 0 ] && ! awk -v t="$TAG" -v c="$c" '$1==t && $2==c && ($4=="apply" || $4=="adopted" || $4=="rollback") {f=1} END {exit !f}' "$STATE/history"; then
       die "this blog hasn't run $TAG yet. Apply it here first (or promote it anyway with --force)"
     fi
     [ -f "$PROMOTE_FILE" ] || printf '# Galaxie Blog releases that customer blogs may take, newest last (galaxie-release promote). <tag> <commit> <promoted, UTC>\n' > "$PROMOTE_FILE"
-    awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE" && die "$TAG is already in $PROMOTE_FILE"
+    if awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE"; then echo "Already promoted: $TAG is in $PROMOTE_FILE"; exit 0; fi   # not an error: Update my sites may promote a tag again
     echo "$TAG $c $(date -u +%FT%TZ)" >> "$PROMOTE_FILE"; chmod 644 "$PROMOTE_FILE"
     echo "promote - $(date -u +%FT%TZ) $TAG $c promoted by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "Promoted: customer blogs can take $TAG now ($PROMOTE_FILE)";;
@@ -689,5 +802,5 @@ case "$CMD" in
     cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
     echo "quick - $(date -u +%FT%TZ) quick mode on until $until UTC by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
-  *) sed -n '2,42p' "$0";;
+  *) sed -n '2,49p' "$0";;
 esac

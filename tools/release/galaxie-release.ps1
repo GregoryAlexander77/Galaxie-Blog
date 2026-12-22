@@ -19,6 +19,10 @@ tools/release/galaxie-release (bash); tools/release/README.md says how it works.
     galaxie-release.ps1 sites apply <tag>      apply on every blog in order; stops at the first problem, rolls back a blog whose post-checks fail
     galaxie-release.ps1 postcheck              the post-checks only (apply runs them): home page, newest post, admin, the site around it, status
     galaxie-release.ps1 sites add <name> <folder> <address> [root folder]   adds a blog to sites.conf (and sets up its release folder)
+    galaxie-release.ps1 sites check|apply <tag> -SiteName <name>, sites rollback -SiteName <name>   the same for one blog
+    galaxie-release.ps1 agent-setup -AgentUrl <the blog with the Sites window>   once: keeps this server's agent token (encrypted)
+    galaxie-release.ps1 agent                  every minute (a scheduled task): runs the jobs the Sites window queued for this server
+    galaxie-release.ps1 signed <tag>           whether <tag> is signed with a key in -Signers
 
 Settings (parameters; the defaults are gregoryalexander.com's):
     -Site        the blog's folder         C:\inetpub\wwwroot\gregoryalexander.com\blog
@@ -31,6 +35,9 @@ Settings (parameters; the defaults are gregoryalexander.com's):
     -Root        the site around the blog, when the blog is in a subfolder: precheck reads its pages
     -StatusToken an API token with the Site status part: precheck reads the blog's errors from GET /status (optional)
     -SitesConf   the list of blogs for  sites ...   C:\galaxie-release\sites.conf
+    -Signers     the keys a release tag may be signed with (Git's allowed signers file)   C:\galaxie-release\allowed_signers
+    -RequireSigned  apply refuses a tag that isn't signed with one of them (a remote job always requires it)
+    -AgentReleases  the promoted builds a remote job may apply to a live blog   https://updates.galaxieblog.org/releases.txt
 Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
     -NoApproval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
     Who used it goes in the history and state\no-approval.log).
@@ -57,10 +64,18 @@ param(
 	[string]$Root = '',
 	[string]$StatusToken = '',
 	[string]$SitesConf = 'C:\galaxie-release\sites.conf',
+	[string]$SiteName = '',
+	[string]$Signers = 'C:\galaxie-release\allowed_signers',
+	[switch]$RequireSigned,
+	[string]$AgentUrl = '',
+	[string]$AgentReleases = 'https://updates.galaxieblog.org/releases.txt',
 	[Parameter(ValueFromRemainingArguments = $true)][string[]]$More = @()
 )
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
+$script:Bound = @{} + $PSBoundParameters   # the settings given on the command line (agent-setup repeats them in the task's command)
+# With -HomeDir and no -SitesConf, the site list is the one in that folder
+if ($script:Bound.ContainsKey('HomeDir') -and -not $script:Bound.ContainsKey('SitesConf')) { $SitesConf = Join-Path $HomeDir 'sites.conf' }
 $GitDir = Join-Path $HomeDir 'galaxie.git'
 $State = Join-Path $HomeDir 'state'
 $Backups = Join-Path $HomeDir 'backups'
@@ -82,6 +97,7 @@ function Invoke-Git([string[]]$GitArgs, [switch]$Bytes, [switch]$Quiet) {
 	$p.StandardOutput.BaseStream.CopyTo($ms)
 	$p.WaitForExit()
 	$script:GitExit = $p.ExitCode
+	$script:GitErr = $err.Result
 	if ($p.ExitCode -ne 0 -and -not $Quiet) { Write-Host $err.Result.Trim() -ForegroundColor DarkGray }
 	if ($Bytes) { return , $ms.ToArray() }
 	return [Text.Encoding]::UTF8.GetString($ms.ToArray())
@@ -103,6 +119,20 @@ function Get-Release([string]$t) {
 	if ($known -and $known -ne $c) { Stop-Release "$t was $known when first fetched and is $c now: a moved tag is never applied" }
 	if (-not $known) { Add-Content -LiteralPath $tagsFile -Value "$t $c $((Get-Date).ToUniversalTime().ToString('s'))Z" }
 	return $c
+}
+# ---------- signed releases (2026-12-22, multi-site management): a tag signed with the owner's SSH key, checked against -Signers
+# (Git's allowed signers file: one line per key,  * namespaces="git" ssh-ed25519 AAAA...). Fetching a tag fetches its signature.
+function Test-Signed([string]$t) {
+	if (-not (Test-Path -LiteralPath $Signers)) { $script:SignedText = "no $Signers (the keys release tags may be signed with)"; return $false }
+	Invoke-Git @('-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=ssh-keygen', '-c', "gpg.ssh.allowedSignersFile=$($Signers.Replace('\', '/'))", 'verify-tag', $t) -Quiet | Out-Null
+	$script:SignedText = "$($script:GitErr)".Trim()
+	return ($script:GitExit -eq 0)
+}
+function Assert-Signed([string]$t) {
+	# With -RequireSigned, and always for a remote job (GALAXIE_AGENT_JOB, set only by the agent)
+	if (-not $RequireSigned -and $env:GALAXIE_AGENT_JOB -ne '1') { return }
+	if (-not (Test-Signed $t)) { Stop-Release "$t isn't signed with a key in $Signers, so it isn't applied: $($script:SignedText -replace '\s+', ' ')" }
+	Write-Host "signed: $(@($script:SignedText -split "`n" | Where-Object { $_ -match 'good' })[0])"
 }
 function Get-Tree([string]$c) {
 	# path -> blob id, for every file of a commit
@@ -585,17 +615,19 @@ function Read-Sites {
 	foreach ($l in [IO.File]::ReadAllLines($SitesConf)) {
 		$l = $l.Trim()
 		if (-not $l -or $l -match '^[#;]') { continue }
-		if ($l -match '^\[([^\]]+)\]$') { if ($s) { $sites += $s }; $s = [ordered]@{ name = $Matches[1]; path = ''; url = ''; root = ''; home = ''; channel = 'live'; order = 50; token = ''; releases = ''; cfadminuser = '' }; continue }
+		if ($l -match '^\[([^\]]+)\]$') { if ($s) { $sites += $s }; $s = [ordered]@{ name = $Matches[1]; path = ''; url = ''; root = ''; home = ''; channel = 'live'; order = 50; token = ''; releases = ''; cfadminuser = ''; remote = 'off' }; continue }
 		if ($s -and $l -match '^([A-Za-z]+)\s*=\s*(.*?)\s*(\s#.*)?$') { $k = $Matches[1].ToLowerInvariant(); if ($s.Contains($k)) { $s[$k] = $Matches[2] } }
 	}
 	if ($s) { $sites += $s }
-	foreach ($x in $sites) { if (-not $x.home) { $x.home = Join-Path (Join-Path (Split-Path $SitesConf) 'sites') $x.name }; $x.order = [int]$x.order }
+	foreach ($x in $sites) { if (-not $x.home) { $x.home = Join-Path (Join-Path (Split-Path $SitesConf) 'sites') $x.name }; $x.order = [int]$x.order; if ($x.remote -notin @('check', 'apply')) { $x.remote = 'off' } }
+	# -SiteName: only that blog (sites check, apply and rollback for one blog)
+	if ($SiteName) { $sites = @($sites | Where-Object { $_.name -eq $SiteName }); if ($sites.Count -eq 0) { Stop-Release "there's no blog called $SiteName in $SitesConf" } }
 	return @($sites | Sort-Object { $_.order }, { $_.name })
 }
 function Invoke-ForSite($x, [string[]]$what) {
 	# Runs this script for one site, in a PowerShell of its own, and returns its output (also shown)
 	$exe = (Get-Process -Id $PID).Path
-	$a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath) + $what + @('-Site', $x.path, '-Url', $x.url, '-HomeDir', $x.home, '-Remote', $Remote, '-SitesConf', $SitesConf)
+	$a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath) + $what + @('-Site', $x.path, '-Url', $x.url, '-HomeDir', $x.home, '-Remote', $Remote, '-SitesConf', $SitesConf, '-Signers', $Signers)
 	if ($x.root) { $a += @('-Root', $x.root) }; if ($x.token) { $a += @('-StatusToken', $x.token) }
 	if ($x.releases) { $a += @('-Channel', $x.releases) }; if ($x.cfadminuser) { $a += @('-CfAdminUser', $x.cfadminuser) }
 	if ($NoWeb) { $a += '-NoWeb' }
@@ -752,8 +784,127 @@ function Start-SitesApply([string]$t) {
 		}
 	} finally { Remove-Item Env:\GALAXIE_CFADMIN_PASSWORD -ErrorAction SilentlyContinue }
 	Write-Host ''; Write-Host "==== Summary for $t" -ForegroundColor Cyan; $summary | ForEach-Object { Write-Host "  $_" }
-	if ($stopped) { Write-Host "Stopped: the blogs after it weren't touched." -ForegroundColor Red; exit 1 }
+	if ($stopped) { Write-Host $(if ($SiteName) { 'Stopped.' } else { "Stopped: the blogs after it weren't touched." }) -ForegroundColor Red; exit 1 }
 	Write-Host 'Every blog is done.' -ForegroundColor Green
+}
+function Start-SitesRollback {
+	# One blog (-SiteName) back to the release before its current one, with the post-checks
+	foreach ($x in Read-Sites) {
+		Write-Host "==== $($x.name) ($($x.url)): rollback" -ForegroundColor Cyan
+		$out = @(Invoke-ForSite $x @('rollback', '-Yes'))
+		if ($script:ChildExit -ne 0 -or @($out | Where-Object { $_ -match '^STOP' }).Count -gt 0) { Write-Host "==== $($x.name): STOP, not rolled back" -ForegroundColor Red; exit 1 }
+		$fails = @($out | Where-Object { $_ -match '^POSTCHECK FAIL' }).Count
+		if ($fails -gt 0) { Write-Host "==== $($x.name): rolled back, but the post-checks failed ($fails): look at the lines above" -ForegroundColor Red; exit 1 }
+		Write-Host "==== $($x.name): rolled back" -ForegroundColor Green
+	}
+}
+
+# ---------- remote jobs (2026-12-22, multi-site management: plan "Managing every server from one place"). Every minute, from a
+# scheduled task that runs as the account that ran agent-setup (tools/release/README.md, Remote jobs). The agent tells the blog with
+# the Sites window which blogs this server has (names, addresses, releases and what remote jobs may do: never their folders), asks
+# for jobs with this server's agent token, and runs one job a minute with the local commands. A job only names an action (check,
+# apply, rollback), a blog and a tag. This server decides what it lets a job do (remote = off, check or apply for each blog in
+# sites.conf), applies only a tag signed with a key in -Signers, and on a live blog only one on the promoted list (-AgentReleases).
+# The agent's token and the ColdFusion Administrator password are kept in agent.xml, encrypted by Windows (DPAPI) for that account
+# on this computer only. Every job and its output go in agent-jobs\.
+function Get-AgentFile { return (Join-Path $HomeDir 'agent.xml') }
+function To-Plain($secure) {
+	if (-not $secure) { return '' }
+	$b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+	try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+function Set-Agent {
+	if ($AgentUrl -notmatch '^https?://') { Stop-Release 'agent-setup -AgentUrl <the address of the blog with the Sites window, eg https://galaxieblog.org>' }
+	$tok = Read-Host 'This server''s agent token (from the Sites window)' -AsSecureString
+	if ((To-Plain $tok) -notmatch '^gxa_[a-f0-9]{56}$') { Stop-Release 'that is not an agent token (gxa_ and 56 letters and digits)' }
+	$cf = Read-Host 'ColdFusion Administrator password, to clear the template cache after an update (Enter to skip)' -AsSecureString
+	New-Item -ItemType Directory -Force -Path $HomeDir | Out-Null
+	[pscustomobject]@{ url = $AgentUrl.TrimEnd('/'); token = $tok; cfadmin = $cf; user = "$env:USERDOMAIN\$env:USERNAME" } | Export-Clixml -LiteralPath (Get-AgentFile)
+	Write-Host "Kept in $(Get-AgentFile), readable only by $env:USERDOMAIN\$env:USERNAME on this computer."
+	Write-Host 'Next, the scheduled task (as this same account):'
+	# The task's command carries every setting given here that isn't the default, so the task finds the same folders
+	$more = ''
+	foreach ($k in @('HomeDir', 'SitesConf', 'Remote', 'Signers', 'AgentReleases')) { if ($script:Bound.ContainsKey($k)) { $v = "$((Get-Variable $k).Value)"; if ($v -match '\s') { $v = '\"' + $v + '\"' }; $more += " -$k $v" } }
+	$tr = "powershell -NoProfile -ExecutionPolicy Bypass -File $(if ($PSCommandPath -match '\s') { '\"' + $PSCommandPath + '\"' } else { $PSCommandPath }) agent$more"
+	Write-Host 'Paste it in a Command Prompt (cmd), not in PowerShell, which reads the \" in it differently:'
+	Write-Host "  schtasks /Create /TN ""Galaxie agent"" /SC MINUTE /MO 1 /RU $env:USERDOMAIN\$env:USERNAME /RP * /TR ""$tr"""
+	if ($tr.Length -gt 261) { Write-Host "  The task's command is $($tr.Length) characters and schtasks takes at most 261: make the task in Task Scheduler instead (Action: Start a program, powershell, with the arguments after powershell above, without the \ before each quote)." -ForegroundColor Yellow }
+}
+function Invoke-AgentCall([hashtable]$a, [string]$op, [hashtable]$body) {
+	$u = "$($a.url)/api/sitesAgent.cfm?op=$op"
+	$h = @{ Authorization = "Bearer $($a.tokenText)" }
+	[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+	if ($body) { $r = Invoke-WebRequest -Uri $u -Method Post -Headers $h -Body $body -UseBasicParsing -TimeoutSec 60 }
+	else { $r = Invoke-WebRequest -Uri $u -Headers $h -UseBasicParsing -TimeoutSec 60 }
+	return "$($r.Content)".Trim()
+}
+function Invoke-Job($x, [string]$action, [string]$t) {
+	# Returns 0 done, 3 refused here, anything else failed; the output goes to the host (the agent captures it)
+	if ($action -eq 'check' -or $action -eq 'apply') { if ($t -notmatch '^[A-Za-z0-9._-]+$') { Write-Host "REFUSED: $action needs a tag"; return 3 } }
+	if ($x.remote -eq 'off') { Write-Host "REFUSED: remote jobs are off for $($x.name) (remote = off in $SitesConf)"; return 3 }
+	if ($x.remote -eq 'check' -and $action -ne 'check') { Write-Host "REFUSED: remote jobs may only check $($x.name) (remote = check in $SitesConf)"; return 3 }
+	if ($x.channel -eq 'hold' -and $action -ne 'check') { Write-Host "REFUSED: $($x.name) is on hold (channel = hold)"; return 3 }
+	if ($action -eq 'apply' -and $x.channel -eq 'live' -and $AgentReleases) {
+		try { $u = [Uri]$AgentReleases; $list = if ($u.IsFile) { [IO.File]::ReadAllText($u.LocalPath) } else { (Invoke-WebRequest -Uri $AgentReleases -UseBasicParsing -TimeoutSec 30).Content } } catch { Write-Host "STOP: could not read the promoted builds $AgentReleases"; return 1 }
+		if (-not (@("$list" -split "`n" | Where-Object { ($_.Trim() -split '\s+')[0] -eq $t }).Count)) { Write-Host "REFUSED: $t isn't promoted yet ($AgentReleases), and $($x.name) is a live blog"; return 3 }
+	}
+	$exe = (Get-Process -Id $PID).Path
+	$a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, 'sites')
+	switch ($action) {
+		'check' { $a += @('check', $t) }
+		'apply' { $a += @('apply', $t, '-Yes') }
+		'rollback' { $a += @('rollback') }
+		default { Write-Host 'REFUSED: a job here is check, apply or rollback (promote runs only on the Linux server of galaxieblog.org)'; return 3 }
+	}
+	$a += @('-SiteName', $x.name, '-SitesConf', $SitesConf, '-Remote', $Remote, '-Signers', $Signers, '-HomeDir', $HomeDir)
+	if ($NoWeb) { $a += '-NoWeb' }
+	& $exe @a 2>&1 | ForEach-Object { Write-Host "$_" }
+	return $LASTEXITCODE
+}
+function Start-Agent {
+	$f = Get-AgentFile
+	if (-not (Test-Path -LiteralPath $f)) { Stop-Release "no $f yet: run  galaxie-release.ps1 agent-setup -AgentUrl <the blog with the Sites window>  as the account the scheduled task runs as" }
+	$saved = Import-Clixml -LiteralPath $f
+	$a = @{ url = $saved.url; tokenText = (To-Plain $saved.token) }
+	if (-not $a.tokenText) { Stop-Release "$f can't be read by $env:USERDOMAIN\$env:USERNAME (it was made by $($saved.user)): run agent-setup again as the task's account" }
+	# One run at a time: a job can take longer than a minute (an approval in the blog waits up to 15 minutes)
+	$mutex = New-Object Threading.Mutex($false, 'Global\GalaxieReleaseAgent')
+	if (-not $mutex.WaitOne(0)) { Write-Host 'agent: the last run is still going'; return }
+	try {
+		$sites = @(Read-Sites)
+		$report = ($sites | ForEach-Object {
+			$cf = Join-Path (Join-Path $_.home 'state') 'current'
+			$cur = if (Test-Path -LiteralPath $cf) { ((Get-Content -LiteralPath $cf -TotalCount 1) -split ' ')[0] } else { '' }
+			"$($_.name)|$($_.url)|$($_.channel)|$($_.order)|$cur|$($_.remote)"
+		}) -join "`n"
+		try { Invoke-AgentCall $a 'hello' @{ sites = $report } | Out-Null } catch { Write-Host "agent: $($a.url) didn't take the report (is the token right, and sitesPage=yes there?): $($_.Exception.Message)"; exit 1 }
+		$jobs = Invoke-AgentCall $a 'jobs' $null
+		if (-not $jobs) { return }
+		$f5 = ($jobs -split "`n")[0].Trim() -split "`t"
+		if ($f5[0] -ne 'job' -or $f5[1] -notmatch '^[a-z0-9]+$') { return }
+		$id = $f5[1]; $name = $f5[2]; $action = $f5[3]; $t = if ($f5.Count -gt 4) { $f5[4] } else { '' }
+		if ((Invoke-AgentCall $a 'start' @{ id = $id }) -ne 'ok') { return }
+		$dir = Join-Path $HomeDir 'agent-jobs'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+		$log = Join-Path $dir ("$((Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss'))-$id-$action-$name.txt")
+		Write-Host "agent: job $id, $action $name $t"
+		$x = @($sites | Where-Object { $_.name -eq $name })
+		$env:GALAXIE_AGENT_JOB = '1'
+		$pw = To-Plain $saved.cfadmin; $env:GALAXIE_CFADMIN_PASSWORD = $(if ($pw) { $pw } else { '-' })
+		try {
+			$rc = 1
+			$text = & {
+				"Job $id from $($a.url) at $((Get-Date).ToUniversalTime().ToString('s'))Z: $action $name $t"
+				if ($x.Count -eq 0) { "REFUSED: there's no blog called $name in $SitesConf"; $script:JobRc = 3 }
+				else { $script:JobRc = Invoke-Job $x[0] $action $t }
+			} 6>&1 | ForEach-Object { "$_" }
+			$rc = @($script:JobRc)[-1]; if ($rc -isnot [int]) { $rc = [int]"$rc" }
+			$text = @($text) + "(exit $rc)"
+			Set-Content -LiteralPath $log -Value $text
+		} finally { Remove-Item Env:\GALAXIE_AGENT_JOB, Env:\GALAXIE_CFADMIN_PASSWORD -ErrorAction SilentlyContinue }
+		Write-Host "agent: job $id finished with $rc ($log)"
+		$all = [IO.File]::ReadAllText($log); if ($all.Length -gt 20000) { $all = $all.Substring($all.Length - 20000) }
+		try { Invoke-AgentCall $a 'result' @{ id = $id; rc = "$rc"; output = $all } | Out-Null } catch { Write-Host "agent: the result of job $id couldn't be sent; it's in $log" }
+	} finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
 }
 
 function Show-Sites {
@@ -844,7 +995,7 @@ switch ($Command) {
 	'apply' {
 		Assert-Setup; Assert-Tag; Resolve-Latest; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
 		if ($cur -eq $Tag) { Write-Host "Already at $Tag."; break }
-		Assert-Channel $Tag (Get-Release $Tag)
+		Assert-Channel $Tag (Get-Release $Tag); Assert-Signed $Tag
 		Move-Release $cur $Tag 'apply'
 	}
 	'rollback' {
@@ -902,8 +1053,15 @@ switch ($Command) {
 			'apply' { if ($More.Count -lt 1) { Stop-Release 'which release? for example: galaxie-release.ps1 sites apply build-20261222b' }; Start-SitesApply $More[0] }
 			'check' { if ($More.Count -lt 1) { Stop-Release 'which release? for example: galaxie-release.ps1 sites check build-20261222b' }; Test-Sites $More[0] }
 			'add' { if ($More.Count -lt 3) { Stop-Release 'galaxie-release.ps1 sites add <name> <the blog''s folder> <its address> [the site''s root folder]' }; Add-Site $More[0] $More[1] $More[2] $(if ($More.Count -gt 3) { $More[3] } else { '' }) }
-			default { Stop-Release 'galaxie-release.ps1 sites list | sites check <tag> | sites apply <tag> | sites add <name> <folder> <address> [root]' }
+			'rollback' { if (-not $SiteName) { Stop-Release 'which blog? for example: galaxie-release.ps1 sites rollback -SiteName savewoodcreek' }; Start-SitesRollback }
+			default { Stop-Release 'galaxie-release.ps1 sites list | sites check <tag> | sites apply <tag> | sites rollback -SiteName <name> | sites add <name> <folder> <address> [root]' }
 		}
 	}
-	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 41 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+	'agent-setup' { Set-Agent }
+	'agent' { Start-Agent }
+	'signed' {
+		Assert-Setup; Assert-Tag; Get-Release $Tag | Out-Null
+		if (Test-Signed $Tag) { Write-Host $script:SignedText; Write-Host "$Tag is signed with a key in $Signers" -ForegroundColor Green } else { Write-Host $script:SignedText; Stop-Release "$Tag isn't signed with a key in $Signers" }
+	}
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 48 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
 }
