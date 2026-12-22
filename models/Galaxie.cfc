@@ -209,15 +209,15 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return formatPageMonthYear(createDate(yearNumber, monthNumber, 1));
 	}
 
-	public struct function getKendoLanguage(required string kendoFolder hint="The Kendo folder's address, with its last slash.") output="false" hint="Kendo's own files for the page's language, when the page isn't in the blog's main language and the blog's Kendo folder has them (Kendo Professional does; the Kendo Core that comes with Galaxie doesn't): { culture: 'fr-FR', files: [addresses] }. getKendoTextScript() puts them to use, with Galaxie's own words over them." {
+	public struct function getKendoLanguage(required string kendoFolder hint="The Kendo folder's address, with its last slash.") output="false" hint="Kendo's own files for the page's language, when that isn't English and the blog's Kendo folder has them (Kendo Professional does; the Kendo Core that comes with Galaxie doesn't): { culture: 'fr-FR', files: [addresses] }. getKendoTextScript() puts them to use, with Galaxie's own words over them." {
 		var result = { "culture": "", "files": [] };
 		var culture = "";
 		var cultureFile = "";
 		var messagesFile = "";
-		if (not len(getPageLanguageCode()) or left(arguments.kendoFolder, 4) eq "http") {
+		if (listFirst(getPageLanguage(), "-") eq "en" or left(arguments.kendoFolder, 4) eq "http") {
 			return result;
 		}
-		culture = getLanguage().getRegionCode(getPageLanguageCode());
+		culture = getLanguage().getRegionCode(getPageLanguage());
 		cultureFile = arguments.kendoFolder & "js/cultures/kendo.culture." & culture & ".min.js";
 		messagesFile = arguments.kendoFolder & "js/messages/kendo.messages." & culture & ".min.js";
 		if (fileExists(expandPath(cultureFile))) {
@@ -546,8 +546,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return script;
 	}
 
-	public string function getKendoTextScript() output="false" hint="A script tag that gives Kendo's calendar, pager, window buttons and lists their words (the calendar., pager., window. and list. keys) on a page in another language than the blog's main one. Empty on every other page, so a blog in one language gets nothing." {
-		var pageLanguage = getPageLanguageCode();
+	public string function getKendoTextScript() output="false" hint="A script tag that gives Kendo's calendar, pager, window buttons and lists their words (the calendar., pager., window. and list. keys) on a page that isn't in English, the blog's main language or not. Empty on an English page: Kendo has the English itself." {
+		var pageLanguage = getPageLanguage();
 		var keptAs = "kendo|" & pageLanguage;
 		var words = [];
 		var lists = { "calendar.months": 12, "calendar.monthsShort": 12, "calendar.days": 7, "calendar.daysShort": 7, "calendar.daysMin": 7 };
@@ -556,7 +556,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		var i = 0;
 		var names = [];
 		var script = "";
-		if (not len(pageLanguage)) {
+		if (listFirst(pageLanguage, "-") eq "en") {
 			return "";
 		}
 		if (structKeyExists(variables, "pageTextScriptKept") and structKeyExists(variables.pageTextScriptKept, keptAs)) {
