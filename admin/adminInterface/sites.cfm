@@ -26,6 +26,10 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	#sw .swResult { display: none; }
 	#sw h4 { margin: 18px 0 6px; }
 	#sw .swError { max-width: 28em; overflow-wrap: anywhere; }
+	/* A narrow window (700 pixels, 2026-12-22): the table scrolls sideways instead of squeezing Health, and the buttons stack. */
+	#sw .swTable { overflow-x: auto; }
+	#sw table.swSites td.swHealth { min-width: 14em; }
+	#sw table.swSites td.swActions .k-button { display: block; margin: 0 0 6px; white-space: nowrap; }
 </style>
 <cfoutput>
 <div id="sw">
@@ -101,11 +105,11 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 				for (i = 0; i < sites.length; i++) {
 					s = sites[i]; c = s.check || {}; st = c.status || {};
 					html += '<tr><td><a href="' + esc(s.url) + '/" target="_blank" rel="noopener">' + esc(s.name) + '</a><br><span class="swDim">' + esc(s.server || "") + (s.server ? ", " : "") + esc(s.channel) + '</span></td>'
-						+ '<td>' + health(s) + '</td>'
+						+ '<td class="swHealth">' + health(s) + '</td>'
 						+ '<td>' + (st.build ? esc(st.build) : '<span class="swDim">-</span>') + (st.version ? '<br><span class="swDim">Galaxie ' + esc(st.version) + (st.databaseVersion ? ', database ' + esc(st.databaseVersion) : '') + '</span>' : '') + (st.engine ? '<br><span class="swDim">' + esc(st.engine) + '</span>' : '') + '</td>'
 						+ '<td>' + (c.checkedAt && st.build !== undefined ? '<span class="' + (st.errors24 > 20 ? 'swWarn' : '') + '">' + esc(st.errors24) + '</span>' + (st.latestError ? '<div class="swDim swError">Newest, ' + esc(when(st.latestErrorTime)) + ': ' + esc(st.latestError) + '</div>' : '') : '<span class="swDim">-</span>') + '</td>'
-						+ '<td>' + (st.siteMB !== undefined && st.siteMB !== "" ? 'about ' + esc(st.siteMB) + ' MB' : '<span class="swDim">-</span>') + (st.serverUsedMB !== undefined && st.serverUsedMB !== "" ? '<br><span class="swDim">server ' + esc(st.serverUsedMB) + ' of ' + esc(st.serverMaxMB) + ' MB</span>' : '') + '</td>'
-						+ '<td style="white-space: nowrap"><button type="button" class="k-button swEdit" data-i="' + i + '">Edit</button> <button type="button" class="k-button swRemove" data-i="' + i + '">Remove</button></td></tr>';
+						+ '<td>' + (st.siteMB !== undefined && st.siteMB !== "" && +st.siteMB > 0 ? 'about ' + esc(st.siteMB) + ' MB' : '<span class="swDim">-</span>') + (st.serverUsedMB !== undefined && st.serverUsedMB !== "" ? '<br><span class="swDim">server ' + esc(st.serverUsedMB) + ' of ' + esc(st.serverMaxMB) + ' MB</span>' : '') + '</td>'
+						+ '<td class="swActions"><button type="button" class="k-button swEdit" data-i="' + i + '">Edit</button><button type="button" class="k-button swRemove" data-i="' + i + '">Remove</button></td></tr>';
 				}
 				root.find(".swTable").html(html + '</table>');
 			}

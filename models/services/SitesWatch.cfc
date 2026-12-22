@@ -56,16 +56,16 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		var site = {};
 		var found = 0;
 		var i = 0;
-		var name = trim(arguments.name);
+		var siteName = trim(arguments.name);
 		var address = reReplace(trim(arguments.url), "/+$", "");
-		var home = trim(arguments.home);
-		if (not reFind("^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$", name)) {
+		var homeAddress = trim(arguments.home);
+		if (not reFind("^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$", siteName)) {
 			return { "success": false, "message": "Give the site a short name: letters, digits, dots, dashes and underscores, such as savewoodcreek." };
 		}
 		if (not reFindNoCase("^https?://[^\s/?##]+(/[^\s?##]*)?$", address)) {
 			return { "success": false, "message": "The blog's address should start with https://, such as https://www.savewoodcreek.org/blog." };
 		}
-		if (len(home) and not reFindNoCase("^https?://[^\s/?##]+(/[^\s?##]*)?$", home)) {
+		if (len(homeAddress) and not reFindNoCase("^https?://[^\s/?##]+(/[^\s?##]*)?$", homeAddress)) {
 			return { "success": false, "message": "The front page's address should start with https://, or be left empty for the blog's own." };
 		}
 		if (not listFind("early,live,hold", arguments.channel)) {
@@ -79,17 +79,17 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			for (i = 1; i lte arrayLen(list.sites); i++) {
 				if (len(arguments.id) and list.sites[i].id eq arguments.id) {
 					found = i;
-				} else if (list.sites[i].name eq name) {
-					return { "success": false, "message": "There's already a site called #name# on the list." };
+				} else if (list.sites[i].name eq siteName) {
+					return { "success": false, "message": "There's already a site called #siteName# on the list." };
 				}
 			}
 			if (len(arguments.id) and not found) {
 				return { "success": false, "message": "That site isn't on the list any more." };
 			}
 			site = found ? list.sites[found] : { "id": "s" & lCase(left(replace(createUUID(), "-", "", "all"), 12)), "token": "", "added": isoNow() };
-			site["name"] = name;
+			site["name"] = siteName;
 			site["url"] = address;
-			site["home"] = home;
+			site["home"] = homeAddress;
 			site["server"] = left(trim(arguments.server), 60);
 			site["channel"] = arguments.channel;
 			if (len(trim(arguments.token))) {
@@ -103,7 +103,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			writeList(list);
 		}
 		ensureTask();
-		return { "success": true, "message": found ? "#name# is saved." : "#name# is on the list. Press Check now to see it.", "id": site.id };
+		return { "success": true, "message": found ? "#siteName# is saved." : "#siteName# is on the list. Press Check now to see it.", "id": site.id };
 	}
 
 	public struct function removeSite(required string id) output="false" {
@@ -177,7 +177,8 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			for (site in list.sites) {
 				before = structKeyExists(state.sites, site.id) ? state.sites[site.id] : {};
 				result = checkOne(site, before);
-				result["behind"] = len(newest) and site.channel neq "hold" and structKeyExists(result.status, "build") and len(result.status.build) and compare(result.status.build, newest) lt 0;
+				// A site reports its build as 20261225a, the list has the tag, build-20261225a (msTestL, 2026-12-22).
+				result["behind"] = len(newest) and site.channel neq "hold" and structKeyExists(result.status, "build") and len(result.status.build) and compare(buildKey(result.status.build), buildKey(newest)) lt 0;
 				result["newest"] = newest;
 				// Down after two checks in a row (a passing 503 while a build starts isn't news), and one email each way.
 				if (result.up) {
@@ -205,8 +206,17 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 				writeState(state);
 			}
 		}
+		// An email that couldn't be sent is tried again at the next check: the site isn't marked as told (2026-12-22).
 		for (mail in mails) {
-			sendNotice(mail.site, mail.kind, mail.result, mail.since);
+			if (not sendNotice(mail.site, mail.kind, mail.result, mail.since)) {
+				cflock(name = lockName(), type = "exclusive", timeout = 20) {
+					state = readState();
+					if (structKeyExists(state.sites, mail.site.id)) {
+						state.sites[mail.site.id]["notifiedDown"] = mail.kind eq "up";
+						writeState(state);
+					}
+				}
+			}
 		}
 		return { "ran": checked gt 0, "checked": checked, "down": down };
 	}
@@ -367,14 +377,15 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 	//	Email
 	// ********************************************************************************************
 
-	private void function sendNotice(required struct site, required string kind, required struct result, string since = "") output="false" hint="One email when a site goes down, one when it comes back, to the blog's email address." {
+	private boolean function sendNotice(required struct site, required string kind, required struct result, string since = "") output="false" hint="One email when a site goes down, one when it comes back, to the blog's email address. false when it couldn't be sent." {
 		var to = "";
 		var subject = "";
 		var body = "";
 		try {
 			to = trim(application.BlogDbObj.getBlogEmail());
 			if (not len(to)) {
-				return;
+				cflog(file = "galaxieBlogErrors", type = "error", text = (request.galaxieLogSite ?: "") & "Sites: #arguments.site.name# is #arguments.kind eq 'down' ? 'down' : 'back up'#, but the blog has no email address to tell (Blog Settings).");
+				return true;
 			}
 			if (arguments.kind eq "down") {
 				subject = "#arguments.site.name# is down";
@@ -387,8 +398,10 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			}
 			body = createObject("component", application.rendererComponentPath).renderEmail(email = to, emailTitle = subject, emailTitleLink = application.blogHostUrl & "/admin/", emailBody = body);
 			createObject("component", application.utilsComponentPath).mail(to = to, subject = subject, body = body, kind = "sites");
+			return true;
 		} catch (any e) {
-			cflog(file = "galaxieBlogErrors", type = "error", text = "Sites: the #arguments.kind# email for #arguments.site.name# could not be sent: #e.message#");
+			cflog(file = "galaxieBlogErrors", type = "error", text = (request.galaxieLogSite ?: "") & "Sites: the #arguments.kind# email for #arguments.site.name# could not be sent: #e.message#");
+			return false;
 		}
 	}
 
@@ -410,7 +423,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 				cfschedule(action = "update", task = taskName(), operation = "HTTPRequest", startDate = dateFormat(now()), startTime = timeFormat(now()), url = "#application.blogHostUrl#/api/sitesWatch.cfm", interval = "300");
 			}
 		} catch (any e) {
-			cflog(file = "galaxieBlogErrors", type = "error", text = "Sites: the 5-minute check task could not be made: #e.message#");
+			cflog(file = "galaxieBlogErrors", type = "error", text = (request.galaxieLogSite ?: "") & "Sites: the 5-minute check task could not be made: #e.message#");
 		}
 	}
 
@@ -465,7 +478,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 				data = deserializeJSON(fileRead(arguments.path, "utf-8"));
 			}
 		} catch (any e) {
-			cflog(file = "galaxieBlogErrors", type = "error", text = "Sites: #getFileFromPath(arguments.path)# could not be read: #e.message#");
+			cflog(file = "galaxieBlogErrors", type = "error", text = (request.galaxieLogSite ?: "") & "Sites: #getFileFromPath(arguments.path)# could not be read: #e.message#");
 			data = {};
 		}
 		return isStruct(data) ? data : {};
@@ -506,6 +519,10 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		}
 		variables.key = key;
 		return key;
+	}
+
+	private string function buildKey(required string build) output="false" hint="A build without its tag's build- in front, so the two forms compare." {
+		return reReplaceNoCase(trim(arguments.build), "^build-", "");
 	}
 
 	private string function isoNow() output="false" {
