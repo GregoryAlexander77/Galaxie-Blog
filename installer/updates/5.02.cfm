@@ -8,7 +8,7 @@ never stops the update; the admin home tries again. --->
 		application.blog.getPrivacy().ensurePage(val(session.userId ?: 0));
 		addToLog("Privacy page: " & application.blog.getPrivacy().getPageUrl());
 	} catch (any cfcatch) {
-		cflog(file="galaxieBlogErrors", type="warning", text="Privacy page not made (5.02 update): #cfcatch.message#");
+		cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Privacy page not made (5.02 update): #cfcatch.message#");
 		addToLog("The Privacy page wasn't made (#cfcatch.message#); opening the admin home will try again.");
 	}
 	// The Email Log table (EmailLog.cfc) makes itself on first use; reading it once makes it now.

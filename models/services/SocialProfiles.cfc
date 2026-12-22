@@ -370,7 +370,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 				queryExecute("UPDATE ContentTemplate SET Active = :no WHERE ContentTemplateName = :name", { no = { value = 0, cfsqltype = "bit" }, name = { value = "followPod", cfsqltype = "varchar" } });
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Your profiles: the Follow pod template could not be added: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Your profiles: the Follow pod template could not be added: #cfcatch.message#");
 		}
 	}
 

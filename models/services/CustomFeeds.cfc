@@ -183,7 +183,7 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file = "galaxieBlogErrors", type = "warning", text = "Custom feeds: the posts' picks could not be read: #cfcatch.message#");
+			cflog(file = "galaxieBlogErrors", type = "warning", text = (request.galaxieLogSite ?: "") & "Custom feeds: the posts' picks could not be read: #cfcatch.message#");
 		}
 		return out;
 	}
@@ -263,7 +263,7 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 			rows = ormExecuteQuery(hql, { "yes": true, "no": false });
 			return arrayLen(rows) ? val(rows[1]) : 0;
 		} catch (any cfcatch) {
-			cflog(file = "galaxieBlogErrors", type = "warning", text = "Custom feeds: the post count failed: #cfcatch.message#");
+			cflog(file = "galaxieBlogErrors", type = "warning", text = (request.galaxieLogSite ?: "") & "Custom feeds: the post count failed: #cfcatch.message#");
 			return 0;
 		}
 	}

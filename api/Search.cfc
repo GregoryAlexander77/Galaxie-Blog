@@ -17,7 +17,7 @@ component displayName="Search" extends="ApiBase" output="false" hint="The admin 
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "message" ] = "The search didn't work.";
-				try { cflog(file="galaxieBlogErrors", type="warning", text="adminSearch: #cfcatch.message# #cfcatch.detail#"); } catch (any e) {}
+				try { cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "adminSearch: #cfcatch.message# #cfcatch.detail#"); } catch (any e) {}
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

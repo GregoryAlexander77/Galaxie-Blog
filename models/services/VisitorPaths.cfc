@@ -65,7 +65,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 						{ name: "IX_VisitorPage_Date", table: "VisitorPage", columns: [ { name: "PageDate" } ] }
 					]);
 				} catch (any indexError) {
-					cflog(file="galaxieBlogErrors", type="warning", text="VisitorPage indexes not made: #indexError.message#");
+					cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "VisitorPage indexes not made: #indexError.message#");
 				}
 				application.visitorPageTableReady = true;
 			}
@@ -84,7 +84,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 				page = { value = page, cfsqltype = "cf_sql_varchar" }, pageDate = { value = application.blog.blogNow(), cfsqltype = "cf_sql_timestamp" }
 			}, { datasource = application.dsn });
 		} catch (any e) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Visitor paths: a page address was not kept: #e.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Visitor paths: a page address was not kept: #e.message#");
 		}
 	}
 
@@ -96,7 +96,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 				changed += deletePages(arguments.before, arguments.batchSize, arguments.deadline);
 			}
 		} catch (any e) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Visitor paths: old page addresses were not tidied: #e.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Visitor paths: old page addresses were not tidied: #e.message#");
 		}
 		if (days gt 0) {
 			changed += maskOld(dateAdd("d", -days, application.blog.blogNow()));

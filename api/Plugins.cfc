@@ -75,7 +75,7 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 			input = isJSON(arguments.data) ? deserializeJSON(arguments.data) : {};
 			result = instance.adminAction(arguments.action, isStruct(input) ? input : {}, application.blog.plugins.getContext(arguments.name));
 		} catch (any pluginError) {
-			cflog(file="galaxiePlugins", type="error", text="#arguments.name# adminAction #arguments.action#: #pluginError.message#");
+			cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.name# adminAction #arguments.action#: #pluginError.message#");
 			return answer({ "success": false, "message": "The plugin had a problem: " & pluginError.message });
 		}
 		return answer(isNull(result) or not isStruct(result) ? { "success": true } : result);
@@ -97,7 +97,7 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 			input = isJSON(arguments.data) ? deserializeJSON(arguments.data) : {};
 			result = instance.postEditorAction(arguments.action, isStruct(input) ? input : {}, application.blog.plugins.getContext(arguments.name));
 		} catch (any pluginError) {
-			cflog(file="galaxiePlugins", type="error", text="#arguments.name# postEditorAction #arguments.action#: #pluginError.message#");
+			cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.name# postEditorAction #arguments.action#: #pluginError.message#");
 			return answer({ "success": false, "message": "The plugin had a problem: " & pluginError.message });
 		}
 		return answer(isNull(result) or not isStruct(result) ? { "success": true } : result);

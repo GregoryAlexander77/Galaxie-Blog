@@ -112,7 +112,7 @@ component displayName="ErrorDigest" output="false" hint="Error emails (2026-10-1
 			try {
 				send(attributes.since);
 			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="error", text="Error summary could not be sent: #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Error summary could not be sent: #cfcatch.message#");
 			}
 		}
 	}

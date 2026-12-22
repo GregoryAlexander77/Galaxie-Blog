@@ -710,7 +710,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 			emailWebFormSubmission(webForm, checked.values, extraRows);
 		} catch (any cfcatch) {
 			// The submission is saved; a mail problem must not make the visitor think it failed.
-			cflog(file="galaxieBlogErrors", type="error", text="Form #webForm.alias#: the notification email could not be sent: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Form #webForm.alias#: the notification email could not be sent: #cfcatch.message#");
 		}
 
 		// "Email me new posts": the usual double opt-in subscription, with the form's email address.
@@ -720,7 +720,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					try {
 						subscribe(email = checked.values[key.fieldName]);
 					} catch (any cfcatch) {
-						cflog(file="galaxieBlogErrors", type="error", text="Form #webForm.alias#: the subscription could not be started: #cfcatch.message#");
+						cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Form #webForm.alias#: the subscription could not be started: #cfcatch.message#");
 					}
 					break;
 				}

@@ -374,7 +374,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 		} catch (any apiError) {
 			try {
-				cflog(file="galaxieApi", type="error", text="#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
+				cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
 			} catch (any logError) {}
 			return problem(response, 500, "server_error", "Something went wrong on the blog. Try again later.");
 		}
@@ -500,7 +500,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			});
 		} catch (any pluginError) {
 			try {
-				cflog(file="galaxiePlugins", type="error", text="#arguments.params.plugin# API: #pluginError.message#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.params.plugin# API: #pluginError.message#");
 			} catch (any logError) {}
 			return problem(arguments.response, 500, "plugin_error", "The plugin couldn't answer.");
 		}
@@ -1028,7 +1028,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					yes: { value: 1, cfsqltype: "cf_sql_bit" }, no: { value: 0, cfsqltype: "cf_sql_bit" }, isPage: { value: type eq "page" ? 1 : 0, cfsqltype: "cf_sql_bit" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {
-			cflog(file="galaxieApi", type="warning", text="/stats: #statsError.message#");
+			cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "/stats: #statsError.message#");
 			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
 		}
 		cfloop(query = "data") {
@@ -1063,7 +1063,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				{ postId: { value: post.getPostId(), cfsqltype: "cf_sql_integer" }, since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {
-			cflog(file="galaxieApi", type="warning", text="/stats/#post.getPostId()#: #statsError.message#");
+			cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "/stats/#post.getPostId()#: #statsError.message#");
 			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
 		}
 		cfloop(query = "data") {
@@ -1743,7 +1743,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			}
 		} catch (any logError) {
 			try {
-				cflog(file="galaxieApi", type="error", text="The change #arguments.method# #arguments.path# by token #arguments.token.tokenId ?: 0# was not logged: #logError.message#");
+				cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "The change #arguments.method# #arguments.path# by token #arguments.token.tokenId ?: 0# was not logged: #logError.message#");
 			} catch (any cfcatch) {}
 		}
 		pruneActionsDaily();
@@ -2216,7 +2216,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			createObject("component", application.utilsComponentPath).mail(to = to, subject = left(summary, 150), body = body, cc = "", kind = "Draft under your name");
 		} catch (any mailError) {
 			try {
-				cflog(file="galaxieApi", type="warning", text="The email to author #arguments.authorId# about draft #arguments.postId# wasn't sent: #mailError.message#");
+				cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "The email to author #arguments.authorId# about draft #arguments.postId# wasn't sent: #mailError.message#");
 			} catch (any cfcatch) {}
 		}
 	}

@@ -156,7 +156,7 @@ public void function addStarterScenes() output="false"
 				try {
 					if (not aliasExists(name)) { importJson(name); }
 				} catch (any cfcatch) {
-					cflog(file="galaxieBlogErrors", type="warning", text="Starter scene #name# wasn't added: #cfcatch.message#");
+					cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Starter scene #name# wasn't added: #cfcatch.message#");
 				}
 			}
 			setSetting("startersAdded", dateTimeFormat(now(), "yyyy-mm-dd HH:nn"));

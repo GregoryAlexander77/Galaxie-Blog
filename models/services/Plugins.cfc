@@ -298,7 +298,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				}
 			}
 		} catch (any capabilityError) {
-			cflog(file="galaxiePlugins", type="error", text="The Manage plugins capability couldn't be made: #capabilityError.message#");
+			cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "The Manage plugins capability couldn't be made: #capabilityError.message#");
 		}
 	}
 
@@ -407,7 +407,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 						out &= trim(tags) & chr(10);
 					}
 				} catch (any tagError) {
-					cflog(file="galaxiePlugins", type="error", text="#name# headTags: #tagError.message#");
+					cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#name# headTags: #tagError.message#");
 				}
 			}
 		}
@@ -487,7 +487,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			} catch (lock lockError) {
 				// Still running from the last time.
 			} catch (any tickError) {
-				cflog(file="galaxiePlugins", type="error", text="#tick.plugin# #tick.method#: #tickError.message# #tickError.detail ?: ''#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#tick.plugin# #tick.method#: #tickError.message# #tickError.detail ?: ''#");
 			}
 		}
 		return ran;
@@ -515,7 +515,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				try {
 					runTicks();
 				} catch (any tickError) {
-					cflog(file="galaxiePlugins", type="error", text="Timers from a page view: #tickError.message#");
+					cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "Timers from a page view: #tickError.message#");
 				}
 			}
 		} catch (any threadError) {
@@ -547,7 +547,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			try {
 				cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/api/pluginsRun.cfm", interval="60");
 			} catch (any taskError) {
-				cflog(file="galaxiePlugins", type="error", text="The plugins' recurring task could not be made (page views run the timers instead): #taskError.message#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "The plugins' recurring task could not be made (page views run the timers instead): #taskError.message#");
 			}
 		}
 	}
@@ -715,7 +715,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			// At most one line a minute, so a broken database doesn't fill the log on a busy blog.
 			if (not isDate(application.galaxieGeoErrorLogged ?: "") or dateDiff("s", application.galaxieGeoErrorLogged, now()) gt 60) {
 				application.galaxieGeoErrorLogged = now();
-				cflog(file="galaxiePlugins", type="error", text="#name# geoLookup: #geoError.message#");
+				cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#name# geoLookup: #geoError.message#");
 			}
 			return {};
 		}
@@ -1280,7 +1280,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	private void function turnOffAfterError(required string name, required string message) output="false" {
 		try {
 			saveRow(arguments.name, false, "", "It was turned off because it failed to load: " & arguments.message);
-			cflog(file="galaxiePlugins", type="error", text="#arguments.name# was turned off: #left(arguments.message, 500)#");
+			cflog(file="galaxiePlugins", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.name# was turned off: #left(arguments.message, 500)#");
 			application.blog.visitors.adminActivity({ "kind": "pluginOff", "name": arguments.name }, true);
 		} catch (any noteError) {}
 	}

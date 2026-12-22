@@ -1437,7 +1437,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				createObject("component", application.utilsComponentPath).mail(to = owner[1]["Email"], subject = arguments.subject, body = "<p>" & encodeForHtml(arguments.text) & "</p><p>The File Manager keeps a log of every change (Tools, File Manager, Log).</p>", cc = "", kind = "File manager");
 			}
 		} catch (any mailError) {
-			cflog(file="galaxieFiles", type="warning", text="The owner couldn't be emailed: #mailError.message#");
+			cflog(file="galaxieFiles", type="warning", text=(request.galaxieLogSite ?: "") & "The owner couldn't be emailed: #mailError.message#");
 		}
 	}
 
@@ -1446,7 +1446,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	***************************************************************************************************************** */
 
 	public void function logAction(required string action, required string path, numeric bytes = 0, string sha = "", string detail = "") output="false" {
-		cflog(file="galaxieFiles", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.action# #left(arguments.path, 500)# #arguments.detail#");
+		cflog(file="galaxieFiles", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# #arguments.action# #left(arguments.path, 500)# #arguments.detail#");
 		try {
 			ensureTable();
 			queryExecute("INSERT INTO FileLog (BlogRef, UserName, IpAddress, Action, Path, Bytes, Sha256, Detail, Created) VALUES (:blogId, :userName, :ip, :action, :path, :bytes, :sha, :detail, :created)", {
@@ -1461,7 +1461,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				created = { value = now(), cfsqltype = "cf_sql_timestamp" }
 			});
 		} catch (any logError) {
-			cflog(file="galaxieFiles", type="error", text="FileLog: #logError.message#");
+			cflog(file="galaxieFiles", type="error", text=(request.galaxieLogSite ?: "") & "FileLog: #logError.message#");
 		}
 	}
 

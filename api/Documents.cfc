@@ -54,7 +54,7 @@ component displayName="Documents" extends="ApiBase" output="false" hint="Documen
 				response["again"] = application.members.signInAgain(returnUrl = left(arguments.returnUrl, 1000));
 			}
 		} catch (any listError) {
-			cflog(file="galaxieBlogErrors", type="error", text="Documents: the list couldn't be made: #listError.message# #listError.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Documents: the list couldn't be made: #listError.message# #listError.detail#");
 			response["success"] = false;
 		}
 		return answer(response);

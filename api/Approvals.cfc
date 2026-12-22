@@ -30,7 +30,7 @@ component displayName="Approvals" extends="ApiBase" output="false" hint="Approva
 		}
 		local.result = application.blog.approvals.decide(sessionActor(), val(arguments.requestId), arguments.decision eq "approve", left(arguments.reason, 500));
 		if (local.result.success) {
-			cflog(file="galaxieApi", type="information", text="#session.userName# #arguments.decision eq 'approve' ? 'approved' : 'declined'# approval request #val(arguments.requestId)#: #local.result.request.summary ?: ''#.");
+			cflog(file="galaxieApi", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName# #arguments.decision eq 'approve' ? 'approved' : 'declined'# approval request #val(arguments.requestId)#: #local.result.request.summary ?: ''#.");
 		}
 		return answer(local.result);
 	}

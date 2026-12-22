@@ -525,7 +525,7 @@ public struct function getTraffic() output="false"
 				try {
 					application[attributes.cacheKey] = { made = now(), data = buildTraffic() };
 				} catch (any cfcatch) {
-					cflog(file="galaxieBlogErrors", type="error", text="Admin traffic cards could not be worked out: #cfcatch.message#");
+					cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Admin traffic cards could not be worked out: #cfcatch.message#");
 				}
 			}
 		}

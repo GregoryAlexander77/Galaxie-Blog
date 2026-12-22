@@ -25,11 +25,11 @@ component displayName="VisitorPaths" extends="ApiBase" output="false" hint="Visi
 					showIp = isBoolean(arguments.showIp) and arguments.showIp,
 					days = isNumeric(arguments.days) ? int(arguments.days) : 90);
 				if (isBoolean(arguments.showIp) and arguments.showIp) {
-					cflog(file="galaxieBlogAdmin", type="information", text="Visitor paths: full IP addresses shown to user #application.blog.users.getUsersId()# (visitor #val(arguments.anonymousUserId)#, address #left(trim(toString(arguments.ipAddress)), 45)#).");
+					cflog(file="galaxieBlogAdmin", type="information", text=(request.galaxieLogSite ?: "") & "Visitor paths: full IP addresses shown to user #application.blog.users.getUsersId()# (visitor #val(arguments.anonymousUserId)#, address #left(trim(toString(arguments.ipAddress)), 45)#).");
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="Visitor paths could not be worked out: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Visitor paths could not be worked out: #cfcatch.message# #cfcatch.detail#");
 			response = { "error": "The paths could not be worked out. The error is in the galaxieBlogErrors log." };
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

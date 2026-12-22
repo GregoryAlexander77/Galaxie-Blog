@@ -28,6 +28,13 @@
 			releaseRequest = releaseApproval.pending();
 			releaseHold = releaseApproval.hold();
 		} catch (any e) { releaseApprovalOn = false; releaseRelaxedUntil = ""; releaseRequest = { waiting: false }; releaseHold = { on: false }; }
+		// The last time the blog could not start (2026-12-22): Application.cfc onError writes it, with its error number, to cache/lastStartupError.txt.
+		lastStartupError = "";
+		try {
+			if (fileExists(application.rootDirectoryPath & "cache/lastStartupError.txt")) {
+				lastStartupError = fileRead(application.rootDirectoryPath & "cache/lastStartupError.txt");
+			}
+		} catch (any e) { lastStartupError = ""; }
 	</cfscript>
 </cfsilent>
 
@@ -51,6 +58,12 @@
 	</style>
 
 	<cfoutput>
+	<cfif len(lastStartupError)>
+		<!--- The first line is the time, the second the error number, the rest the error itself. --->
+		<blockquote class="k-notification-info"><p><b>The last time the blog could not start:</b> #encodeForHTML(listFirst(lastStartupError, chr(10)))#, #encodeForHTML(listGetAt(lastStartupError & chr(10) & " ", 2, chr(10)))#.<br/>
+		<span style="overflow-wrap: anywhere;">#encodeForHTML(listRest(listRest(lastStartupError, chr(10)), chr(10)))#</span><br/>
+		The same line is in the galaxieBlogErrors log, under that error number.</p></blockquote>
+	</cfif>
 	<div id="databaseUpdate">
 		<cfif not databaseUpdateStatus.updateNeeded>
 			<blockquote id="databaseUpToDate" class="k-notification-success"><p>The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p></blockquote>

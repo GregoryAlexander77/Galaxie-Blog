@@ -978,7 +978,7 @@ public struct function prepareDownload(required string token) output="false" hin
 		}
 		if (not len(path) or not fileExists(path)) {
 			result.message = "The file for this download is missing. Please contact us.";
-			cflog(file="galaxieBlogErrors", type="error", text="Shop: the file for product #item.getProductRef()# is missing (order #item.getShopOrderRef()#).");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop: the file for product #item.getProductRef()# is missing (order #item.getShopOrderRef()#).");
 			return result;
 		}
 		transaction {
@@ -1019,7 +1019,7 @@ public void function sendOrderEmails(required numeric shopOrderId) output="false
 				intro = order.needsShipping ? "We've got your order and will let you know when it ships. Stripe sends your receipt separately." : "Your order is ready. Stripe sends your receipt separately.",
 				detailsHtml = html & application.members.invitationHtml(order.email)
 			);
-		} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text="Shop order #arguments.shopOrderId#: the buyer's email failed: #cfcatch.message#");}
+		} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the buyer's email failed: #cfcatch.message#");}
 	}
 	try {
 		sendOneEmail(
@@ -1029,7 +1029,7 @@ public void function sendOrderEmails(required numeric shopOrderId) output="false
 			intro = encodeForHtml(len(order.name) ? order.name : order.email) & " bought from " & encodeForHtml(blogName) & (order.needsShipping ? ". It needs shipping." : "."),
 			detailsHtml = html & "<p>" & encodeForHtml(order.email) & "</p><p>Open Orders in the blog's administration to see it" & (order.needsShipping ? " and mark it as shipped" : "") & ".</p>"
 		);
-	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text="Shop order #arguments.shopOrderId#: the owner's email failed: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the owner's email failed: #cfcatch.message#");}
 }
 
 private void function sendShippedEmail(required numeric shopOrderId) output="false" {
@@ -1043,7 +1043,7 @@ private void function sendShippedEmail(required numeric shopOrderId) output="fal
 			intro = "Good news: your order has shipped.",
 			detailsHtml = order.itemsHtml & (arrayLen(order.address) ? "<p><strong>Shipping to</strong><br>" & arrayToList(arrayMap(order.address, function(x) { return encodeForHtml(x); }), "<br>") & "</p>" : "")
 		);
-	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text="Shop order #arguments.shopOrderId#: the shipped email failed: #cfcatch.message#");}
+	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the shipped email failed: #cfcatch.message#");}
 }
 
 private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml) output="false" {

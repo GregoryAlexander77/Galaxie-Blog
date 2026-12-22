@@ -113,7 +113,7 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		}
 		local.result = application.blog.publicApi.undoAction(sessionActor(), val(arguments.actionId));
 		if (local.result.success) {
-			cflog(file="galaxieApi", type="information", text="#session.userName ?: ''# undid change #val(arguments.actionId)# made with a token.");
+			cflog(file="galaxieApi", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: ''# undid change #val(arguments.actionId)# made with a token.");
 		}
 		return answer(local.result);
 	}

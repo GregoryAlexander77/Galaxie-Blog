@@ -58,7 +58,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				try {
 					updater.ensureIndexes([ { name: "IX_StatDaily_Day", table: "StatDaily", columns: [ { name: "BlogRef" }, { name: "StatDay" }, { name: "StatKind" } ] } ]);
 				} catch (any indexError) {
-					cflog(file="galaxieBlogErrors", type="warning", text="StatDaily index not made: #indexError.message#");
+					cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "StatDaily index not made: #indexError.message#");
 				}
 				application.statDailyTableReady = true;
 			}
@@ -114,7 +114,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			try {
 				application.blog.getStatistics().rollUp(45);
 			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="warning", text="Statistics: the daily summary could not be added up: #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Statistics: the daily summary could not be added up: #cfcatch.message#");
 			}
 		}
 	}
@@ -834,7 +834,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 					break;
 			}
 		} catch (any e) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Statistics: the #arguments.field# list could not be read: #e.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Statistics: the #arguments.field# list could not be read: #e.message#");
 		}
 		return list;
 	}

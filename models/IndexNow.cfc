@@ -36,7 +36,7 @@ public void function setOn(required boolean on) output="false" {
 		try {
 			getKey();
 		} catch (any cfcatch) {
-			cflog(file = "galaxieIndexNow", type = "warning", text = "Turned on, but the key file could not be written: #cfcatch.message#");
+			cflog(file = "galaxieIndexNow", type = "warning", text = (request.galaxieLogSite ?: "") & "Turned on, but the key file could not be written: #cfcatch.message#");
 		}
 	}
 }
@@ -103,7 +103,7 @@ public void function changed(required numeric postId, struct before = { live: fa
 		}
 		if (arrayLen(urls)) { send(urls); }
 	} catch (any cfcatch) {
-		cflog(file = "galaxieIndexNow", type = "warning", text = "Post #arguments.postId#: not sent: #cfcatch.message#");
+		cflog(file = "galaxieIndexNow", type = "warning", text = (request.galaxieLogSite ?: "") & "Post #arguments.postId#: not sent: #cfcatch.message#");
 	}
 }
 
@@ -124,11 +124,11 @@ public void function send(required array urls, string endpoint = "https://api.in
 	var address = "";
 	var host = "";
 	if (not isProduction() and arguments.endpoint eq "https://api.indexnow.org/indexnow") {
-		cflog(file = "galaxieIndexNow", type = "information", text = "not sent (not a production site, see Blog Settings): #arrayToList(arguments.urls, ' ')#");
+		cflog(file = "galaxieIndexNow", type = "information", text = (request.galaxieLogSite ?: "") & "not sent (not a production site, see Blog Settings): #arrayToList(arguments.urls, ' ')#");
 		return;
 	}
 	if (isTestSite() and arguments.endpoint eq "https://api.indexnow.org/indexnow") {
-		cflog(file = "galaxieIndexNow", type = "information", text = "not sent (test site, the search engines can't reach it): #arrayToList(arguments.urls, ' ')#");
+		cflog(file = "galaxieIndexNow", type = "information", text = (request.galaxieLogSite ?: "") & "not sent (test site, the search engines can't reach it): #arrayToList(arguments.urls, ' ')#");
 		return;
 	}
 	lock name="galaxieIndexNowRecent_#application.applicationName#" type="exclusive" timeout="5" {
@@ -153,9 +153,9 @@ public void function send(required array urls, string endpoint = "https://api.in
 			}
 			/* 200 sent, 202 sent (the key is still being checked), 400 bad request, 403 the key file wasn't found, 422 an address
 			isn't on this site, 429 too many. */
-			cflog(file = "galaxieIndexNow", type = "information", text = "#left(thread.result.statusCode ?: 'no answer', 3)# #arrayToList(attributes.urls, ' ')#");
+			cflog(file = "galaxieIndexNow", type = "information", text = (request.galaxieLogSite ?: "") & "#left(thread.result.statusCode ?: 'no answer', 3)# #arrayToList(attributes.urls, ' ')#");
 		} catch (any cfcatch) {
-			cflog(file = "galaxieIndexNow", type = "warning", text = "failed (#cfcatch.message#): #arrayToList(attributes.urls, ' ')#");
+			cflog(file = "galaxieIndexNow", type = "warning", text = (request.galaxieLogSite ?: "") & "failed (#cfcatch.message#): #arrayToList(attributes.urls, ' ')#");
 		}
 	}
 }

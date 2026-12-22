@@ -106,7 +106,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 				record(arguments.postId, 0, "Original");
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId#: the original revision was not kept: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId#: the original revision was not kept: #cfcatch.message#");
 		}
 	}
 
@@ -158,7 +158,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId#: the revision was not kept: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId#: the revision was not kept: #cfcatch.message#");
 		}
 	}
 
@@ -222,7 +222,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 			}
 			purgeDeleted();
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId#: the copy kept before deleting it was not made: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId#: the copy kept before deleting it was not made: #cfcatch.message#");
 		}
 	}
 

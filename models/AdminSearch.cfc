@@ -86,7 +86,7 @@ private array function tryAdd(required array results, required any finder) outpu
 	try {
 		arrayAppend(out, arguments.finder(), true);
 	} catch (any cfcatch) {
-		try { cflog(file="galaxieBlogErrors", type="warning", text="Admin search: #cfcatch.message# #cfcatch.detail#"); } catch (any e) {}
+		try { cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Admin search: #cfcatch.message# #cfcatch.detail#"); } catch (any e) {}
 	}
 	return out;
 }

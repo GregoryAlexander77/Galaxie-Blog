@@ -95,7 +95,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 								application.cfblogsFeed.nextRead = dateAdd("n", 30, now());
 							} catch (any cfcatch) {
 								application.cfblogsFeed.failed = true;
-								cflog(file="galaxieBlogErrors", type="warning", text="CfBlogs feed pod: cfblogs.org could not be read (tried again in 10 minutes): #cfcatch.message#");
+								cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "CfBlogs feed pod: cfblogs.org could not be read (tried again in 10 minutes): #cfcatch.message#");
 							}
 							application.cfblogsFeed.reading = false;
 						</cfscript>

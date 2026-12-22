@@ -1872,7 +1872,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				}
 				response[ "errorMessage" ] = "<ul><li>Type: " & cfcatch.type & "</li><li>Message: " & errorText(cfcatch.message) & "</li><li>Detail: " & errorText(cfcatch.detail) & "</li>" & errorLocation & "</ul>";
 				// Also write the details to the Galaxie error log so they can be read from the server, not only from the popup.
-				cflog(file="galaxieBlogErrors", type="error", text="saveMap failed: #cfcatch.type# | #cfcatch.message# | #cfcatch.detail# | #errorLocation#");
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "saveMap failed: #cfcatch.type# | #cfcatch.message# | #cfcatch.detail# | #errorLocation#");
 			}
 		} else {
 			response[ "errorMessage" ] = "<ul>Not logged in</ul>";

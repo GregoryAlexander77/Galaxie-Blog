@@ -342,7 +342,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		result.log = variables.runLog;
 		try {
 			if (arrayLen(result.ran) or not result.success) {
-				cflog(file="galaxieBlog", type=result.success ? "information" : "error", text="Database steps: #result.message#");
+				cflog(file="galaxieBlog", type=result.success ? "information" : "error", text=(request.galaxieLogSite ?: "") & "Database steps: #result.message#");
 			}
 		} catch (any cfcatch) {}
 

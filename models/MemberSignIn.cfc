@@ -278,7 +278,7 @@ public struct function finish(required string providerId, required struct answer
 	if (len(arguments.answer.error ?: "")) {
 		// The service's own reason goes to the log for the blog owner (eg. a return address that doesn't match).
 		if (arguments.answer.error neq "access_denied") {
-			cflog(file="galaxieMembers", type="warning", text="#p.label# sent back an error: #left(reReplace(arguments.answer.error & ' ' & (arguments.answer.error_description ?: ''), '[\r\n]', ' ', 'all'), 400)#");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# sent back an error: #left(reReplace(arguments.answer.error & ' ' & (arguments.answer.error_description ?: ''), '[\r\n]', ' ', 'all'), 400)#");
 		}
 		result.message = arguments.answer.error eq "access_denied" ? "You chose not to sign in with " & p.label & "." : failed;
 		return result;
@@ -291,12 +291,12 @@ public struct function finish(required string providerId, required struct answer
 	/* Any printable characters: Microsoft's codes for personal accounts have ! * and $ in them (2026-11-15). The code only goes
 	back to the service, as an encoded form field. */
 	if (not isOn(p.id)) {
-		cflog(file="galaxieMembers", type="warning", text="#p.label# sign-in refused: the service isn't turned on.");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# sign-in refused: the service isn't turned on.");
 		result.message = failed;
 		return result;
 	}
 	if (not reFind("^[!-~]{1,4000}$", arguments.answer.code ?: "")) {
-		cflog(file="galaxieMembers", type="warning", text="#p.label# sign-in refused: the code it sent back isn't one Galaxie can use (#len(arguments.answer.code ?: '')# characters).");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# sign-in refused: the code it sent back isn't one Galaxie can use (#len(arguments.answer.code ?: '')# characters).");
 		result.message = failed;
 		return result;
 	}
@@ -304,7 +304,7 @@ public struct function finish(required string providerId, required struct answer
 		// GitHub: no ID token; the access token asks its API who the person is, once.
 		tokens = redeemCode(p, { "token_endpoint": p.tokenUrl }, arguments.answer.code, attempt.verifier);
 		if (not len(tokens.access_token ?: "")) {
-			if (len(tokens.error ?: "")) { cflog(file="galaxieMembers", type="warning", text="#p.label# refused the sign-in code: #tokens.error# #tokens.error_description ?: ''#"); }
+			if (len(tokens.error ?: "")) { cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# refused the sign-in code: #tokens.error# #tokens.error_description ?: ''#"); }
 			result.message = failed;
 			return result;
 		}
@@ -323,7 +323,7 @@ public struct function finish(required string providerId, required struct answer
 		claims = readIdToken(tokens.id_token);
 		check = checkClaims(p, doc, claims, attempt.nonce);
 		if (len(check)) {
-			cflog(file="galaxieMembers", type="warning", text="#p.label# sign-in refused: #check#");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#p.label# sign-in refused: #check#");
 			result.message = failed;
 			return result;
 		}
@@ -347,7 +347,7 @@ public struct function finish(required string providerId, required struct answer
 			} else if (local.leftOut) {
 				structDelete(person.details, "groups");
 				if (rulesUse("groups")) {
-					cflog(file="galaxieMembers", type="warning", text="Microsoft left out someone's groups because they are in very many, and Microsoft Graph didn't give them (#local.asked.why#). Give the app the GroupMember.Read.All permission, or use app roles.");
+					cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "Microsoft left out someone's groups because they are in very many, and Microsoft Graph didn't give them (#local.asked.why#). Give the app the GroupMember.Read.All permission, or use app roles.");
 				}
 			}
 		}
@@ -457,7 +457,7 @@ private struct function githubMemberships(required string accessToken) output="f
 			}
 			found["githubTeams"] = listOf(list);
 		}
-	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text="GitHub organizations couldn't be read: #cfcatch.message#"); }
+	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "GitHub organizations couldn't be read: #cfcatch.message#"); }
 	return found;
 }
 
@@ -475,7 +475,7 @@ private struct function microsoftProfile(required string accessToken) output="fa
 			found["jobTitle"] = isSimpleValue(me.jobTitle ?: "") ? (me.jobTitle ?: "") : "";
 			found["office"] = isSimpleValue(me.officeLocation ?: "") ? (me.officeLocation ?: "") : "";
 		}
-	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text="The Microsoft profile couldn't be read: #cfcatch.message#"); }
+	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "The Microsoft profile couldn't be read: #cfcatch.message#"); }
 	return found;
 }
 
@@ -525,7 +525,7 @@ private struct function getDiscovery(required struct provider) output="false" hi
 	try {
 		cfhttp(url=arguments.provider.discoveryUrl, method="get", timeout="10", result="http", redirect="false");
 		if (left(http.statusCode, 3) neq "200" or not isJSON(http.fileContent)) {
-			cflog(file="galaxieMembers", type="warning", text="#arguments.provider.label# configuration couldn't be read (#http.statusCode#).");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.provider.label# configuration couldn't be read (#http.statusCode#).");
 			return {};
 		}
 		doc = deserializeJSON(http.fileContent);
@@ -535,7 +535,7 @@ private struct function getDiscovery(required struct provider) output="false" hi
 		application.memberSignInDiscovery[key] = { "doc": doc, "fetched": now() };
 		return doc;
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="warning", text="#arguments.provider.label# configuration couldn't be read: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.provider.label# configuration couldn't be read: #cfcatch.message#");
 		return {};
 	}
 }
@@ -560,13 +560,13 @@ private struct function redeemCode(required struct provider, required struct doc
 		if (left(http.statusCode, 3) neq "200" or not isJSON(http.fileContent)) {
 			// The service's own error code helps the blog owner (eg. invalid_client = the secret is wrong); never the secret.
 			answer = isJSON(http.fileContent) ? deserializeJSON(http.fileContent) : {};
-			cflog(file="galaxieMembers", type="warning", text="#arguments.provider.label# refused the sign-in code (#http.statusCode#): #isStruct(answer) ? (answer.error ?: '') & ' ' & (answer.error_description ?: '') : ''#");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.provider.label# refused the sign-in code (#http.statusCode#): #isStruct(answer) ? (answer.error ?: '') & ' ' & (answer.error_description ?: '') : ''#");
 			return {};
 		}
 		answer = deserializeJSON(http.fileContent);
 		return isStruct(answer) ? answer : {};
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="warning", text="#arguments.provider.label# couldn't be reached to finish a sign-in: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "#arguments.provider.label# couldn't be reached to finish a sign-in: #cfcatch.message#");
 		return {};
 	}
 }
@@ -644,7 +644,7 @@ private struct function githubPerson(required string accessToken) output="false"
 			cfhttpparam(type="header", name="User-Agent", value="Galaxie-Blog");
 		}
 		if (left(user.statusCode, 3) neq "200" or not isJSON(user.fileContent)) {
-			cflog(file="galaxieMembers", type="warning", text="GitHub didn't say who signed in (#user.statusCode#).");
+			cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "GitHub didn't say who signed in (#user.statusCode#).");
 			return {};
 		}
 		user = deserializeJSON(user.fileContent);
@@ -672,7 +672,7 @@ private struct function githubPerson(required string accessToken) output="false"
 		}
 		return person;
 	} catch (any cfcatch) {
-		cflog(file="galaxieMembers", type="warning", text="GitHub couldn't be reached to finish a sign-in: #cfcatch.message#");
+		cflog(file="galaxieMembers", type="warning", text=(request.galaxieLogSite ?: "") & "GitHub couldn't be reached to finish a sign-in: #cfcatch.message#");
 		return {};
 	}
 }

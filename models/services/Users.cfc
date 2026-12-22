@@ -1179,7 +1179,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			had = scriptsOf(arguments.before, arguments.kind);
 			has = scriptsOf(arguments.after, arguments.kind);
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="A post couldn't be checked for scripts: #cfcatch.message# #cfcatch.detail#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "A post couldn't be checked for scripts: #cfcatch.message# #cfcatch.detail#");
 			return "It couldn't be checked for scripts, so it wasn't saved";
 		}
 		// arrayFind and not structKeyExists: the same letters in another case are another script.

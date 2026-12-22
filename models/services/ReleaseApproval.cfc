@@ -89,7 +89,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		try {
 			application.blog.visitors.adminActivity({ "kind": "release", "what": arguments.what, "title": arguments.title, "message": arguments.message, "name": session.userName ?: "" }, true);
 		} catch (any notifyError) {
-			cflog(file="galaxieRelease", type="warning", text="The release notification wasn't sent: #notifyError.message#");
+			cflog(file="galaxieRelease", type="warning", text=(request.galaxieLogSite ?: "") & "The release notification wasn't sent: #notifyError.message#");
 		}
 	}
 
@@ -99,7 +99,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 			return;
 		}
 		application.releaseQuickNoticed = until;
-		cflog(file="galaxieRelease", type="information", text="quick mode on until #until#");
+		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "quick mode on until #until#");
 		notify("quickOn", "Quick mode is on", "Until " & until & " the next update can be approved without a code or passkey. It turns itself off after one use.");
 	}
 
@@ -156,7 +156,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 				application.galaxieApproveReleasesChecked = now();
 			}
 		} catch (any capabilityError) {
-			cflog(file="galaxieBlogErrors", type="error", text="The Approve Releases capability couldn't be made: #capabilityError.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "The Approve Releases capability couldn't be made: #capabilityError.message#");
 		}
 	}
 
@@ -297,7 +297,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 			& "ip=" & reReplace(cgi.remote_addr, "[^0-9a-fA-F:.]", "", "all") & chr(10)
 			& "at=" & utcText(utcNow()) & chr(10)
 			& (quick ? "quick=yes" & chr(10) : ""), "utf-8");
-		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision##quick ? ' (quick mode, no second step; quick mode now used)' : ''# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
+		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision##quick ? ' (quick mode, no second step; quick mode now used)' : ''# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
 		if (quick) {
 			useRelaxed();
 		} else if (arguments.decision eq "approved") {
@@ -317,7 +317,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 		if (arguments.on) {
 			fileWrite(variables.holdFile, ";<cfabort>" & chr(10) & "[release]" & chr(10) & "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10) & "at=" & utcText(utcNow()) & chr(10), "utf-8");
-			cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold on");
+			cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# hold on");
 			notify("holdOn", "Updates are on hold", (session.userName ?: "Someone") & " held updates. The updater refuses to apply anything until the hold is lifted.");
 			return { "success": true, "message": "Updates are on hold. The updater refuses to apply anything until you lift the hold. A rollback still works." };
 		}
@@ -331,7 +331,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		if (quick) {
 			useRelaxed();
 		}
-		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold off#quick ? ' (quick mode, now used)' : ''#");
+		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# hold off#quick ? ' (quick mode, now used)' : ''#");
 		notify("holdOff", "The hold is lifted", (session.userName ?: "Someone") & " lifted the hold on updates." & (quick ? " Quick mode was used (no code or passkey), and it is off now." : ""));
 		return { "success": true, "message": "The hold is lifted." };
 	}

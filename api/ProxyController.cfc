@@ -18,7 +18,7 @@ component displayName="ProxyController" extends="ApiBase" output="false" hint="T
 		area = methodMap[methodName].area;
 		returnFormat = structKeyExists(url, "returnFormat") and len(url.returnFormat) ? url.returnFormat : methodMap[methodName].returnFormat;
 		try {
-			cflog(file="galaxieApiForward", type="information", text="#methodName# -> api/#area#.cfc (from #left(cgi.http_referer, 200)#)");
+			cflog(file="galaxieApiForward", type="information", text=(request.galaxieLogSite ?: "") & "#methodName# -> api/#area#.cfc (from #left(cgi.http_referer, 200)#)");
 		} catch (any cfcatch) {}
 
 		// Anything the function writes itself (a CSV download, a page part) is kept: the reset comes first.

@@ -320,7 +320,7 @@ component displayName="Approvals" output="false" hint="Approval requests (2026-1
 		} catch (any runError) {
 			result = { success: false, message: "It couldn't be done: " & runError.message };
 			try {
-				cflog(file="galaxieApi", type="error", text="Approval request #arguments.row.getApprovalRequestId()# (#arguments.row.getAction()#): #runError.message# #left(runError.detail ?: '', 300)#");
+				cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "Approval request #arguments.row.getApprovalRequestId()# (#arguments.row.getAction()#): #runError.message# #left(runError.detail ?: '', 300)#");
 			} catch (any logError) {}
 		}
 		arguments.row.setStatus(result.success ? arguments.doneStatus : "failed");
@@ -609,7 +609,7 @@ component displayName="Approvals" output="false" hint="Approval requests (2026-1
 			variables.utils.mail(to = to, subject = "Waiting for you: " & left(summary, 120), body = body, cc = "", kind = "Approval request");
 		} catch (any mailError) {
 			try {
-				cflog(file="galaxieApi", type="warning", text="The email about approval request #arguments.row.getApprovalRequestId()# wasn't sent: #mailError.message#");
+				cflog(file="galaxieApi", type="warning", text=(request.galaxieLogSite ?: "") & "The email about approval request #arguments.row.getApprovalRequestId()# wasn't sent: #mailError.message#");
 			} catch (any cfcatch) {}
 		}
 	}

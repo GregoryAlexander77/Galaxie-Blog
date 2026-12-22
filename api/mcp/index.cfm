@@ -11,7 +11,7 @@
 	try {
 		mcpAnswer = createObject("component", application.modelsComponentPath & ".services.Mcp").init().answer(method = uCase(cgi.request_method), headers = mcpRequest.headers, content = mcpContent);
 	} catch (any cfcatch) {
-		cflog(file="galaxieApi", type="error", text="MCP: #cfcatch.message#");
+		cflog(file="galaxieApi", type="error", text=(request.galaxieLogSite ?: "") & "MCP: #cfcatch.message#");
 		mcpAnswer = { "status": 500, "headers": { "Cache-Control": "no-store", "Content-Type": "application/json" }, "body": { "jsonrpc": "2.0", "id": javaCast("null", ""), "error": { "code": -32603, "message": "The blog couldn't answer. Try again in a minute." } } };
 	}
 	cfheader(statuscode=mcpAnswer.status);

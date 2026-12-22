@@ -101,7 +101,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				local.customFeedsWhere = (cfcatch.tagContext[1].template ?: "") & " line " & (cfcatch.tagContext[1].line ?: "");
 			}
 			application.customFeedsStartError = cfcatch.message & " " & (cfcatch.detail ?: "") & " " & local.customFeedsWhere;
-			cflog(file="galaxieBlogErrors", type="error", text="Custom feeds could not start (the blog runs without them): " & application.customFeedsStartError);
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Custom feeds could not start (the blog runs without them): " & application.customFeedsStartError);
 		}
 		this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this);
 		this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this);
@@ -375,7 +375,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				}
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlog", type="warning", text="Post #arguments.postId#: its old address was not kept: #cfcatch.message#");
+			cflog(file="galaxieBlog", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId#: its old address was not kept: #cfcatch.message#");
 		}
 	}
 
@@ -536,7 +536,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				try {
 					flushGalaxieCacheFiles(application.baseUrl & '/cache/' & cacheFolder, '.cfm');
 				} catch (any cfcatch) {
-					cflog(file="galaxieBlogErrors", type="warning", text="Cache folder not flushed: #cacheFolder# - #cfcatch.message#");
+					cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Cache folder not flushed: #cacheFolder# - #cfcatch.message#");
 				}
 			}
 			// Map thumbnails are saved as files, not in the cache folders above, so clear them here too. Only Azure Maps thumbnails are cleared, because they are rebuilt on the next view. Bing Maps thumbnails are left alone, since Bing no longer serves them.
@@ -811,7 +811,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					cffile(action="delete", file="#expandPath(arguments.directory)#/#name#");
 				}
 			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="warning", text="Cache file not deleted: #arguments.directory#/#name# - #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Cache file not deleted: #arguments.directory#/#name# - #cfcatch.message#");
 			}
 		}
 		return 1;

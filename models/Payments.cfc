@@ -324,7 +324,7 @@ private struct function createCheckout(
 	answer = stripeRequest("POST", "/v1/checkout/sessions", fields, arguments.refKind & "-" & arguments.refId & "-" & arguments.purpose & "-" & hash(createUUID()));
 	if (not answer.success or not structKeyExists(answer.data, "id") or not structKeyExists(answer.data, "url")) {
 		result.message = "The payment page couldn't be opened. Please try again in a moment.";
-		cflog(file="galaxieBlogErrors", type="error", text="#arguments.refKind eq 'booking' ? 'Booking' : 'Event sign-up'# #arguments.refId#: Stripe checkout failed (#answer.status#): #answer.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.refKind eq 'booking' ? 'Booking' : 'Event sign-up'# #arguments.refId#: Stripe checkout failed (#answer.status#): #answer.message#");
 		return result;
 	}
 	transaction {
@@ -430,7 +430,7 @@ public struct function createShopCheckout(
 	answer = stripeRequest("POST", "/v1/checkout/sessions", fields, "shop-" & arguments.shopOrderId & "-" & hash(createUUID()));
 	if (not answer.success or not structKeyExists(answer.data, "id") or not structKeyExists(answer.data, "url")) {
 		result.message = "The payment page couldn't be opened. Please try again in a moment.";
-		cflog(file="galaxieBlogErrors", type="error", text="Shop order #arguments.shopOrderId#: Stripe checkout failed (#answer.status#): #answer.message#");
+		cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: Stripe checkout failed (#answer.status#): #answer.message#");
 		return result;
 	}
 	transaction {
@@ -595,7 +595,7 @@ private struct function refundPayments(required array payments, required string 
 			], "refund-" & payment.paymentId & "-" & toMinorUnits(payment.refunded + part, payment.currency));
 			if (not answer.success) {
 				result.message = "Stripe didn't make the refund: " & answer.message;
-				cflog(file="galaxieBlogErrors", type="error", text="#arguments.metaKey# #arguments.refId#: refund failed (#answer.status#): #answer.message#");
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "#arguments.metaKey# #arguments.refId#: refund failed (#answer.status#): #answer.message#");
 				break;
 			}
 			recordRefund(payment.paymentId, payment.refunded + part);

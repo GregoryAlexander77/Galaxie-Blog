@@ -16,6 +16,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	reloadOrm) needs a sign-in that may already be failing. Never set it back to an older date: that brings back the old
 	application if the server still holds it. Changing it signs everyone out once. */
 	this.name = "GalaxieBlog_" & left(hash(getDirectoryFromPath(getCurrentTemplatePath())), 10) & "_20261220";
+	/* Which site a log line is about (2026-12-22, multi-site management step 1): every cflog and writeLog in Galaxie starts its
+	text with request.galaxieLogSite, such as "[savewoodcreek.org/blog] ", because several blogs on one server write to the same
+	log files and the application name (GalaxieBlog_183FC4F79D...) doesn't say which site it is. This first value is only the
+	host; setLogSite() below replaces it with the blog's own address once the settings are read. */
+	request.galaxieLogSite = "[" & reReplaceNoCase(cgi.server_name, "^www\.", "") & "] ";
 	// Preserve the case for database columns
 	this.serialization.preserveCaseForQueryColumn = true;
 	// Set the root directory. This returns the full path. Note: this will have a forward slash at the end of the string '/'
@@ -193,11 +198,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				}
 				bundleContext.getBundle(0).adapt(createObject("java", "org.osgi.framework.wiring.FrameworkWiring").getClass()).refreshBundles(toRefresh, javaCast("null", ""));
 				sleep(3000);
-				writeLog(file = "application", type = "information", text = "Galaxie Blog: the SQLite dialect was added to Lucee's ORM extension.");
+				writeLog(file = "application", type = "information", text = (request.galaxieLogSite ?: "") & "Galaxie Blog: the SQLite dialect was added to Lucee's ORM extension.");
 			}
 			server.galaxieSqliteDialect = true;
 		} catch (any cfcatch) {
-			writeLog(file = "application", type = "error", text = "Galaxie Blog: the SQLite dialect could not be added to Lucee's ORM extension: #cfcatch.message#");
+			writeLog(file = "application", type = "error", text = (request.galaxieLogSite ?: "") & "Galaxie Blog: the SQLite dialect could not be added to Lucee's ORM extension: #cfcatch.message#");
 		}
 	}
 
@@ -544,6 +549,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 	}
 
+	private void function setLogSite() output="false" hint="Sets request.galaxieLogSite, the [site] that starts every log line Galaxie writes, from the blog's address in its settings (application.blogHostUrl), such as [savewoodcreek.org/blog]. Before the settings are read it stays the host name." {
+		var site = "";
+		try {
+			if (len(application.blogHostUrl ?: "")) {
+				site = reReplaceNoCase(application.blogHostUrl, "^https?://(www\.)?", "");
+				site = reReplace(site, "/+$", "");
+			}
+		} catch (any cfcatch) {}
+		if (len(site)) {
+			request.galaxieLogSite = "[" & site & "] ";
+		}
+	}
+
 	function OnRequestStart() {
 
 		/* Suppresses the raw whitespace this function's own cfset/cfif plumbing would otherwise emit on
@@ -560,6 +578,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			outputSuppressionEnabled = session.outputSuppressionEnabled;
 		}
 		setting enablecfoutputonly="#outputSuppressionEnabled#";
+
+		// The site at the start of every log line (see request.galaxieLogSite at the top).
+		setLogSite();
 
 		// Junk in the query string gets a 400 before anything else runs (2026-11-19) - see rejectBadInput() above.
 		rejectBadInput();
@@ -788,7 +809,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					ORMReload();
 				}
 			} catch (any cfcatch) {
-				writeLog(file = "application", type = "error", text = "Galaxie Blog: the entities could not be checked for the database: #cfcatch.message#");
+				writeLog(file = "application", type = "error", text = (request.galaxieLogSite ?: "") & "Galaxie Blog: the entities could not be checked for the database: #cfcatch.message#");
 			}
 			try {
 				Data = ormExecuteQuery("
@@ -846,6 +867,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		setSqlBooleans();
 		// Was the blog installed
 		application.installed = getInstalled();
+		/* Debug logs (2026-12-22, multi-site management step 1): logs that are only for chasing one bug, such as
+		galaxieBlogPagerNoEntries, are written only with debugLogs=yes under [default] in galaxie.ini.cfm. Off when the key is missing. */
+		application.galaxieDebugLogs = false;
+		try { application.galaxieDebugLogs = (trim(getProfileString(getBlogIniPath(), "default", "debugLogs")) eq "yes"); } catch (any cfcatch) {}
 
 		// Use the functions to set the siteUrl and baseUrl. The entire site structure is driven by these two vars. These functions are optimized for efficiency.
 
@@ -855,6 +880,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.blogHostUrl = replaceNoCase(getSiteUrl(), '/index.cfm', '');
 		// Get the domain. This is needed to append the domain to the media path when sending out images. The mediaPath contains the baseUrl which we will append the domain to to get the path to the email images.
 		application.blogDomain = parseUri(application.blogHostUrl).host;
+
+		// The blog's own address at the start of every log line from here on.
+		setLogSite();
 
 		// One host only - see redirectToCanonicalHost() above OnRequestStart.
 		redirectToCanonicalHost();
@@ -1378,7 +1406,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				application.databaseStepsResult = application.databaseUpdater.runSteps();
 			} catch (any cfcatch) {
 				application.databaseStepsResult = { "success": false, "message": "The database steps could not be run: #cfcatch.message#", "ran": [], "failed": "", "log": [], "time": now() };
-				cflog(file="galaxieBlogErrors", type="error", text="runSteps: #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "runSteps: #cfcatch.message#");
 			}
 		}
 		/* A page collection with the same address as a page could not be reached: the page won and its menu link opened
@@ -1389,7 +1417,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			try {
 				application.blog.pageCollections.fixPageCollectionAliasClashes();
 			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="warning", text="fixPageCollectionAliasClashes: #cfcatch.message#");
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "fixPageCollectionAliasClashes: #cfcatch.message#");
 			}
 		}
 		/* ****************************************************************************************
@@ -2161,7 +2189,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				fileWrite(robotsPath, newText, "utf-8");
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="robots.txt not updated: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "robots.txt not updated: #cfcatch.message#");
 		}
 
 	}
@@ -2406,6 +2434,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var loggedText = "";
 		var startupError = "";
 		var startupMessage = "";
+		/* A short number for this error (2026-12-22, multi-site management step 1), shown on the error page and written on its log
+		lines, so the line for the error a visitor reports can be found by searching the log for it. */
+		var errorRef = "";
+		try { errorRef = uCase(left(hash(createUUID()), 6)); } catch (any cfcatch) {}
 		/* Room to finish (2026-10-27): after a request ran out of time, every tag here timed out again, so this handler failed and
 		ColdFusion showed its own error page - with the stack trace when Robust Exception Information is on. */
 		try { setting requesttimeout="120"; } catch (any cfcatch) {}
@@ -2426,7 +2458,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (isDefined("arguments.exception.tagContext") and isArray(arguments.exception.tagContext) and arrayLen(arguments.exception.tagContext)) {
 				loggedText = loggedText & ' (' & arguments.exception.tagContext[1].template & ' line ' & arguments.exception.tagContext[1].line & ')';
 			}
-			cflog(file="galaxieBlogErrors", type="error", text="#cgi.script_name# #arguments.eventName#: #loggedText#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Error #errorRef# #cgi.script_name# #arguments.eventName#: #loggedText#");
 		} catch (any cfcatch) {}
 
 		// The error handler (saveErrorLog) reads application.sendDiagnostics, which is only set further down in OnRequestStart. When an error happens before that (ie while the application is starting after new files were uploaded), the handler would fail on the missing setting and hide the real error, so give it a safe default.
@@ -2485,6 +2517,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (arguments.disable) {
 				writeOutput("
 				<h2>An unexpected error occurred.</h2>
+				Error #errorRef#<br/>
 				An error occurred: #errorUrl#<br/>
 				Time: #errorDate#<br/>
 				Error Event: #errorEvent#<br/>
@@ -2499,6 +2532,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				writeOutput("
 					<h2>An unexpected error occurred.</h2>
 					<p>We have sent a copy of this error to technical support.</p>
+					<p>Error #errorRef#</p>
 				");
 
 				// Preset params that may not exist (errorLine and errorTemplate: the var lines at the top).
@@ -2559,9 +2593,13 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (isDefined("arguments.exception.tagContext") and isArray(arguments.exception.tagContext) and arrayLen(arguments.exception.tagContext)) {
 				startupMessage = startupMessage & ' (' & arguments.exception.tagContext[1].template & ' line ' & arguments.exception.tagContext[1].line & ')';
 			}
-			cflog(file="galaxieBlogStartup", type="error", text="#startupMessage#");
+			cflog(file="galaxieBlogStartup", type="error", text=(request.galaxieLogSite ?: "") & "Error #errorRef# #startupMessage#");
+			/* The same error in galaxieBlogErrors too (2026-12-22), the log people look in first, and in a small file the Blog Updates
+			page shows (cache/lastStartupError.txt), since the blog's own error log in the database isn't reachable while it can't start. */
+			try { cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Error #errorRef# The blog could not start: #startupMessage#"); } catch (any cfcatch) {}
+			try { fileWrite(this.rootDirectoryPath & "cache/lastStartupError.txt", dateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss") & chr(10) & "Error " & errorRef & chr(10) & left(startupMessage, 2000)); } catch (any cfcatch) {}
 			try { cfheader(statuscode="503"); } catch (any cfcatch) {}
-			writeOutput("<h2>This site is not available right now.</h2><p>Please try again in a few minutes.</p>");
+			writeOutput("<h2>This site is not available right now.</h2><p>Please try again in a few minutes.</p><p>Error #errorRef#</p>");
 			if (isDefined("url.startupDebug")) { writeOutput("<pre>#encodeForHTML(startupMessage)#</pre>"); }
 		} // if (isDefined("application.blog"))
 

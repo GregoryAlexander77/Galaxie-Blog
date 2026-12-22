@@ -185,7 +185,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 
 	private void function emailHeldPost(required numeric postId, required string title, required string message) output="false" hint="Tells the blog's owner that a scheduled post wasn't published (2026-12-21). Never throws." {
 		try {
-			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId# was due but wasn't published: #arguments.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId# was due but wasn't published: #arguments.message#");
 			if (isValid("email", application.BlogDbObj.getBlogEmail() ?: "")) {
 				utils.mail(
 					to=application.BlogDbObj.getBlogEmail(),
@@ -194,7 +194,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					kind="Post not published");
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="error", text="emailHeldPost: post #arguments.postId#: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "emailHeldPost: post #arguments.postId#: #cfcatch.message#");
 		}
 	}
 
@@ -1007,7 +1007,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				result[q.PostId] = val(q.ReadCount);
 			}
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="getRecentPostReads: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "getRecentPostReads: #cfcatch.message#");
 		}
 		application[cacheKey] = { made: now(), data: result };
 		return result;
@@ -2508,7 +2508,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		try {
 			variables.blog.getPostAutosave().discardPost(arguments.postId);
 		} catch (any cfcatch) {
-			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId# deleted, but its autosaves were not: #cfcatch.message#");
+			cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "Post #arguments.postId# deleted, but its autosaves were not: #cfcatch.message#");
 		}
 		// Get the posts that are related to this post before the relations are deleted. The cached pages of these posts list this post, so they have to be cleared after the post is deleted.
 		relatedPostIdList = getRelatedPostIdList(arguments.postId);
