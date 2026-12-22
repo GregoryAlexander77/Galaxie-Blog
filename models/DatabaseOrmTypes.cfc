@@ -23,14 +23,16 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 	// How each database declares a long text column.
 	variables.flavors = {
-		"sqlServer": { ormtype: "string", sqltype: "varchar(max)" },
+		// 2026-12-21: nvarchar(max), Unicode (DatabaseUpdater.cfc ensureSqlServerUnicode makes the other text columns Unicode too).
+		"sqlServer": { ormtype: "string", sqltype: "nvarchar(max)" },
 		"mySql": { ormtype: "text", sqltype: "longtext" },
 		"postgre": { ormtype: "text", sqltype: "" },
 		// 2026-12-21: sqltype clob, or Hibernate makes the column LONG, and Oracle allows only one LONG column in a table.
 		"oracle": { ormtype: "clob", sqltype: "clob" },
 		// 2026-12-21: SQLite keeps text of any length in a TEXT column.
 		"sqlite": { ormtype: "text", sqltype: "" },
-		"db2": { ormtype: "string", sqltype: "varchar(32764)" },
+		// 2026-12-21: a CLOB on Db2, as on Derby (its VARCHAR holds up to 32,672 bytes, and a row of many long ones is refused).
+		"db2": { ormtype: "clob", sqltype: "" },
 		"apacheDerby": { ormtype: "clob", sqltype: "" },
 		"sybase": { ormtype: "long", sqltype: "" }
 	};
@@ -66,7 +68,13 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 },
 		"oracleLucee": { generator: "identity", foldCase: "upper", longText: 4000 },
 		// 2026-12-21: SQLite numbers each table's rows itself (INTEGER PRIMARY KEY), and finds a name in any case, quoted or not.
-		"sqlite": { generator: "identity", foldCase: "none" }
+		"sqlite": { generator: "identity", foldCase: "none" },
+		// 2026-12-21: Apache Derby has identity columns and folds names to upper case, as Oracle does (DATE is a reserved word there
+		// too, so plain SQL writes it "DATE"). Its VARCHAR holds up to 32,672 characters; a longer text column is a CLOB.
+		"apacheDerby": { generator: "identity", foldCase: "upper", longText: 32672 },
+		// 2026-12-21: IBM Db2 (11.5 and later) the same way: identity columns, names in upper case, CLOB past 32,672. Date and
+		// Comment are not reserved there, so plain SQL names them as they are.
+		"db2": { generator: "identity", foldCase: "upper", longText: 32672 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.

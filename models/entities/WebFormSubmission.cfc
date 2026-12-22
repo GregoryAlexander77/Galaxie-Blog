@@ -7,7 +7,7 @@ component displayName="WebFormSubmission" persistent="true" table="WebFormSubmis
 	property name="Email" ormtype="string" length="255" default="";
 	property name="Name" ormtype="string" length="255" default="";
 	// Long text: the column type is set for the blog's database by DatabaseOrmTypes.cfc.
-	property name="ValuesJson" ormtype="string" sqltype="varchar(max)" default="";
+	property name="ValuesJson" ormtype="string" sqltype="nvarchar(max)" default="";
 	// received (a plain form), hidden (taken off the public list), or for an event RSVP confirmed / cancelled.
 	property name="Status" ormtype="string" length="20" default="received";
 	// A random token for links in emails (eg. an RSVP's cancel link). Empty for a plain form.

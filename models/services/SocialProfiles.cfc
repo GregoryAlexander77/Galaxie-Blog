@@ -364,7 +364,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		// Once per start, also when it fails (as Events.ensurePodTemplate: the sidebar calls this on every page).
 		variables.podTemplateChecked = true;
 		try {
-			found = queryExecute("SELECT COUNT(*) AS Found FROM ContentTemplate WHERE ContentTemplateName = :name", { name = { value = "followPod", cfsqltype = "varchar" } }).Found;
+			found = queryExecute("SELECT COUNT(*) AS FoundRows FROM ContentTemplate WHERE ContentTemplateName = :name", { name = { value = "followPod", cfsqltype = "varchar" } }).FoundRows;
 			if (val(found) eq 0) {
 				application.events.addContentTemplateRow("followPod", "The Follow pod: the blog's profiles on other sites", "includes/templates/sideBar.cfm", "includes/layers/sideBar.cfm", 2);
 				queryExecute("UPDATE ContentTemplate SET Active = :no WHERE ContentTemplateName = :name", { no = { value = 0, cfsqltype = "bit" }, name = { value = "followPod", cfsqltype = "varchar" } });

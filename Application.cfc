@@ -117,6 +117,29 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
 				}
 			}
+			// 2026-12-21: Apache Derby (10.14 and later): Hibernate's Derby 10.7 dialect, which has identity columns and BOOLEAN. Adobe
+			// ColdFusion's Hibernate quotes the reserved words (DATE) only when told to, as for Oracle.
+			if (getIniValue("databaseType") eq "apacheDerby") {
+				this.ormSettings.dialect = "org.hibernate.dialect.DerbyTenSevenDialect";
+				// Lucee's ORM writes an empty CLOB to Derby as NULL: the entities get their empty text back, as on Oracle.
+				if (structKeyExists(server, "lucee")) {
+					this.ormSettings.eventHandler = "models.OracleEmptyText";
+				}
+				if (not structKeyExists(server, "lucee")) {
+					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
+				}
+			}
+			// 2026-12-21: IBM Db2 (11.5 and later): Hibernate's Db2 9.7 dialect (identity columns; booleans are SMALLINT 1 and 0).
+			if (getIniValue("databaseType") eq "db2") {
+				this.ormSettings.dialect = "org.hibernate.dialect.DB297Dialect";
+				// Lucee's ORM leaves an empty CLOB NULL there too, as on Derby.
+				if (structKeyExists(server, "lucee")) {
+					this.ormSettings.eventHandler = "models.OracleEmptyText";
+				}
+				if (not structKeyExists(server, "lucee")) {
+					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
+				}
+			}
 			// 2026-12-21: SQLite. Hibernate has no SQLite dialect of its own: it is the public domain one by gwenn (sqlite-dialect 0.2.0,
 			// for Hibernate 5.6). Adobe ColdFusion reads it from cfusion/lib; on Lucee it must be part of the ORM extension, which the
 			// blog does itself (ensureSqliteDialectOnLucee).
@@ -795,6 +818,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			structDelete(application, "pageCollectionAliasesChecked");
 			// And the database steps a new build brings (DatabaseUpdater.cfc runSteps).
 			structDelete(application, "databaseStepsChecked");
+			// And the SQL Server text columns (DatabaseUpdater.cfc ensureSqlServerUnicode).
+			structDelete(application, "sqlServerUnicodeChecked");
 			// The error summary and the developer copy setting are kept in memory: made again after a reinit, so uploaded changes to
 			// ErrorDigest.cfc are used at once (2026-11-04), not only after the server restarts.
 			structDelete(application, "errorDigest");
@@ -1458,6 +1483,16 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "runSteps: #cfcatch.message#");
 			}
 		}
+		/* SQL Server: Unicode text columns (2026-12-21, DatabaseUpdater.cfc ensureSqlServerUnicode). Once per start or reinit: only
+		does something while a text column is still varchar, at most two minutes a start. Never stops the start. */
+		if (not structKeyExists(application, "sqlServerUnicodeChecked") and isBoolean(application.installed ?: "") and application.installed) {
+			application.sqlServerUnicodeChecked = true;
+			try {
+				application.sqlServerUnicodeResult = application.databaseUpdater.ensureSqlServerUnicode();
+			} catch (any cfcatch) {
+				cflog(file="galaxieBlogErrors", type="warning", text="ensureSqlServerUnicode: #cfcatch.message#");
+			}
+		}
 		/* A page collection with the same address as a page could not be reached: the page won and its menu link opened
 		the page (2026-12-08). Move any such collection to a free address, once per application start, like the check above.
 		Never stops the start. See PageCollections.cfc fixPageCollectionAliasClashes. */
@@ -1811,25 +1846,32 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Read from the ini file when the application doesn't know it yet (the first pages after an installation).
 		var databaseType = len(trim(application.databaseType ?: "")) ? trim(application.databaseType) : getIniValue("databaseType");
 		var isPostgre = listFindNoCase("postgre,postgres,postgresql", databaseType) gt 0;
-		application.sqlTrue = isPostgre ? "TRUE" : "1";
-		application.sqlFalse = isPostgre ? "FALSE" : "0";
+		// Apache Derby's booleans are BOOLEAN too (2026-12-21), and it names things in upper case with DATE reserved, as Oracle does.
+		var isDerby = listFindNoCase("apacheDerby,derby", databaseType) gt 0;
+		application.sqlTrue = isPostgre or isDerby ? "TRUE" : "1";
+		application.sqlFalse = isPostgre or isDerby ? "FALSE" : "0";
 		// Date and Comment are reserved words on Oracle: there the ORM's columns (and the Comment table) are "DATE" and "COMMENT",
 		// in quotes, and a query in plain SQL writes #application.sqlDate# and #application.sqlComment# for them (2026-12-21).
 		var isOracle = listFindNoCase("oracle", databaseType) gt 0;
-		application.sqlDate = isOracle ? '"DATE"' : "Date";
-		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
+		application.sqlDate = isOracle or isDerby ? '"DATE"' : "Date";
+		application.sqlComment = isOracle or isDerby ? '"COMMENT"' : "Comment";
 		// "X <> ''" is never true on Oracle, where empty text is NULL: there it is "X IS NOT NULL" (application.sqlNotBlank).
-		application.sqlNotBlank = isOracle ? "IS NOT NULL" : "<> ''";
+		// Derby too: it refuses to compare a number with '' (Enclosure.MediaId).
+		// And Db2 (2026-12-21), for the same reason.
+		var isDb2 = listFindNoCase("db2", databaseType) gt 0;
+		application.sqlNotBlank = isOracle or isDerby or isDb2 ? "IS NOT NULL" : "<> ''";
 		// The day of a timestamp, as "#application.sqlDayStart#x#application.sqlDayEnd#": CAST(x AS DATE), but TRUNC(x) on Oracle, whose DATE keeps the time,
 		// and DATE(x) on SQLite, which keeps dates as text (CAST AS DATE would make a number of it).
 		var isSqlite = listFindNoCase("sqlite", databaseType) gt 0;
 		application.sqlDayStart = isOracle ? "TRUNC(" : (isSqlite ? "DATE(" : "CAST(");
 		application.sqlDayEnd = isOracle or isSqlite ? ")" : " AS DATE)";
 		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
-		if (isOracle) {
+		// And on Apache Derby and IBM Db2 with Lucee, whose ORM writes an empty CLOB as NULL (2026-12-21).
+		var emptyTextIsNull = isOracle or ((isDerby or isDb2) and structKeyExists(server, "lucee"));
+		if (emptyTextIsNull) {
 			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");
 		}
-		application.oracleEmptyText = isOracle;
+		application.oracleEmptyText = emptyTextIsNull;
 		application.sqlBooleansFor = databaseType;
 	}
 

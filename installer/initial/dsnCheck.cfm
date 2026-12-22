@@ -24,7 +24,12 @@
 		}
 		// Does the datasource exist and connect?
 		try {
-			countQuery = queryExecute("SELECT 1 AS DsnCheck", {}, { datasource = thisDsn });
+			try {
+				countQuery = queryExecute("SELECT 1 AS DsnCheck", {}, { datasource = thisDsn });
+			} catch (any noFromError) {
+				// Apache Derby and IBM Db2 have no SELECT without a FROM (2026-12-21): they have this one-row table.
+				countQuery = queryExecute("SELECT 1 AS DsnCheck FROM SYSIBM.SYSDUMMY1", {}, { datasource = thisDsn });
+			}
 		} catch (any cfcatch) {
 			return "The datasource '#thisDsn#' could not be used: #cfcatch.message# #cfcatch.detail# Check that a datasource with exactly this name exists in the ColdFusion or Lucee administrator, and that it verifies.";
 		}

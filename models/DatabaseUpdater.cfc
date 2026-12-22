@@ -496,9 +496,20 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			arguments.createSqlByFlavor["oracle"] = oracleFromPostgre(arguments.createSqlByFlavor["postgre"]);
 			ensureOracleSequence(arguments.tableName);
 		}
+		// 2026-12-21: Apache Derby too (derbyFromPostgre).
+		if (flavorName eq "db2" and not structKeyExists(arguments.createSqlByFlavor, "db2") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
+			arguments.createSqlByFlavor["db2"] = db2FromPostgre(arguments.createSqlByFlavor["postgre"]);
+		}
+		if (flavorName eq "apacheDerby" and not structKeyExists(arguments.createSqlByFlavor, "apacheDerby") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
+			arguments.createSqlByFlavor["apacheDerby"] = derbyFromPostgre(arguments.createSqlByFlavor["postgre"]);
+		}
 		// 2026-12-21: SQLite takes it too (sqliteFromPostgre).
 		if (flavorName eq "sqlite" and not structKeyExists(arguments.createSqlByFlavor, "sqlite") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
 			arguments.createSqlByFlavor["sqlite"] = sqliteFromPostgre(arguments.createSqlByFlavor["postgre"]);
+		}
+		// 2026-12-21: SQL Server's text columns are Unicode (ensureSqlServerUnicode).
+		if (flavorName eq "sqlServer" and structKeyExists(arguments.createSqlByFlavor, "sqlServer")) {
+			arguments.createSqlByFlavor["sqlServer"] = sqlServerUnicodeTypes(arguments.createSqlByFlavor["sqlServer"]);
 		}
 		if (not len(flavorName) or not structKeyExists(arguments.createSqlByFlavor, flavorName)) {
 			addToLog("Could not create the #arguments.tableName# table - no CREATE TABLE statement is defined for this database (#application.databaseType#). Create it by hand; see the pagecollectionmemberlookup-missing-table-lucee memory for the SQL Server/MySQL versions.");
@@ -626,11 +637,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			}
 			columnType = (column.type ?: "") eq "int" ? "INT" : "VARCHAR(#int(column.length)#)";
 			switch (flavorName) {
-				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# #columnType# NULL"; break;
+				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# #sqlServerUnicodeTypes(columnType)# NULL"; break;
 				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "postgre": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "oracle": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD (#sqlName(column.name)# #replace(columnType, 'VARCHAR(', 'VARCHAR2(')# NULL)"; break;
 				case "sqlite": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
+				// Derby has no NULL constraint word: a column may be NULL unless it says NOT NULL.
+				case "apacheDerby": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD COLUMN #sqlName(column.name)# #columnType#"; break;
+				case "db2": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #db2FromPostgre(columnType)#"; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -732,6 +746,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				// SQLite doesn't hold a text column to its length (2026-12-21): nothing to do.
 				case "sqlite":
 					return;
+				case "apacheDerby":
+				case "db2":
+					current = queryExecute("SELECT 'VARCHAR' AS DATA_TYPE, 0 AS Len FROM SYSIBM.SYSDUMMY1 WHERE 1 = 0", {}, { datasource: application.dsn });
+					break;
 				default:
 					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
 					return;
@@ -899,6 +917,18 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND LOWER(name) = :indexName
 						", { indexName: { value: lCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
 						break;
+					// 2026-12-21: Apache Derby, by the index's name (in upper case, as Derby keeps it).
+					case "apacheDerby":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM SYS.SYSCONGLOMERATES WHERE ISINDEX = TRUE AND CONGLOMERATENAME = :indexName
+						", { indexName: { value: uCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
+					// 2026-12-21: IBM Db2, by the index's name in this schema (upper case).
+					case "db2":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM SYSCAT.INDEXES WHERE INDSCHEMA = CURRENT SCHEMA AND INDNAME = :indexName
+						", { indexName: { value: uCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
 					default:
 						addToLog("Index #ix.name# not added: no index statement for this database (#application.databaseType#).");
 						continue;
@@ -924,6 +954,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 						case "postgre": colList = listAppend(colList, col.name); break;
 						case "oracle": colList = listAppend(colList, sqlName(col.name)); break;
 						case "sqlite": colList = listAppend(colList, col.name); break;
+						case "apacheDerby": colList = listAppend(colList, sqlName(col.name)); break;
+						case "db2": colList = listAppend(colList, col.name); break;
 					}
 				}
 				switch (flavorName) {
@@ -932,6 +964,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					case "postgre": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
 					case "oracle": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
 					case "sqlite": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
+					case "apacheDerby": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
+					case "db2": createSql = "CREATE INDEX #ix.name# ON #ix.table# (#colList#)"; break;
 				}
 				queryExecute(createSql, {}, { datasource: application.dsn });
 				addToLog("Added the index #ix.name#.");
@@ -942,8 +976,180 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		return tablesMissing;
 	}
 
+	//****************************************************************************************
+	//	SQL Server: Unicode text columns (2026-12-21, owner)
+	//*****************************************************************************************
+	/*
+	On SQL Server Galaxie's text columns were varchar, char, text and varchar(max). With the usual Latin collation they keep
+	Western European letters only: Arabic, Chinese or Russian text turns into question marks. ensureSqlServerUnicode makes them
+	nvarchar, nchar and nvarchar(max), table by table, each table in one transaction, keeping each column's length (a varchar
+	longer than 4,000 becomes nvarchar(max)), its NULL or NOT NULL, its collation, and the indexes, defaults and statistics on it.
+	It runs on every start (Application.cfc), and only does something when a column is still varchar, so a table or column made
+	later (by ORM, or by Galaxie's own CREATE TABLE) is changed on the next start. A start spends at most secondsBudget on it;
+	what's left is done on the next start.
+
+	The datasource: Adobe ColdFusion sends text as Unicode only when its SQL Server datasource has "Enable High ASCII characters
+	and Unicode for data sources configured for non-Latin characters" checked. The Microsoft driver Lucee and BoxLang use sends
+	Unicode by default (sendStringParametersAsUnicode=true). Unicode columns are right either way: a varchar value compared with
+	an nvarchar column still uses the column's index (the slow case is the other way round, a Unicode value against a varchar
+	column, which is what Lucee did before this). Without the setting, Adobe ColdFusion still can't save non-Latin text, so
+	datasourceSendsUnicode() says how it is set, for Blog Updates and the log.
+	*/
+	public boolean function datasourceSendsUnicode() output="false" hint="Whether the SQL Server datasource sends cf_sql_varchar values as Unicode (nvarchar), as SQL Server sees the parameter." {
+		var q = queryExecute("SELECT CAST(SQL_VARIANT_PROPERTY(:p, 'BaseType') AS VARCHAR(30)) AS BaseType", { p: { value: "x", cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+		return listFindNoCase("nvarchar,nchar,ntext", trim(q.BaseType)) gt 0;
+	}
+
+	public query function getNonUnicodeColumns() output="false" hint="SQL Server: the varchar, char and text columns left in the blog's own tables." {
+		return queryExecute("
+			SELECT t.name AS TableName, s.name AS SchemaName, c.name AS ColumnName, ty.name AS TypeName, c.max_length AS MaxLength,
+				c.is_nullable AS IsNullable, c.collation_name AS CollationName, c.column_id AS ColumnId
+			FROM sys.columns c
+			JOIN sys.tables t ON t.object_id = c.object_id
+			JOIN sys.schemas s ON s.schema_id = t.schema_id
+			JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+			WHERE t.is_ms_shipped = 0 AND ty.name IN ('varchar', 'char', 'text') AND c.is_computed = 0
+			ORDER BY t.name, c.column_id", {}, { datasource: application.dsn });
+	}
+
+	public struct function ensureSqlServerUnicode(numeric secondsBudget = 120) output="false" hint="SQL Server: makes the text columns Unicode (see above). Returns { tables, columns, left, seconds, unicodeDatasource, message }." {
+		var result = { "tables": 0, "columns": 0, "left": 0, "seconds": 0, "unicodeDatasource": "", "message": "", "failed": [] };
+		var started = getTickCount();
+		var cols = "";
+		var byTable = {};
+		var order = [];
+		var key = "";
+		if (getFlavorNameForUpdater() neq "sqlServer") {
+			return result;
+		}
+		try { result.unicodeDatasource = datasourceSendsUnicode(); } catch (any cfcatch) {}
+		cols = getNonUnicodeColumns();
+		if (not cols.recordCount) {
+			return result;
+		}
+		cfloop(query = "cols") {
+			key = cols.SchemaName & "." & cols.TableName;
+			if (not structKeyExists(byTable, key)) {
+				byTable[key] = { schema: cols.SchemaName, table: cols.TableName, columns: [] };
+				arrayAppend(order, key);
+			}
+			arrayAppend(byTable[key].columns, { name: cols.ColumnName, type: cols.TypeName, maxLength: cols.MaxLength, nullable: cols.IsNullable, collation: cols.CollationName });
+		}
+		lock name="galaxieBlog.sqlServerUnicode" type="exclusive" timeout="5" throwOnTimeout="false" {
+			for (key in order) {
+				if ((getTickCount() - started) / 1000 gt arguments.secondsBudget) {
+					break;
+				}
+				try {
+					queryExecute(unicodeTableSql(byTable[key].schema, byTable[key].table, byTable[key].columns), {}, { datasource: application.dsn });
+					result.tables++;
+					result.columns += arrayLen(byTable[key].columns);
+				} catch (any cfcatch) {
+					arrayAppend(result.failed, byTable[key].table & ": " & cfcatch.message & " " & (cfcatch.detail ?: ""));
+				}
+			}
+		}
+		result.left = getNonUnicodeColumns().recordCount;
+		result.seconds = round((getTickCount() - started) / 100) / 10;
+		result.message = "Unicode text columns: #result.columns# column(s) in #result.tables# table(s) changed in #result.seconds# s" &
+			(result.left ? ", #result.left# left for the next start" : "") &
+			(arrayLen(result.failed) ? ". Not changed: " & arrayToList(result.failed, "; ") : "") &
+			(isBoolean(result.unicodeDatasource) and not result.unicodeDatasource ? ". The datasource doesn't send Unicode yet: on Adobe ColdFusion, check 'Enable High ASCII characters and Unicode' on its SQL Server datasource" : "") & ".";
+		try {
+			cflog(file = "galaxieBlog", type = arrayLen(result.failed) ? "error" : "information", text = result.message);
+		} catch (any cfcatch) {}
+		return result;
+	}
+
+	public string function sqlServerUnicodeTypes(required string sql) output="false" hint="VARCHAR and CHAR as NVARCHAR and NCHAR, and TEXT or a length over 4,000 as NVARCHAR(MAX)." {
+		var out = reReplaceNoCase(arguments.sql, "\bVARCHAR\(", "NVARCHAR(", "all");
+		out = reReplaceNoCase(out, "\bCHAR\(", "NCHAR(", "all");
+		out = reReplaceNoCase(out, "\bTEXT\b", "NVARCHAR(MAX)", "all");
+		out = reReplaceNoCase(out, "\bNVARCHAR\((4[0-9]{3}[1-9]|4[0-9]{2}[1-9][0-9]|4[0-9][1-9][0-9]{2}|4[1-9][0-9]{3}|[5-9][0-9]{3}|[0-9]{5,})\)", "NVARCHAR(MAX)", "all");
+		return out;
+	}
+
+	private string function getFlavorNameForUpdater() output="false" {
+		var path = len(application.baseProxyUrl ?: "") gt 0 ? application.baseComponentPath & ".models.DatabaseOrmTypes" : "models.DatabaseOrmTypes";
+		return createObject("component", path).getFlavorName(application.databaseType ?: "");
+	}
+
+	private string function unicodeTableSql(required string schema, required string table, required array columns) output="false" hint="One batch, in one transaction: drop what's on the columns, change them, make it again." {
+		var full = "[#arguments.schema#].[#arguments.table#]";
+		var names = [];
+		var col = "";
+		var sql = [];
+		var drops = [];
+		var makes = [];
+		var q = "";
+		var ix = "";
+		var keyCols = "";
+		var incCols = "";
+		var newType = "";
+		for (col in arguments.columns) {
+			arrayAppend(names, "'" & replace(col.name, "'", "''", "all") & "'");
+		}
+		// Indexes and key constraints on any of these columns (as a key or included column).
+		q = queryExecute("
+			SELECT DISTINCT i.index_id AS IndexId, i.name AS IndexName, i.type_desc AS TypeDesc, i.is_unique AS IsUnique, i.is_primary_key AS IsPk,
+				i.is_unique_constraint AS IsUq, i.has_filter AS HasFilter, i.filter_definition AS FilterDef
+			FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+			JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+			WHERE i.object_id = OBJECT_ID(:t) AND c.name IN (#arrayToList(names)#)", { t: arguments.schema & "." & arguments.table }, { datasource: application.dsn });
+		cfloop(query = "q") {
+			ix = queryExecute("
+				SELECT c.name AS ColumnName, ic.is_descending_key AS IsDesc, ic.is_included_column AS IsIncluded
+				FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+				WHERE ic.object_id = OBJECT_ID(:t) AND ic.index_id = :i ORDER BY ic.is_included_column, ic.key_ordinal, ic.index_column_id",
+				{ t: arguments.schema & "." & arguments.table, i: { value: q.IndexId, cfsqltype: "cf_sql_integer" } }, { datasource: application.dsn });
+			keyCols = ""; incCols = "";
+			cfloop(query = "ix") {
+				if (ix.IsIncluded) { incCols = listAppend(incCols, "[#ix.ColumnName#]"); }
+				else { keyCols = listAppend(keyCols, "[#ix.ColumnName#]" & (ix.IsDesc ? " DESC" : "")); }
+			}
+			if (q.IsPk or q.IsUq) {
+				arrayAppend(drops, "ALTER TABLE #full# DROP CONSTRAINT [#q.IndexName#];");
+				arrayAppend(makes, "ALTER TABLE #full# ADD CONSTRAINT [#q.IndexName#] #q.IsPk ? 'PRIMARY KEY' : 'UNIQUE'# #q.TypeDesc# (#keyCols#);");
+			} else {
+				arrayAppend(drops, "DROP INDEX [#q.IndexName#] ON #full#;");
+				arrayAppend(makes, "CREATE #q.IsUnique ? 'UNIQUE ' : ''##q.TypeDesc# INDEX [#q.IndexName#] ON #full# (#keyCols#)" &
+					(len(incCols) ? " INCLUDE (#incCols#)" : "") & (q.HasFilter ? " WHERE #q.FilterDef#" : "") & ";");
+			}
+		}
+		// Statistics made by hand (not the automatic ones) on these columns.
+		q = queryExecute("
+			SELECT DISTINCT st.name AS StatName FROM sys.stats st JOIN sys.stats_columns sc ON sc.object_id = st.object_id AND sc.stats_id = st.stats_id
+			JOIN sys.columns c ON c.object_id = sc.object_id AND c.column_id = sc.column_id
+			WHERE st.object_id = OBJECT_ID(:t) AND st.user_created = 1 AND c.name IN (#arrayToList(names)#)", { t: arguments.schema & "." & arguments.table }, { datasource: application.dsn });
+		cfloop(query = "q") {
+			arrayAppend(drops, "DROP STATISTICS #full#.[#q.StatName#];");
+		}
+		// Defaults on these columns.
+		q = queryExecute("
+			SELECT dc.name AS DefaultName, dc.definition AS Definition, c.name AS ColumnName FROM sys.default_constraints dc
+			JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+			WHERE dc.parent_object_id = OBJECT_ID(:t) AND c.name IN (#arrayToList(names)#)", { t: arguments.schema & "." & arguments.table }, { datasource: application.dsn });
+		cfloop(query = "q") {
+			arrayAppend(drops, "ALTER TABLE #full# DROP CONSTRAINT [#q.DefaultName#];");
+			arrayAppend(makes, "ALTER TABLE #full# ADD CONSTRAINT [#q.DefaultName#] DEFAULT #reReplace(q.Definition, "\('([^']*)'\)", "(N'\1')", "all")# FOR [#q.ColumnName#];");
+		}
+		arrayAppend(sql, "SET XACT_ABORT ON; BEGIN TRANSACTION;");
+		arrayAppend(sql, arrayToList(drops, chr(10)));
+		for (col in arguments.columns) {
+			if (col.type eq "text" or col.maxLength eq -1 or col.maxLength gt 4000) {
+				newType = "NVARCHAR(MAX)";
+			} else {
+				newType = (col.type eq "char" ? "NCHAR" : "NVARCHAR") & "(#col.maxLength#)";
+			}
+			arrayAppend(sql, "ALTER TABLE #full# ALTER COLUMN [#col.name#] #newType#" & (len(col.collation ?: "") ? " COLLATE #col.collation#" : "") & (col.nullable ? " NULL" : " NOT NULL") & ";");
+		}
+		arrayAppend(sql, arrayToList(makes, chr(10)));
+		arrayAppend(sql, "COMMIT TRANSACTION;");
+		return arrayToList(sql, chr(10));
+	}
+
 	public string function sqlName(required string name) output="false" hint="A table or column name as plain SQL writes it: Date and Comment are reserved words on Oracle, so there they are in quotes and upper case, as the ORM made them (2026-12-21). Elsewhere the name as it is." {
-		if (listFindNoCase("oracle", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
+		if (listFindNoCase("oracle,apacheDerby", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
 			return '"' & uCase(arguments.name) & '"';
 		}
 		return arguments.name;
@@ -1023,6 +1229,35 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		// Names: case-sensitive, so the DATE type stays as it is.
 		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
 		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
+		return out;
+	}
+
+	public string function derbyFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in Apache Derby's words (2026-12-21): identity columns for SERIAL, CLOB for TEXT, BLOB for BYTEA, DOUBLE for DOUBLE PRECISION, no NULL word (a column is NULL unless it says NOT NULL), and Date and Comment in quotes." {
+		var out = arguments.createSql;
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
+		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
+		out = reReplace(out, "\bDOUBLE PRECISION\b", "DOUBLE", "all");
+		out = reReplace(out, "\bNOT NULL\b", "NOT_NULL_KEEP", "all");
+		out = reReplace(out, "\bDEFAULT NULL\b", "DEFAULT_NULL_KEEP", "all");
+		out = reReplace(out, "\s+NULL\b", "", "all");
+		out = replace(out, "NOT_NULL_KEEP", "NOT NULL", "all");
+		out = replace(out, "DEFAULT_NULL_KEEP", "DEFAULT NULL", "all");
+		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
+		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
+		return out;
+	}
+
+	public string function db2FromPostgre(required string createSql) output="false" hint="A CREATE TABLE (or a column's type) written for PostgreSQL, in IBM Db2's words (2026-12-21): identity columns for SERIAL, CLOB for TEXT, BLOB for BYTEA, SMALLINT for BOOLEAN (as the ORM's true/false columns are there)." {
+		var out = arguments.createSql;
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
+		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
+		out = reReplace(out, "\bBOOLEAN\b", "SMALLINT", "all");
+		out = reReplace(out, "\bDEFAULT TRUE\b", "DEFAULT 1", "all");
+		out = reReplace(out, "\bDEFAULT FALSE\b", "DEFAULT 0", "all");
 		return out;
 	}
 

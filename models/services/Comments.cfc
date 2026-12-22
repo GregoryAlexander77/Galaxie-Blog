@@ -122,7 +122,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					LEFT OUTER JOIN Comment.CommenterRef as Commenter
 					JOIN Comment.PostRef as Post
 					WHERE 0 = 0 ");
-				if (listFindNoCase('postgre,oracle,sqlite', application.databaseType)) {
+				if (listFindNoCase('postgre,oracle,sqlite,apacheDerby,db2', application.databaseType)) {
 					writeOutput(" AND Comment.DatePosted = ");
 					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
 				} else if (application.serverProduct eq 'Lucee') {
@@ -206,7 +206,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			if (structKeyExists(arguments, "datePosted") and len(arguments.datePosted)) {
 				writeOutput(" AND Comment.DatePosted = ");
-				if (listFindNoCase('postgre,oracle,sqlite', application.databaseType) and isDate(arguments.datePosted)) {
+				if (listFindNoCase('postgre,oracle,sqlite,apacheDerby,db2', application.databaseType) and isDate(arguments.datePosted)) {
 					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
 				} else {
 					cfqueryparam(value=arguments.datePosted, cfsqltype="cf_sql_varchar", maxlength="210");
@@ -1283,18 +1283,6 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			} catch (any cfcatch) {
 			}
 			// **********************************************************************************************
-			// Email the post subscribers
-			// *************************************************************************************************
-			// Email the post subscribers when the comment was just approved (2026-11-22: not on every save of an approved comment, as the
-			// comment grid's approve does).
-			if (arguments.approved and not local.wasApproved) {
-				announce("comment.approved", { "commentId": val(CommentDbObj.getCommentId()), "postId": val(CommentDbObj.getPostRef().getPostId())});
-				// 2026-11-22: an email that can't be made or sent doesn't undo the save (this runs inside the transaction). One place for
-				// this email now (2026-12-10): emailPostSubscribers, which never stops the caller.
-				emailPostSubscribers(CommentDbObj.getCommentId());
-			}
-			// cfif arguments.approved
-			// **********************************************************************************************
 			// Remove ALL of the users comments if this is spam (note: we're not deleting, just removing for now)
 			// *************************************************************************************************
 			if (arguments.spam) {
@@ -1314,6 +1302,16 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		// Refresh the galaxie cache
 		if (arguments.approved) {
 			variables.blog.flushGalaxieCache(type='comment', postId=CommentDbObj.getPostRef().getPostId());
+		}
+		// A waiting comment was just approved in the comment window: the same as the grids' approve (2026-12-22, owner). The person a reply
+		// answers, its writer and the post's members, and the post's subscribers, once each. After the transaction, so an email can't
+		// undo the save. Not when it is marked as spam or removed in the same save: then it isn't on the post.
+		if (arguments.approved and not local.wasApproved and not arguments.spam and not arguments.remove) {
+			local.approvedId = val(CommentDbObj.getCommentId());
+			try { announce("comment.approved", { "commentId": local.approvedId, "postId": val(CommentDbObj.getPostRef().getPostId()) }); } catch (any hookError) {}
+			try { sendCommentReplyEmail(local.approvedId); } catch (any cfcatch) {}
+			tellMembersAboutComment(local.approvedId, true);
+			emailPostSubscribers(local.approvedId);
 		}
 		return serializeJson(arguments.commentId);
 	}

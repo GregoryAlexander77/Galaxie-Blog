@@ -91,13 +91,26 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 
 	private string function hqlDate(required string part hint="year, month or day", required string expression hint="An HQL date expression, or now for today's date") output="false" hint="An HQL year(), month() or day() (2026-12-21). SQLite has no such functions, and Hibernate's SQLite dialect doesn't put them into its words: there the number comes from strftime, and today's from ColdFusion (current_date isn't known to its HQL either)." {
 		var formats = { "year": "%Y", "month": "%m", "day": "%d" };
+		// Apache Derby has year(), month() and day(), but its HQL doesn't know current_date() either.
+		if (arguments.expression eq "now" and listFindNoCase("sqlite,apacheDerby", application.databaseType ?: "")) {
+			return arguments.part eq "year" ? year(now()) : (arguments.part eq "month" ? month(now()) : day(now()));
+		}
 		if ((application.databaseType ?: "") eq "sqlite") {
-			if (arguments.expression eq "now") {
-				return arguments.part eq "year" ? year(now()) : (arguments.part eq "month" ? month(now()) : day(now()));
-			}
 			return "cast(strftime('#formats[arguments.part]#', #arguments.expression#) as integer)";
 		}
 		return arguments.part & "(" & (arguments.expression eq "now" ? "current_date()" : arguments.expression) & ")";
+	}
+
+	private string function searchPostIdsSqlServer(required string searchTerms) output="false"
+			hint="SQL Server (2026-12-21): the ids of the posts whose title, body or more body has the words, as a list for IN (0 when none). The text columns are Unicode (DatabaseUpdater.cfc ensureSqlServerUnicode), and SQL Server's LIKE on Unicode text with the usual collation is about five times slower than on varchar; comparing the lower-case text by its code points (BIN2) is as fast as before, and finds the same posts (case is ignored, accents count, as with the usual collation)." {
+		var term = "%" & lCase(arguments.searchTerms) & "%";
+		var found = queryExecute("
+			SELECT PostId FROM Post
+			WHERE LOWER(Title) COLLATE Latin1_General_100_BIN2 LIKE :term
+				OR LOWER(Body) COLLATE Latin1_General_100_BIN2 LIKE :term
+				OR LOWER(MoreBody) COLLATE Latin1_General_100_BIN2 LIKE :term",
+			{ term: { value: term, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+		return found.recordCount ? valueList(found.PostId) : "0";
 	}
 
 	public array function getArchives(numeric archiveYears="0" hint="Number of years back to pull archives for. This helps limit the result set that can be returned") output="false" hint="I return a query containing all of the past months/years that have entries along with the entry count" {
@@ -1882,13 +1895,18 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					}
 					writeOutput(" ) ");
 				}
-				writeOutput(" AND ( Post.Title LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" OR Post.Body LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" OR Post.MoreBody LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" ) ");
+				if ((application.databaseType ?: "") eq "sqlServer") {
+					// SQL Server (2026-12-21): see searchPostIdsSqlServer.
+					writeOutput(" AND Post.PostId IN (#searchPostIdsSqlServer(arguments.params.searchTerms)#) ");
+				} else {
+					writeOutput(" AND ( Post.Title LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" OR Post.Body LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" OR Post.MoreBody LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" ) ");
+				}
 			}
 			if (structKeyExists(arguments.params,"byEntry")) {
 				writeOutput(" AND Post.PostId = ");

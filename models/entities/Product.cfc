@@ -7,7 +7,7 @@ component displayName="Product" persistent="true" table="Product" output="no" hi
 	// The product's short name in the placeholder that puts it in a post (data-product="...").
 	property name="Alias" ormtype="string" length="100" default="";
 	// Long text: the column type is set for the blog's database by DatabaseOrmTypes.cfc.
-	property name="Description" ormtype="string" sqltype="varchar(max)" default="";
+	property name="Description" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="ImageUrl" ormtype="string" length="500" default="";
 	// physical, digital or service
 	property name="Kind" ormtype="string" length="20" default="physical";

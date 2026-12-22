@@ -9,8 +9,8 @@ component displayName="ContentOutput" persistent="true" table="ContentOutput" ou
 	property name="ThemeRef" ormtype="int" hint="Foreign Key to the Theme.ThemeId. Like the PageRef column above, I am not joining to the Theme table it is easier to work without the join as I am also working with null values like so: WHERE ContentOutput.ThemeRef IS NULL OR ContentOutput.ThemeRef = 1";
 
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
-	property name="ContentOutputHtml" ormtype="string" sqltype="varchar(max)" column="ContentOutput" default="";
-	property name="ContentOutputMobile" ormtype="string" sqltype="varchar(max)" default="";
+	property name="ContentOutputHtml" ormtype="string" sqltype="nvarchar(max)" column="ContentOutput" default="";
+	property name="ContentOutputMobile" ormtype="string" sqltype="nvarchar(max)" default="";
 
 	property name="Active" ormtype="boolean" default="true";
 	property name="LastCached" ormtype="date";

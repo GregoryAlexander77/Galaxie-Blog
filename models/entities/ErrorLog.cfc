@@ -10,7 +10,7 @@ component displayName="ErrorLog" persistent="true" table="ErrorLog" output="no" 
 	property name="ErrorDetail" ormtype="string" default="" length="1500";
 	property name="ErrorTemplate" ormtype="string" default="" length="500" hint="This string can get quite large";
 	property name="ErrorLine" ormtype="string" default="" length="7";
-	property name="Stacktrace" ormtype="string" sqltype="varchar(max)" default="";
+	property name="Stacktrace" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="DiagnosticsSent" ormtype="boolean" default="false";
 	property name="NumErrors" ormtype="integer" default="1";
 	property name="Resolved" ormtype="boolean" default="false";

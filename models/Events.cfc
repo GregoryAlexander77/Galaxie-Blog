@@ -874,7 +874,7 @@ public void function ensurePodTemplate() output="false" hint="Makes sure the Upc
 	// retried every time turns into thousands of database errors (2,157 in three days on a live blog, 2026-10-18).
 	variables.podTemplateChecked = true;
 	try {
-		found = queryExecute("SELECT COUNT(*) AS Found FROM ContentTemplate WHERE ContentTemplateName = :name", { name = { value = "upcomingEventsPod", cfsqltype = "varchar" } }).Found;
+		found = queryExecute("SELECT COUNT(*) AS FoundRows FROM ContentTemplate WHERE ContentTemplateName = :name", { name = { value = "upcomingEventsPod", cfsqltype = "varchar" } }).FoundRows;
 		if (val(found) eq 0) {
 			addContentTemplateRow("upcomingEventsPod", "The upcoming events pod", "includes/templates/sideBar.cfm", "includes/layers/sideBar.cfm", 2);
 		}
@@ -884,9 +884,9 @@ public void function ensurePodTemplate() output="false" hint="Makes sure the Upc
 }
 
 public void function addContentTemplateRow(required string name, required string description, required string parentTemplatePath, required string templatePath, required numeric templateTypeId) output="false" hint="Adds a ContentTemplate row with plain SQL (2026-10-18). Not with entitySave: on blogs whose ContentTemplateId does not number itself (older SQL Server installs, where the installer gave every row its id), the ORM insert fails with 'Cannot insert the value NULL into column ContentTemplateId', and the failed entity stays in the ORM session. So: insert without an id first, and when the database refuses, give the row the next id." {
-	var typeFound = queryExecute("SELECT COUNT(*) AS Found FROM ContentTemplateType WHERE ContentTemplateTypeId = :id", { id = { value = arguments.templateTypeId, cfsqltype = "integer" } });
+	var typeFound = queryExecute("SELECT COUNT(*) AS FoundRows FROM ContentTemplateType WHERE ContentTemplateTypeId = :id", { id = { value = arguments.templateTypeId, cfsqltype = "integer" } });
 	var params = {
-		typeRef = { value = arguments.templateTypeId, cfsqltype = "integer", null = (typeFound.Found eq 0) },
+		typeRef = { value = arguments.templateTypeId, cfsqltype = "integer", null = (typeFound.FoundRows eq 0) },
 		parentPath = { value = arguments.parentTemplatePath, cfsqltype = "varchar" },
 		name = { value = arguments.name, cfsqltype = "varchar" },
 		description = { value = arguments.description, cfsqltype = "varchar" },

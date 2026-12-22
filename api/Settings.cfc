@@ -1132,7 +1132,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 					options.password = password;
 				}
 				try {
-					queryExecute("SELECT 1 AS ok", {}, options);
+					try { queryExecute("SELECT 1 AS ok", {}, options); } catch (any noFromError) { queryExecute("SELECT 1 AS ok FROM SYSIBM.SYSDUMMY1", {}, options); } // Derby and Db2 (2026-12-21)
 					// Which database it reached, when the driver says (cfdbinfo).
 					try {
 						if (structKeyExists(options, "username")) {

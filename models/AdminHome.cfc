@@ -586,13 +586,22 @@ private struct function buildTraffic() output="false"
 	result = { "peopleThisWeek": 0, "peopleLastWeek": 0, "botsThisWeek": 0, "days": [], "topPosts": [], "sources": sources };
 
 	// This week and last week: each visitor counted once.
-	q = queryExecute("
+	var weekSql = "
 		SELECT
 			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleThisWeek,
 			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# < :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleLastWeek,
 			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS BotsThisWeek
 		FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-		WHERE v.#application.sqlDate# >= :twoWeeksAgo",
+		WHERE v.#application.sqlDate# >= :twoWeeksAgo";
+	if ((application.databaseType ?: "") eq "apacheDerby") {
+		// Apache Derby allows one COUNT(DISTINCT) in a query (2026-12-21): three one-row queries, joined.
+		var weekFrom = "FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef WHERE v.#application.sqlDate# >= :twoWeeksAgo";
+		weekSql = "SELECT x.PeopleThisWeek, y.PeopleLastWeek, z.BotsThisWeek FROM
+			(SELECT COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleThisWeek #weekFrom#) x,
+			(SELECT COUNT(DISTINCT CASE WHEN v.#application.sqlDate# < :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleLastWeek #weekFrom#) y,
+			(SELECT COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS BotsThisWeek #weekFrom#) z";
+	}
+	q = queryExecute(weekSql,
 		{ weekAgo = { value = weekAgo, cfsqltype = "cf_sql_timestamp" }, twoWeeksAgo = { value = dateAdd("d", -14, nowTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 	result.peopleThisWeek = val(q.PeopleThisWeek);
 	result.peopleLastWeek = val(q.PeopleLastWeek);
