@@ -90,7 +90,7 @@ component displayName="Sites" extends="ApiBase" output="false" hint="The status 
 		return answer(watch().removeAgent(reReplace(arguments.id, "[^a-z0-9]", "", "all")));
 	}
 
-	remote string function queueJob(string csrfToken = "", string agentId = "", string site = "", string action = "", string tag = "") returnformat="plain" output="false" hint="check, apply or rollback. Apply and rollback need a fresh second step first ({ fresh: true } asks for it)." {
+	remote string function queueJob(string csrfToken = "", string agentId = "", string site = "", string action = "", string tag = "") returnformat="plain" output="false" hint="check, apply, rollback or promote. All but check need a fresh second step first ({ fresh: true } asks for it)." {
 		var stop = gate(arguments.csrfToken);
 		var result = {};
 		if (len(stop)) { return stop; }

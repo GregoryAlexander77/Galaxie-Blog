@@ -477,8 +477,8 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		if (structIsEmpty(found)) {
 			return { "success": false, "message": "That server's agent isn't there any more." };
 		}
-		if (not listFind("check,apply,rollback", arguments.action)) {
-			return { "success": false, "message": "A job is check, apply or rollback." };
+		if (not listFind("check,apply,rollback,promote", arguments.action)) {
+			return { "success": false, "message": "A job is check, apply, rollback or promote (promote: galaxieblog.org's own server only)." };
 		}
 		if (arguments.action neq "rollback" and not reFind("^[A-Za-z0-9._-]{1,60}$", arguments.tag)) {
 			return { "success": false, "message": "Which build? For example build-20261222c." };
@@ -505,7 +505,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 					while (arrayLen(jobs.jobs) gt 50) { arrayDeleteAt(jobs.jobs, arrayLen(jobs.jobs)); }
 					writeJobs(jobs);
 				}
-				return { "success": true, "message": "Queued: #arguments.action# #s.name# on #found.server#. Its agent picks it up within a minute." };
+				return { "success": true, "id": job.id, "message": "Queued: #arguments.action# #s.name# on #found.server#. Its agent picks it up within a minute." };
 			}
 		}
 		return { "success": false, "message": "#found.server#'s agent doesn't report a site called #arguments.site#." };

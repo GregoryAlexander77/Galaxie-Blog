@@ -194,6 +194,10 @@ Set it up on a server:
    `-AgentReleases https://updates.galaxieblog.org/releases.txt` there when the server has live blogs.
 4. Set `remote = check` for a blog, see it report in the window, run a check, then `remote = apply` when you're happy.
 
+On galaxieblog.org's own server (with `PROMOTE_FILE`), a job may also **promote** a tag that blog has run, for a blog there
+with `remote = apply`: the same as `galaxie-release promote <tag>`, and only for a signed tag. A tag that is already promoted
+counts as done. Windows agents refuse it.
+
 One blog by hand: `sites check <tag> --site NAME`, `sites apply <tag> --site NAME`, `sites rollback --site NAME`
 (Windows: `-SiteName NAME`).
 

@@ -854,7 +854,7 @@ function Invoke-Job($x, [string]$action, [string]$t) {
 		'check' { $a += @('check', $t) }
 		'apply' { $a += @('apply', $t, '-Yes') }
 		'rollback' { $a += @('rollback') }
-		default { Write-Host 'REFUSED: a job is check, apply or rollback'; return 3 }
+		default { Write-Host 'REFUSED: a job here is check, apply or rollback (promote runs only on the Linux server of galaxieblog.org)'; return 3 }
 	}
 	$a += @('-SiteName', $x.name, '-SitesConf', $SitesConf, '-Remote', $Remote, '-Signers', $Signers, '-HomeDir', $HomeDir)
 	if ($NoWeb) { $a += '-NoWeb' }

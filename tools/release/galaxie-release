@@ -614,7 +614,7 @@ run_job() {   # run_job <site> <action> <tag>: 0 done, 3 refused here, anything 
   IFS=$SEP read -r o n p u r h ow ch tk rl rm <<< "$line"
   case "$rm:$action" in
     off:*) refuse "remote jobs are off for $site (remote = off in $SITES_CONF)"; return 3;;
-    check:apply|check:rollback) refuse "remote jobs may only check $site (remote = check in $SITES_CONF)"; return 3;;
+    check:apply|check:rollback|check:promote) refuse "remote jobs may only check $site (remote = check in $SITES_CONF)"; return 3;;
   esac
   [ "$ch" = hold ] && [ "$action" != check ] && { refuse "$site is on hold (channel = hold)"; return 3; }
   case "$action" in
@@ -627,7 +627,9 @@ run_job() {   # run_job <site> <action> <tag>: 0 done, 3 refused here, anything 
       fi
       AGENT_JOB=1 bash "$0" sites apply "$tag" --site "$site" --yes < /dev/null;;
     rollback) AGENT_JOB=1 bash "$0" sites rollback --site "$site" < /dev/null;;
-    *) refuse "a job is check, apply or rollback"; return 3;;
+    promote) [ -n "$tag" ] || { refuse "promote needs a tag"; return 3; }   # galaxieblog.org: lets live blogs take a tag this blog has run
+      AGENT_JOB=1 site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" promote "$tag" < /dev/null;;
+    *) refuse "a job is check, apply, rollback or promote"; return 3;;
   esac
 }
 agent() {
@@ -772,11 +774,12 @@ case "$CMD" in
   promote)
     need_setup; need_tag; [ -n "$PROMOTE_FILE" ] || die "no PROMOTE_FILE in the settings: promote runs on galaxieblog.org only"
     c=$(fetch "$TAG") || exit 1
+    need_signed "$TAG"   # a remote promote (AGENT_JOB) only for a signed tag, like apply
     if [ $FORCE = 0 ] && ! awk -v t="$TAG" -v c="$c" '$1==t && $2==c && ($4=="apply" || $4=="adopted" || $4=="rollback") {f=1} END {exit !f}' "$STATE/history"; then
       die "this blog hasn't run $TAG yet. Apply it here first (or promote it anyway with --force)"
     fi
     [ -f "$PROMOTE_FILE" ] || printf '# Galaxie Blog releases that customer blogs may take, newest last (galaxie-release promote). <tag> <commit> <promoted, UTC>\n' > "$PROMOTE_FILE"
-    awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE" && die "$TAG is already in $PROMOTE_FILE"
+    if awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE"; then echo "Already promoted: $TAG is in $PROMOTE_FILE"; exit 0; fi   # not an error: Update my sites may promote a tag again
     echo "$TAG $c $(date -u +%FT%TZ)" >> "$PROMOTE_FILE"; chmod 644 "$PROMOTE_FILE"
     echo "promote - $(date -u +%FT%TZ) $TAG $c promoted by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "Promoted: customer blogs can take $TAG now ($PROMOTE_FILE)";;
