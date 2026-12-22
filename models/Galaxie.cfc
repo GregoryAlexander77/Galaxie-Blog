@@ -209,7 +209,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return formatPageMonthYear(createDate(yearNumber, monthNumber, 1));
 	}
 
-	public struct function getKendoLanguage(required string kendoFolder hint="The Kendo folder's address, with its last slash.") output="false" hint="Kendo's own files for the page's language, when the page isn't in the blog's main language and the blog's Kendo folder has them (Kendo Professional does; the Kendo Core that comes with Galaxie doesn't): { culture: 'fr-FR', files: [addresses] }. The calendar, the pager and the windows' buttons take their words from them." {
+	public struct function getKendoLanguage(required string kendoFolder hint="The Kendo folder's address, with its last slash.") output="false" hint="Kendo's own files for the page's language, when the page isn't in the blog's main language and the blog's Kendo folder has them (Kendo Professional does; the Kendo Core that comes with Galaxie doesn't): { culture: 'fr-FR', files: [addresses] }. getKendoTextScript() puts them to use, with Galaxie's own words over them." {
 		var result = { "culture": "", "files": [] };
 		var culture = "";
 		var cultureFile = "";
@@ -542,6 +542,68 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			& 'return String(e).replace(/\{(\w+)\}/g,function(m,x){return v[x]!=null?v[x]:m;});};</script>';
 		if (structCount(variables.pageTextScriptKept) lt 100) {
 			variables.pageTextScriptKept[pageLanguage] = script;
+		}
+		return script;
+	}
+
+	public string function getKendoTextScript() output="false" hint="A script tag that gives Kendo's calendar, pager, window buttons and lists their words (the calendar., pager., window. and list. keys) on a page in another language than the blog's main one. Empty on every other page, so a blog in one language gets nothing." {
+		var pageLanguage = getPageLanguageCode();
+		var keptAs = "kendo|" & pageLanguage;
+		var words = [];
+		var lists = { "calendar.months": 12, "calendar.monthsShort": 12, "calendar.days": 7, "calendar.daysShort": 7, "calendar.daysMin": 7 };
+		var key = "";
+		var said = "";
+		var i = 0;
+		var names = [];
+		var script = "";
+		if (not len(pageLanguage)) {
+			return "";
+		}
+		if (structKeyExists(variables, "pageTextScriptKept") and structKeyExists(variables.pageTextScriptKept, keptAs)) {
+			return variables.pageTextScriptKept[keptAs];
+		}
+		// Only the words that differ from the English: Kendo has those itself, or its own language file may have better.
+		for (key in ["calendar.months", "calendar.monthsShort", "calendar.days", "calendar.daysShort", "calendar.daysMin", "calendar.previous", "calendar.next", "pager.first", "pager.previous", "pager.next", "pager.last", "pager.morePages", "window.maximize", "window.minimize", "window.restore", "window.refresh", "window.pin", "window.unpin", "form.close", "list.noData", "list.clear", "list.remove"]) {
+			said = t(key, {}, pageLanguage);
+			if (compare(said, t(key, {}, "en")) eq 0) {
+				continue;
+			}
+			if (structKeyExists(lists, key)) {
+				names = listToArray(said);
+				// A list with a name too many or too few (the owner's wording) would name the wrong days: Kendo's own are kept.
+				if (arrayLen(names) neq lists[key]) {
+					continue;
+				}
+				for (i = 1; i lte arrayLen(names); i++) {
+					names[i] = jsText(trim(names[i]));
+				}
+				arrayAppend(words, jsText(key) & ":[" & arrayToList(names, ",") & "]");
+			} else {
+				arrayAppend(words, jsText(key) & ":" & jsText(said));
+			}
+		}
+		script = '<script>(function(w,name,first,full){function go(){var k=window.kendo,$=window.jQuery;if(!k||!k.ui){return;}'
+			// The calendar: Kendo's own culture when its file is there, else a copy of the English one, with our names.
+			& 'var c=$.extend(true,{},k.cultures[name]||k.cultures["en-US"],{name:name}),s=c.calendars.standard;s.firstDay=first;if(full){s.patterns.D=full;}'
+			& 'function names(o,p,q){if(w[q]){o[p]=w[q];}}names(s.months,"names","calendar.months");names(s.months,"namesAbbr","calendar.monthsShort");names(s.days,"names","calendar.days");names(s.days,"namesAbbr","calendar.daysShort");names(s.days,"namesShort","calendar.daysMin");'
+			& 'k.cultures[name]=c;k.culture(name);'
+			// Words Kendo has as options.
+			& 'function say(widget,o){var u=k.ui[widget],m,p;if(!u||!u.fn.options){return;}m=u.fn.options.messages=$.extend({},u.fn.options.messages);for(p in o){if(w[o[p]]){m[p]=w[o[p]];}}if(o.noData&&w[o.noData]&&typeof u.fn.options.noDataTemplate==="string"){u.fn.options.noDataTemplate=w[o.noData];}}'
+			& 'say("Pager",{first:"pager.first",previous:"pager.previous",next:"pager.next",last:"pager.last",morePages:"pager.morePages",refresh:"window.refresh"});'
+			& '$.each(["MultiSelect","DropDownList","ComboBox","AutoComplete"],function(i,n){say(n,{noData:"list.noData",clear:"list.clear",deleteTag:"list.remove"});});'
+			// Words Kendo writes into the page itself: the labels are changed each time it has drawn them.
+			& 'function after(widget,method,f){var u=k.ui[widget],old=u&&u.fn[method];if(typeof old!=="function"){return;}u.fn[method]=function(){var r=old.apply(this,arguments);try{f(this);}catch(e){}return r;};}'
+			& 'function label(box,o){for(var p in o){if(w[o[p]]){box.find(p).closest("a,button").attr("aria-label",w[o[p]]);}}}'
+			& 'var icons={".k-i-close":"form.close",".k-i-window-maximize":"window.maximize",".k-i-window-minimize":"window.minimize",".k-i-window-restore":"window.restore",".k-i-refresh":"window.refresh",".k-i-pin":"window.pin",".k-i-unpin":"window.unpin"};'
+			& '$.each(["_actions","maximize","minimize","restore","pin","unpin"],function(i,m){after("Window",m,function(x){label(x.wrapper.children(".k-window-titlebar").find(".k-window-actions"),icons);});});'
+			& 'after("Calendar","_header",function(x){label(x.element,{".k-nav-prev":"calendar.previous",".k-nav-next":"calendar.next"});});'
+			// Kendo may be deferred: then this is the first thing that runs once the page is read, before anything is made with it.
+			& '}if(window.kendo){go();}else{jQuery(go);}})({' & arrayToList(words, ",") & '},' & jsText(getLanguage().getRegionCode(pageLanguage)) & ',' & getLanguage().getFirstDay(pageLanguage) & ',' & jsText(getLanguage().getKendoFullDate(pageLanguage)) & ');</script>';
+		if (not structKeyExists(variables, "pageTextScriptKept")) {
+			variables.pageTextScriptKept = {};
+		}
+		if (structCount(variables.pageTextScriptKept) lt 100) {
+			variables.pageTextScriptKept[keptAs] = script;
 		}
 		return script;
 	}

@@ -1139,7 +1139,7 @@
 					 var pager = $("#chr(35)#pager").kendoPager({
 						dataSource: pagerDataSource,
 						messages: {
-						  display: "page {0} of {2}"
+						  display: "#encodeForJavaScript(application.blog.t('pager.pageOf', {page: '{0}', pages: '{2}'}))#"
 						},
 						change: function() {
 							onPagerChange(this.dataSource.data());//this.datasource.productName

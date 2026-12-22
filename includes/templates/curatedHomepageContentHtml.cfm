@@ -331,7 +331,7 @@ homepage, handled in index.cfm.) --->
 					var homepagePager = $("#chr(35)#pager").kendoPager({
 						dataSource: homepagePagerDataSource,
 						messages: {
-						  display: "page {0} of {2}"
+						  display: "#encodeForJavaScript(application.blog.t('pager.pageOf', {page: '{0}', pages: '{2}'}))#"
 						},
 						change: function() {
 							onHomepagePagerChange(this.dataSource.data());

@@ -310,6 +310,24 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		return code & "-" & uCase(len(trim(regions)) ? trim(listFirst(regions)) : code);
 	}
 
+	public numeric function getFirstDay(required string language) output="false" hint="The day a week starts with, as calendars in JavaScript count them: 0 is Sunday, 1 is Monday." {
+		var locale = createObject("java", "java.util.Locale").forLanguageTag(getRegionCode(arguments.language));
+		return createObject("java", "java.time.temporal.WeekFields").of(locale).getFirstDayOfWeek().getValue() mod 7;
+	}
+
+	public string function getKendoFullDate(required string language) output="false" hint="The file's own pattern for a full date, written Kendo's way (EEEE d MMMM y -> dddd d MMMM yyyy). Empty for English, which Kendo has, and for a language without one." {
+		var code = resolveLanguage(arguments.language);
+		var pattern = "";
+		if (not structKeyExists(variables.text, code)) {
+			code = listFirst(code, "-");
+		}
+		if (code eq variables.defaultLanguage or not structKeyExists(variables.text, code) or not structKeyExists(variables.text[code], "_format.date.full")) {
+			return "";
+		}
+		pattern = replace(variables.text[code]["_format.date.full"], "EEEE", "dddd");
+		return reReplace(pattern, "\by\b", "yyyy", "all");
+	}
+
 	public string function getDirection(string language = "") output="false" hint="rtl or ltr, for the page's dir attribute." {
 		var code = resolveLanguage(arguments.language);
 		var base = listFirst(code, "-");
