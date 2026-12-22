@@ -1381,17 +1381,20 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		once per application start (application.contentIndexesChecked), not on every page. */
 		if (not structKeyExists(application, "contentIndexesChecked") and isBoolean(application.installed ?: "") and application.installed) {
 			application.contentIndexesChecked = true;
-			// Oracle: the id columns of tables made since the last start number themselves too (DatabaseUpdater.cfc ensureOracleIds).
-			if (application.databaseType eq "oracle") {
-				application.databaseUpdater.ensureOracleIds();
-			}
-			try {
-				if (application.events.getSetting(0, "contentIndexes", "") neq "1") {
-					if (application.databaseUpdater.ensureContentIndexes() eq 0) {
-						application.events.setSetting(0, "contentIndexes", "1");
-					}
+			// One request at a time (2026-12-22): two first requests after a start could both get here.
+			lock name="galaxieBlog.startChecks.#variables.dsn#" type="exclusive" timeout="60" throwOnTimeout="false" {
+				// Oracle: the id columns of tables made since the last start number themselves too (DatabaseUpdater.cfc ensureOracleIds).
+				if (application.databaseType eq "oracle") {
+					application.databaseUpdater.ensureOracleIds();
 				}
-			} catch (any cfcatch) {}
+				try {
+					if (application.events.getSetting(0, "contentIndexes", "") neq "1") {
+						if (application.databaseUpdater.ensureContentIndexes() eq 0) {
+							application.events.setSetting(0, "contentIndexes", "1");
+						}
+					}
+				} catch (any cfcatch) {}
+			}
 		}
 		/* Database steps (2026-12-18, DatabaseUpdater.cfc runSteps): the database changes a build needs, from
 		installer/updates/steps/, each run once for this blog and written in the DatabaseStep table. Once per start or reinit,
@@ -1421,10 +1424,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		Never stops the start. See PageCollections.cfc fixPageCollectionAliasClashes. */
 		if (not structKeyExists(application, "pageCollectionAliasesChecked") and isBoolean(application.installed ?: "") and application.installed) {
 			application.pageCollectionAliasesChecked = true;
-			try {
-				application.blog.pageCollections.fixPageCollectionAliasClashes();
-			} catch (any cfcatch) {
-				cflog(file="galaxieBlogErrors", type="warning", text="fixPageCollectionAliasClashes: #cfcatch.message#");
+			lock name="galaxieBlog.startChecks.#variables.dsn#" type="exclusive" timeout="60" throwOnTimeout="false" {
+				try {
+					application.blog.pageCollections.fixPageCollectionAliasClashes();
+				} catch (any cfcatch) {
+					cflog(file="galaxieBlogErrors", type="warning", text="fixPageCollectionAliasClashes: #cfcatch.message#");
+				}
 			}
 		}
 		/* ****************************************************************************************

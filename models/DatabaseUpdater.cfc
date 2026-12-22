@@ -295,6 +295,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var step = "";
 		var started = 0;
 		var gotLock = false;
+		var lockName = "galaxieBlog.sqlServerUnicode." & (application.dsn ?: "");
 
 		lock name="galaxieBlog.databaseUpdate" type="exclusive" timeout="10" throwOnTimeout="false" {
 
@@ -1019,23 +1020,27 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var byTable = {};
 		var order = [];
 		var key = "";
+		var gotLock = false;
 		if (getFlavorNameForUpdater() neq "sqlServer") {
 			return result;
 		}
-		try { result.unicodeDatasource = datasourceSendsUnicode(); } catch (any cfcatch) {}
-		cols = getNonUnicodeColumns();
-		if (not cols.recordCount) {
-			return result;
-		}
-		cfloop(query = "cols") {
-			key = cols.SchemaName & "." & cols.TableName;
-			if (not structKeyExists(byTable, key)) {
-				byTable[key] = { schema: cols.SchemaName, table: cols.TableName, columns: [] };
-				arrayAppend(order, key);
+		// One at a time (2026-12-22): two first requests after a start, or two blogs on one datasource, could both start it. The
+		// second waits for the first and then reads the columns again, so it finds nothing left and does nothing.
+		lock name="#lockName#" type="exclusive" timeout="#arguments.secondsBudget + 60#" throwOnTimeout="false" {
+			gotLock = true;
+			cols = getNonUnicodeColumns();
+			if (not cols.recordCount) {
+				return result;
 			}
-			arrayAppend(byTable[key].columns, { name: cols.ColumnName, type: cols.TypeName, maxLength: cols.MaxLength, nullable: cols.IsNullable, collation: cols.CollationName });
-		}
-		lock name="galaxieBlog.sqlServerUnicode" type="exclusive" timeout="5" throwOnTimeout="false" {
+			try { result.unicodeDatasource = datasourceSendsUnicode(); } catch (any cfcatch) {}
+			cfloop(query = "cols") {
+				key = cols.SchemaName & "." & cols.TableName;
+				if (not structKeyExists(byTable, key)) {
+					byTable[key] = { schema: cols.SchemaName, table: cols.TableName, columns: [] };
+					arrayAppend(order, key);
+				}
+				arrayAppend(byTable[key].columns, { name: cols.ColumnName, type: cols.TypeName, maxLength: cols.MaxLength, nullable: cols.IsNullable, collation: cols.CollationName });
+			}
 			for (key in order) {
 				if ((getTickCount() - started) / 1000 gt arguments.secondsBudget) {
 					break;
@@ -1048,6 +1053,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					arrayAppend(result.failed, byTable[key].table & ": " & cfcatch.message & " " & (cfcatch.detail ?: ""));
 				}
 			}
+		}
+		if (not gotLock) {
+			// Another request kept it longer than the budget: it goes on there, or on the next start.
+			return result;
 		}
 		result.left = getNonUnicodeColumns().recordCount;
 		result.seconds = round((getTickCount() - started) / 100) / 10;
