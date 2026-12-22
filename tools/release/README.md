@@ -124,7 +124,31 @@ cfadminuser = admin                            # Windows: if its ColdFusion Admi
 
 For a blog that already has a release folder, such as the first blog in `/root/galaxie-release` or `C:\galaxie-release`, set
 `home` to that folder instead of the one `sites add` makes. `sites check` ends with `Every site is OK to apply` or with the
-blogs marked STOP. Each blog is still updated on its own with `apply` (applying them in order with one command comes later).
+blogs marked STOP.
+
+`galaxie-release sites apply <tag>` updates every blog in order, after one "Go?" (`--yes`, `-Yes` skips it; on Windows it
+also asks once for the ColdFusion Administrator password, for every blog). For each blog it runs the pre-checks, then
+`apply`, which still waits for approval in that blog when it has `releaseUpdater=yes`. A STOP ends the run there, and the
+blogs after it aren't touched. A blog whose post-checks fail is rolled back at once (written in its history as a rollback
+without approval, "by sites apply, after the post-checks failed") and the run stops.
+
+## After an update: reinit and the post-checks
+
+From 5.35, `apply` and `rollback` reinitialize the blog themselves: the updater writes a one-time key to
+`config/reinitKey.ini.cfm` and opens `index.cfm?reinit=1&reinitKey=<key>`. The blog takes a key written in the last 10
+minutes, once (Application.cfc `reinitKeyMatches`). A release from before 5.35 ignores it, and the updater then says to open
+`?reinit=1` by hand as before.
+
+Then the post-checks (also on their own: `galaxie-release postcheck`). Each line starts with `POSTCHECK FAIL` or `POSTCHECK WARN`:
+
+| Check | Fails when |
+| --- | --- |
+| Home page | It doesn't answer 200 in 3 seconds, or shows the "being updated" or "not available" page |
+| The newest post (from the RSS feed) and the admin sign-in page | They don't answer 200 |
+| The site around the blog (`root`) | Its front page, or a script or stylesheet it loads from the same site, doesn't answer 200 |
+| With a status token: the build | The blog reports another build than the one applied |
+| With a status token: errors | The blog has more errors in its last 24 hours than just before the update |
+| Speed | WARN only: the home page is more than 1.5 times slower than at the last post-check |
 
 ## Approval in the blog
 

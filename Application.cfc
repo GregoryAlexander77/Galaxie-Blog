@@ -707,6 +707,29 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 	}
 
+	private boolean function reinitKeyMatches(required string key)
+			hint="galaxie-release reinitializes the blog itself after an update (2026-12-22, multi-site management): it writes config/reinitKey.ini.cfm with a one-time key and opens ?reinit=1&reinitKey=<key>. Only a key of 32 or more characters, written in the last 10 minutes, works, and only once. Writing that file needs the server's own files, so the key gives nothing the updater doesn't already have; config/Application.cfc answers 404 to any request for the file." {
+		var path = getRootDirectoryPath() & "config/reinitKey.ini.cfm";
+		var saved = "";
+		try {
+			if (len(arguments.key) lt 32 or not fileExists(path)) {
+				return false;
+			}
+			if (dateDiff("n", getFileInfo(path).lastModified, now()) gt 10) {
+				fileDelete(path);
+				return false;
+			}
+			saved = trim(getProfileString(path, "default", "key"));
+			if (len(saved) lt 32 or hash(saved, "SHA-256") neq hash(arguments.key, "SHA-256")) {
+				return false;
+			}
+			fileDelete(path);
+			return true;
+		} catch (any e) {
+			return false;
+		}
+	}
+
 	private void function handleReloadRequests() {
 		var canReloadByUrl = false;
 		var error = "";
@@ -718,6 +741,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		same people the Refresh Site and Reload ORM icons are shown to. Any other admin user, or a page that tricks their
 		browser into loading the address, can't reload the site. */
 		canReloadByUrl = (structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting");
+		// 2026-12-22 (multi-site management): or with the updater's one-time key (reinitKeyMatches).
+		if (not canReloadByUrl and isDefined("URL.reinit") and isDefined("URL.reinitKey")) {
+			canReloadByUrl = reinitKeyMatches(URL.reinitKey);
+		}
 		if ((isDefined("URL.init") or isDefined("URL.reinit")) and (canReloadByUrl or variables.reinstallIni or variables.reinstallDb or not getInstalled())) {
 			// The ORM column types are set again on the next request (2026-12-09: their flag is in the server scope now, so it
 			// outlives the application; before, a reinit set them again too).

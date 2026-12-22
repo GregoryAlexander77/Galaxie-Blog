@@ -17,6 +17,8 @@
 #   galaxie-release precheck <tag>        the pre-checks only: leftovers, the site around the blog (ROOT), disk space, the blog's errors
 #   galaxie-release sites list            every blog in sites.conf (multi-site management), with its release
 #   galaxie-release sites check <tag>     the pre-checks and check on every blog in sites.conf, in order, and a summary; changes nothing
+#   galaxie-release sites apply <tag>     apply on every blog in order; stops at the first problem, rolls back a blog whose post-checks fail
+#   galaxie-release postcheck             the post-checks only (apply runs them): home page, newest post, admin, the site around it, status
 #   galaxie-release sites add <name> <folder> <address> [root folder]   adds a blog to sites.conf (and sets up its release folder)
 #
 # Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
@@ -254,7 +256,7 @@ quick_off() {   # a quick-mode approval is good once: take releaseApprovalRelaxe
 }
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
   local what=$1 ft=$2 tt=$3 tc=$4 id until ans who
-  if [ $APPROVAL = 0 ]; then SKIPPED="${SUDO_USER:-$(id -un)}"; echo "approval: not asked (--no-approval, by $SKIPPED; written to the history and $STATE/no-approval.log)"; echo "$(date -u +%FT%TZ) $what $ft -> $tt by $SKIPPED" >> "$STATE/no-approval.log"; return 0; fi
+  if [ $APPROVAL = 0 ]; then SKIPPED="${AUTO_REASON:-${SUDO_USER:-$(id -un)}}"; echo "approval: not asked (--no-approval, by $SKIPPED; written to the history and $STATE/no-approval.log)"; echo "$(date -u +%FT%TZ) $what $ft -> $tt by $SKIPPED" >> "$STATE/no-approval.log"; return 0; fi
   if [ ! -f "$SITE/models/services/ReleaseApproval.cfc" ]; then echo "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return 0; fi
   if ! approval_on; then echo "approval: not switched on in this blog (releaseUpdater=yes in config/galaxie.ini.cfm), so it isn't asked"; return 0; fi
   if [ -f "$REQ" ] && [ ! "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$(ini_get "$REQ" until)" ]; then die "another update is already waiting for approval (until $(ini_get "$REQ" until)); answer or stop that one first"; fi
@@ -313,6 +315,7 @@ go() {   # go <from tag> <to tag> <what>
   else
     if [ $YES = 0 ] && ! asks_blog; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
     approve "$why" "$ft" "$tt" "$tc"
+    errors_before   # the blog's error count now (with a status token), for the post-checks
     mkdir -p "$BACKUPS"; BACKUP="$BACKUPS/before-$tt-$(date +%Y%m%d-%H%M%S).tgz"
     local keep=(); for p in "${PLAN_W[@]}" "${PLAN_D[@]}"; do [ -f "$SITE/$p" ] && keep+=("$p"); done
     printf '%s\n' "${PLAN_W[@]}" > "$BACKUP.written.txt"
@@ -325,8 +328,12 @@ go() {   # go <from tag> <to tag> <what>
   echo "$tt $tc" > "$STATE/current"
   stamp "$tt"
   leftovers "$tc"
-  if [ $WEB = 1 ]; then clearcache; smoke; fi
-  echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
+  REINIT=0
+  if [ $WEB = 1 ]; then
+    clearcache; reinit_blog; smoke
+    postcheck "$tt" || echo "The post-checks failed: look at the lines above, or go back with  galaxie-release rollback"
+  fi
+  [ "$REINIT" = 1 ] && echo "The blog is at $tt." || echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
 }
 
 # ---------- multi-site management (2026-12-22, step 3): every Galaxie blog on this server, listed in sites.conf
@@ -358,7 +365,7 @@ sites_read() {   # prints "order name path url root home owner channel token rel
 site_env() {   # runs this script for one site:  site_env <path> <url> <home> <owner> <root> <token> <releases> <command> [args]
   local p=$1 u=$2 h=$3 ow=$4 r=$5 tk=$6 rl=$7; shift 7
   local o=(); [ $WEB = 0 ] && o+=(--no-web)
-  env SITE="$p" URL="$u" HOME_DIR="$h" OWNER="${ow:-$OWNER}" ROOT="$r" STATUS_TOKEN="$tk" CHANNEL="$rl" SITES_CONF="$SITES_CONF" bash "$0" "$@" "${o[@]}"
+  env SITE="$p" URL="$u" HOME_DIR="$h" OWNER="${ow:-$OWNER}" ROOT="$r" STATUS_TOKEN="$tk" CHANNEL="$rl" SITES_CONF="$SITES_CONF" AUTO_REASON="${AUTO_REASON:-}" bash "$0" "$@" "${o[@]}"
 }
 
 # ---------- pre-checks (2026-12-22): what broke savewoodcreek.org on 2026-12-20, found before anything is written. ROOT is the site
@@ -418,6 +425,117 @@ precheck() {   # precheck <tag>
   [ $stops -eq 0 ]
 }
 
+# ---------- after an update (2026-12-22, multi-site management): the blog reinitializes itself, then the post-checks
+reinit_blog() {   # opens ?reinit=1 with a one-time key the blog reads from config/reinitKey.ini.cfm (Application.cfc reinitKeyMatches)
+  local key f="$SITE/config/reinitKey.ini.cfm"
+  REINIT=0
+  key=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  if ! printf ';<cfabort>\n[default]\nkey=%s\n' "$key" > "$f" 2>/dev/null; then echo "reinit: couldn't write $f. Sign in and open ${URL%/}/index.cfm?reinit=1 once."; return 0; fi
+  chown "$OWNER:" "$f" 2>/dev/null; chmod 644 "$f"
+  curl -s -o /dev/null -L --max-time 300 "${URL%/}/index.cfm?reinit=1&reinitKey=$key"
+  if [ -f "$f" ]; then rm -f "$f"; REINIT=0; echo "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open ${URL%/}/index.cfm?reinit=1 once."
+  else REINIT=1; echo "reinit: done"; fi
+}
+status_json() { [ -n "${STATUS_TOKEN:-}" ] && curl -fsS -m 30 -H "Authorization: Bearer $STATUS_TOKEN" "${URL%/}/api/v1/index.cfm/status" 2>/dev/null; }
+json_num() { sed -nE "s/.*\"$1\":[[:space:]]*([0-9]+).*/\1/p" <<< "$2" | head -1; }
+json_str() { sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" <<< "$2" | head -1; }
+errors_before() { local js; js=$(status_json) && json_num last24Hours "$js" > "$STATE/errors-before" || rm -f "$STATE/errors-before"; }
+fetch_url() {   # fetch_url <address>: sets code and secs, and leaves the page in the file $PAGE
+  local out; PAGE=$(mktemp)
+  out=$(curl -s -o "$PAGE" -w '%{http_code} %{time_total}' -L --max-time 60 "$1" 2>/dev/null) || out="000 60"
+  code=${out%% *}; secs=${out#* }
+}
+postcheck() {   # postcheck <tag>: the blog really works after an update. Prints POSTCHECK lines; exit 1 on a FAIL
+  local tag=$1 fails=0 warns=0 r code secs ms last post root host refs ref n js b before
+  pfail() { echo "POSTCHECK FAIL: $*"; fails=$((fails+1)); }
+  pwarn() { echo "POSTCHECK WARN: $*"; warns=$((warns+1)); }
+  fetch_url "${URL%/}/"; rm -f "$PAGE"   # the first page after a reinit builds the caches: not timed
+  fetch_url "${URL%/}/"
+  ms=$(awk -v s="$secs" 'BEGIN { printf "%d", s * 1000 }')
+  if [ "$code" != 200 ]; then pfail "the home page answers $code"
+  elif grep -qiE 'This site is being updated|This site is not available right now' "$PAGE"; then pfail "the home page shows the being updated or not available page"
+  else
+    [ "$ms" -gt 3000 ] && pfail "the home page took $ms ms (more than 3 seconds)" || echo "POSTCHECK ok: home page $ms ms"
+    last=$(cat "$STATE/home-ms" 2>/dev/null)
+    [ -n "$last" ] && [ "$ms" -gt $((last * 3 / 2)) ] && [ "$ms" -gt 300 ] && pwarn "the home page took $ms ms, more than 1.5 times the last post-check's $last ms"
+    echo "$ms" > "$STATE/home-ms"
+  fi
+  rm -f "$PAGE"
+  fetch_url "${URL%/}/rss.cfm"
+  if [ "$code" != 200 ]; then pfail "the RSS feed answers $code"
+  else
+    post=$(tr -d '\r\n' < "$PAGE" | grep -oE '<item>.*' | grep -oE '<link>[^<]+</link>' | head -1 | sed -E 's#</?link>##g')
+    rm -f "$PAGE"
+    if [ -n "$post" ]; then fetch_url "$post"; rm -f "$PAGE"
+      [ "$code" = 200 ] && echo "POSTCHECK ok: the newest post answers 200" || pfail "the newest post ($post) answers $code"
+    fi
+  fi
+  rm -f "$PAGE" 2>/dev/null
+  fetch_url "${URL%/}/admin/"; rm -f "$PAGE"
+  [ "$code" = 200 ] && echo "POSTCHECK ok: the admin sign-in page answers 200" || pfail "the admin sign-in page answers $code"
+  # The site around the blog: its front page, and every script and stylesheet it loads from the same site
+  if [ -n "${ROOT:-}" ] && [ "${ROOT%/}" != "${SITE%/}" ]; then
+    case "$SITE/" in "${ROOT%/}"/*) r=${SITE#"${ROOT%/}"/}; r=${r%/}; root=${URL%/}; root=${root%/"$r"};; *) root="";; esac
+    if [ -n "$root" ]; then
+      host=$(sed -E 's#^(https?://[^/]+).*#\1#' <<< "$root")
+      fetch_url "$root/"
+      if [ "$code" != 200 ]; then pfail "the site's front page ($root/) answers $code"; rm -f "$PAGE"
+      else
+        refs=$({ grep -oiE '<script[^>]+src=["'"'"'][^"'"'"']+' "$PAGE"; grep -oiE '<link[^>]*rel=["'"'"']?stylesheet[^>]*>' "$PAGE" | grep -oiE 'href=["'"'"'][^"'"'"']+'; } | sed -E 's#.*(src|href)=["'"'"']##I' | sort -u | head -60)
+        rm -f "$PAGE"; n=0
+        for ref in $refs; do
+          case "$ref" in //*) ref="${host%%:*}:$ref";; /*) ref="$host$ref";; http*) ;; *) ref="$root/$ref";; esac
+          case "$ref" in "$host"/*) ;; *) continue;; esac   # another site's file: not ours to check
+          fetch_url "$ref"; rm -f "$PAGE"; n=$((n+1))
+          [ "$code" = 200 ] || pfail "the site's front page loads ${ref#"$host"}, which answers $code"
+        done
+        echo "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)"
+      fi
+    fi
+  fi
+  # The blog's own report: the new build, and no new errors
+  if [ -n "${STATUS_TOKEN:-}" ]; then
+    if js=$(status_json); then
+      b=$(json_str package "$js")
+      if [[ "$tag" =~ ^build- ]] && [ "$b" != "$tag" ]; then pfail "the blog reports build ${b:-none}, not $tag"; else echo "POSTCHECK ok: the blog reports ${b:-its build}"; fi
+      n=$(json_num last24Hours "$js"); before=$(cat "$STATE/errors-before" 2>/dev/null)
+      if [ -n "$n" ] && [ -n "$before" ] && [ "$n" -gt "$before" ]; then pfail "$((n - before)) new error(s) since the update: $(json_str message "$js" | head -c 200)"; fi
+    else pfail "the blog's status (${URL%/}/api/v1/index.cfm/status) doesn't answer"; fi
+  fi
+  echo "POSTCHECK: fails $fails, warnings $warns"
+  [ $fails -eq 0 ]
+}
+
+sites_apply() {   # sites_apply <tag>: every blog in order; stops at the first problem, and rolls back a blog whose post-checks fail
+  local o n p u r h ow ch tk rl out res summary=() names=() rc
+  while IFS=$SEP read -r o n p u r h ow ch tk rl; do [ "$ch" = hold ] || names+=("$n"); done < <(sites_read)
+  [ ${#names[@]} -gt 0 ] || die "every blog in $SITES_CONF is on hold"
+  echo "sites apply $1, in this order: ${names[*]}"
+  echo "Each blog still asks for approval in its admin when it has releaseUpdater=yes. A blog whose post-checks fail is rolled back"
+  echo "at once and the run stops there. Leftover Application files are moved to that blog's backups."
+  if [ $YES = 0 ]; then read -r -p "Go? [y/N] " ok; [ "$ok" = y ] || die "nothing was changed"; fi
+  while IFS=$SEP read -r o n p u r h ow ch tk rl; do
+    echo; echo "==== $n ($u)"
+    if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
+    out=$(mktemp)
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" < /dev/null 2>&1 | tee "$out"
+    if grep -q '^PRECHECK STOP' "$out"; then summary+=("$n: STOP before the update (pre-checks); nothing changed"); rm -f "$out"; break; fi
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" apply "$1" --yes < /dev/null 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}
+    if [ "$rc" != 0 ] || grep -q '^STOP' "$out"; then summary+=("$n: STOP, not updated: $(grep -m1 '^STOP' "$out" | cut -c7-)"); rm -f "$out"; break; fi
+    if grep -q '^POSTCHECK FAIL' "$out"; then
+      echo "The post-checks failed: rolling $n back"
+      AUTO_REASON="sites apply, after the post-checks failed" site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" rollback --yes --no-approval < /dev/null 2>&1
+      summary+=("$n: FAILED the post-checks and was rolled back ($(grep -c '^POSTCHECK FAIL' "$out") failure(s))"); rm -f "$out"; break
+    fi
+    grep -q '^Already at' "$out" && res="already at $1" || res="updated to $1"
+    summary+=("$n: $res$(grep -q '^POSTCHECK WARN' "$out" && echo ", with $(grep -c '^POSTCHECK WARN' "$out") warning(s)")"); rm -f "$out"
+  done < <(sites_read)
+  echo; echo "==== Summary for $1"; printf '  %s\n' "${summary[@]}"
+  local done_n=${#summary[@]} all=$(sites_read | wc -l)
+  if [ "$done_n" -lt "$all" ]; then echo "Stopped: the blogs after it weren't touched."; return 1; fi
+  echo "Every blog is done."
+}
+
 sites_list() {
   local o n p u r h ow ch tk rl cur
   printf '%-5s %-18s %-7s %-22s %s\n' order site channel release address
@@ -433,8 +551,8 @@ sites_check() {   # sites_check <tag>: the pre-checks and check on every site, i
     echo; echo "==== $n ($u)"
     if [ "$ch" = hold ]; then echo "on hold (channel = hold): skipped"; summary+=("$n: on hold, skipped"); continue; fi
     out=$(mktemp)
-    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" 2>&1 | tee "$out"
-    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" 2>&1 | tee -a "$out"
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" precheck "$1" < /dev/null 2>&1 | tee "$out"
+    site_env "$p" "$u" "$h" "$ow" "$r" "$tk" "$rl" check "$1" < /dev/null 2>&1 | tee -a "$out"
     if grep -qE '^(STOP|PRECHECK STOP)' "$out"; then res="STOP ($(grep -cE '^(STOP|PRECHECK STOP)' "$out"))"; worst=1
     elif grep -q '^PRECHECK WARN' "$out"; then res="OK, with $(grep -c '^PRECHECK WARN' "$out") warning(s)"
     else res=OK; fi
@@ -510,13 +628,15 @@ case "$CMD" in
     [ -f "$STATE/history" ] && { echo "History (newest last):"; tail -n 10 "$STATE/history" | sed 's/^/  /'; };;
   clear) clearcache;;
   precheck) need_setup; need_tag; resolve_latest; precheck "$TAG";;
+  postcheck) need_setup; cur=$(current); postcheck "${TAG:-$cur}";;
   sites)
     case "$TAG" in
       list) need_sites; sites_list;;
+      apply) need_sites; [ -n "${ARGS[2]:-}" ] || die "which release? for example: galaxie-release sites apply build-20261222b"; TAG=${ARGS[2]}; sites_apply "$TAG";;
       check) need_sites; [ -n "${ARGS[2]:-}" ] || die "which release? for example: galaxie-release sites check build-20261222b"; TAG=${ARGS[2]}; sites_check "$TAG";;
       add) [ -n "${ARGS[4]:-}" ] || die "galaxie-release sites add <name> <the blog's folder> <its address> [the site's root folder]"
         sites_add "${ARGS[2]}" "${ARGS[3]}" "${ARGS[4]}" "${ARGS[5]:-}";;
-      *) die "galaxie-release sites list | sites check <tag> | sites add <name> <folder> <address> [root]";;
+      *) die "galaxie-release sites list | sites check <tag> | sites apply <tag> | sites add <name> <folder> <address> [root]";;
     esac;;
   latest)
     [ -n "$CHANNEL" ] || die "no CHANNEL (release list) in the settings: this blog may take any tag"
@@ -552,5 +672,5 @@ case "$CMD" in
     cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
     echo "quick - $(date -u +%FT%TZ) quick mode on until $until UTC by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
-  *) sed -n '2,40p' "$0";;
+  *) sed -n '2,42p' "$0";;
 esac
