@@ -116,7 +116,8 @@ component displayName="Translations" output="false" hint="Translated posts and p
 				name: left(trim(language.name ?: ""), 60),
 				direction: (language.direction ?: "") eq "rtl" ? "rtl" : "ltr",
 				isMain: isBoolean(language.isMain ?: "") and language.isMain,
-				active: not isBoolean(language.active ?: "") or language.active
+				// Not language.active ?: "": on Adobe ColdFusion ?: takes false for missing, and a hidden language was shown.
+				active: not structKeyExists(language, "active") or not isBoolean(language.active) or language.active
 			};
 			if (not reFind(variables.codePattern, entry.code)) {
 				throw(message="'#entry.code#' isn't a language code. Use a code such as fr, de or pt-BR.");

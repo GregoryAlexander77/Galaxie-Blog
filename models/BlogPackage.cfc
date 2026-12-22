@@ -807,7 +807,7 @@ private void function finishImport(required struct state, struct pkg=structNew()
 				if (listFirst(lCase(language.code), "-") eq listFirst(mainCode, "-") and (language.isMain ?: false)) {
 					continue;
 				}
-				arrayAppend(list, { code: language.code, locale: language.locale ?: "", name: language.name ?: language.code, direction: language.direction ?: "ltr", isMain: false, active: isBoolean(language.active ?: "") ? language.active : true });
+				arrayAppend(list, { code: language.code, locale: language.locale ?: "", name: language.name ?: language.code, direction: language.direction ?: "ltr", isMain: false, active: not structKeyExists(language, "active") or not isBoolean(language.active) or language.active });
 				have[lCase(language.code)] = true;
 				added++;
 			}
