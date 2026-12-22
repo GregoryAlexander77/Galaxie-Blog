@@ -2198,8 +2198,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			PostDbObj.setUserRef(UserDbObj);
 			PostDbObj.setThemeRef(arguments.themeId);
 			PostDbObj.setPostAlias(variables.blog.fitAlias(postAlias));
-			// Apostrophe's can't be in the title
-			PostDbObj.setTitle(replaceNoCase(arguments.title,"'","","all"));
+			// Apostrophe's can't be in the title. A translation keeps them as the typographic one (5.35): French and Italian titles
+			// need theirs (L'hiver became Lhiver).
+			PostDbObj.setTitle(replace(arguments.title, "'", len(PostDbObj.getLanguage() ?: "") ? chr(8217) : "", "all"));
 			PostDbObj.setDescription(arguments.description);
 			if (len(arguments.postHeader)) {
 				PostDbObj.setPostHeader(arguments.postHeader);

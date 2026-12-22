@@ -52,7 +52,7 @@ $(function () {
 	var rows = <cfoutput>#serializeJson(lwRows)#</cfoutput>;
 	var shipped = <cfoutput>#serializeJson(lwShippedJson)#</cfoutput>;
 	var body = $("#languagesRows"), status = $("#languagesStatus");
-	function esc(text) { return $("<div>").text(text == null ? "" : String(text)).html(); }
+	function esc(text) { return $("<div>").text(text == null ? "" : String(text)).html().replace(/"/g, "&quot;"); }
 	function coverageOf(code) {
 		for (var i = 0; i < shipped.length; i++) {
 			if (shipped[i].code.toLowerCase() === String(code).toLowerCase() || shipped[i].code.toLowerCase() === String(code).toLowerCase().split("-")[0]) { return shipped[i].coverage; }
