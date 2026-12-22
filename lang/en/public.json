@@ -208,5 +208,22 @@
 	"media.mapPreview": "Map preview",
 	"subscribe.requestReceived": "We have received your request. Please keep an eye on your email; we will send you a link to confirm your subscription.",
 	"subscribe.already": "You're already subscribed.",
-	"subscribe.checkEmail": "Please check your email address."
+	"subscribe.checkEmail": "Please check your email address.",
+	"post.reactions": "Reactions",
+	"post.commentButton": "Comment",
+	"nav.home": "Home",
+	"header.logo": "Header Logo",
+	"subscribe.podText": "Enter your email address to subscribe to this blog.",
+	"share.copyLink": "Copy the link",
+	"share.moreWays": "More ways to share",
+	"share.byEmail": "Share by email",
+	"share.on": "Share on {network}",
+	"cards.allBlogs": "All Blogs",
+	"cards.featuredCollections": "Featured Collections",
+	"cards.pages": "Pages",
+	"cards.categoryPosts": "{category} related posts",
+	"cards.postsBy": "Posts by {name}",
+	"cards.postsOn": "Posts made on {date}",
+	"form.optional": "Optional",
+	"search.category": "Category:"
 }

@@ -673,7 +673,7 @@ This section has been completely redesigned by Gregory --->
 			<td align="left">
 				<!---Note: URL is HTML5 validated if the type is URL.--->
 				<input type="url" id="commenterWebSite" name="commenterWebSite" value="#commenterWebsite#" class="k-textbox" style="width: <cfoutput>#textInputWidth#</cfoutput>;" />
-				<div class="k-form-hint">Optional</div>
+				<div class="k-form-hint"><cfoutput>#application.blog.t("form.optional")#</cfoutput></div>
 			</td>
 		</tr>
 	</cfif><!---<cfif URL.uiElement neq 'subscribe'>--->

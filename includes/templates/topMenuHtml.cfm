@@ -140,7 +140,7 @@
 						}
 					</cfscript>
 					</cfsilent>
-					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#"#phoneLogoAttrs# style="padding-left: #logoPaddingLeft#px; max-height: #logoMobileWidth#px; width: auto;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
+					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#"#phoneLogoAttrs# style="padding-left: #logoPaddingLeft#px; max-height: #logoMobileWidth#px; width: auto;" align="left" valign="center" alt="#encodeForHtmlAttribute(application.blog.t("header.logo"))#" /></a></cfoutput></cfif>
 				</td>
 				<td id="blogNameContainer">
 					<!-- The blog name may not always be displayed. The blog name maybe in the logo for example. -->
@@ -178,7 +178,7 @@
 				<!-- Give sufficient room for a logo. This row will bleed into the next row (rowspan="2") -->
 				<td id="logo" name="logo"  valign="middle" rowspan="2" data-spans-menu="true">
 					<!--- Link the logo to the parent site if it exists, otherwise, link to the blog. No logo picture: see the mobile header above. --->
-					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
+					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="#encodeForHtmlAttribute(application.blog.t("header.logo"))#" /></a></cfoutput></cfif>
 				</td>
 				<td id="blogNameContainer">
 					<!-- The blog name may not always be displayed. The blog name maybe in the logo for example. -->

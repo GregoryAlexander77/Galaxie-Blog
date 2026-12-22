@@ -48,7 +48,7 @@
 	}
 	// An address that isn't anything (index.cfm, 2026-12-10): status 404, never indexed.
 	if (structKeyExists(request, "galaxieNotFound") and request.galaxieNotFound) {
-		titleMetaTagValue = "Page not found";
+		titleMetaTagValue = application.blog.t("notFound.heading");
 		noIndex = true;
 	}
 	// The home page's own search title and description (Blog Options, Search and Analytics; models/HomeSeo.cfc, 2026-12-10).

@@ -91,9 +91,9 @@ homepage, handled in index.cfm.) --->
 	<cfif arrayLen(featuredPagesItems)>
 		<cfscript>
 			featuredPagesRowCount = ceiling(arrayLen(featuredPagesItems) / homepageNumColumns);
-			cardGridHeading = "Featured Pages";
+			cardGridHeading = application.blog.t("pods.featuredPages");
 			cardGridItems = featuredPagesItems;
-			cardGridButtonText = "Read More...";
+			cardGridButtonText = application.blog.t("cards.readMore");
 			cardGridFooterLink = "";
 		</cfscript>
 		<cfinclude template="cardGridSection.cfm">
@@ -125,9 +125,9 @@ homepage, handled in index.cfm.) --->
 	<cfif arrayLen(featuredCollectionsItems)>
 		<cfscript>
 			featuredCollectionsRowCount = ceiling(arrayLen(featuredCollectionsItems) / homepageNumColumns);
-			cardGridHeading = "Featured Collections";
+			cardGridHeading = application.blog.t("cards.featuredCollections");
 			cardGridItems = featuredCollectionsItems;
-			cardGridButtonText = "View Collection...";
+			cardGridButtonText = application.blog.t("cards.viewCollection");
 			cardGridFooterLink = "";
 		</cfscript>
 		<cfinclude template="cardGridSection.cfm">
@@ -272,9 +272,9 @@ homepage, handled in index.cfm.) --->
 		case) and the production site's convention - not "Recent Posts", now that this section paginates like a real
 		listing instead of being a fixed-size teaser. --->
 		<cfscript>
-			cardGridHeading = "All Blogs";
+			cardGridHeading = application.blog.t("cards.allBlogs");
 			cardGridItems = blogPostItems;
-			cardGridButtonText = "Read More...";
+			cardGridButtonText = application.blog.t("cards.readMore");
 			// No more "View All Posts" text link - real pagination (below) replaces it now that this section is a
 			// genuine paginated view, not just a fixed-size teaser.
 			cardGridFooterLink = "";

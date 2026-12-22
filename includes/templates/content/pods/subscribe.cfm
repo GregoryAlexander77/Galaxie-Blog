@@ -71,7 +71,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 						});//..document.ready
 					</script>
 					<cfoutput>
-					Enter your email address to subscribe to this blog.
+					#application.blog.t("subscribe.podText")#
 					<form id="#subscribeFormId#Form" name="#subscribeFormId#Form" action="#chr(35)#" method="post" data-role="validator">
 						<!--- Note that this forms type is 'email'. This is an HTML5 attribute and it will automatically be validated. --->
 						<input type="email" id="#subscribeFormId#" name="#subscribeFormId#" value="" class="k-textbox" data-member-fill="email" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.enterEmailAddress"))#</cfoutput>" required validationMessage="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.emailRequired"))#</cfoutput>" data-email-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.emailInvalid"))#</cfoutput>" />

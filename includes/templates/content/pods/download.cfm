@@ -44,7 +44,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 		<tr class="k-content">
 			<td align="left">
 			<button type="button" class="k-button k-primary" style="#kendoButtonStyle#" onClick="createAboutWindow(3);">
-				Download
+				#application.blog.t("menu.download")#
 			</button>
 			</td>
 		</tr>	

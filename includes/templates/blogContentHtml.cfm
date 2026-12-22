@@ -117,31 +117,30 @@
 					// blogContentHtml.cfm's rendering with the real "All Blogs" main listing (pageTypeId 1), but that
 					// generic label is wrong here since this is a curated, ad-hoc set of Pages, not the blog itself. Same
 					// name as the sidebar pod showing this same set (includes/templates/content/pods/homepagePages.cfm).
-					condensedCardViewLabel = "Featured Pages";
+					condensedCardViewLabel = application.blog.t("pods.featuredPages");
 				} else if (pageTypeId eq 20) {
 					// A Page Collection's own page (eg. /docs-writing-and-editing-posts) also renders here, and fell through to
 					// getPageMode() eq 'blog' below - so its member pages were headed "All Blogs". Use the collection's own title.
 					labelCollection = entityLoadByPK("PageCollection", homepageCollectionId);
-					condensedCardViewLabel = isObject(labelCollection) ? labelCollection.getTitle() : "Pages";
+					condensedCardViewLabel = isObject(labelCollection) ? labelCollection.getTitle() : application.blog.t("cards.pages");
 				} else if (getPageMode() eq 'category') {
 					// Get the category name and desc.
 					getCategory = application.blog.categories.getCategory(categoryId=URL.categoryId);
-					condensedCardViewLabel = getCategory[1]["Category"] & " related posts";
+					condensedCardViewLabel = application.blog.t("cards.categoryPosts", { category: getCategory[1]["Category"] });
 				} else if (getPageMode() eq 'postedBy') {
-					condensedCardViewLabel = "Posts by " & replace(URL.authorName, "_", " ", "all");
+					condensedCardViewLabel = application.blog.t("cards.postsBy", { name: replace(URL.authorName, "_", " ", "all") });
 				} else if (getPageMode() eq 'day' or getPageMode() eq 'month' or getPageMode() eq 'year') {
-					if (structKeyExists(URL, "month")) {
-						condensedCardViewLabel = monthAsString(URL.month);
+					// The date in the page's language: a day, a month or a year, as much as the address gives.
+					if (structKeyExists(URL, "year") and structKeyExists(URL, "month") and structKeyExists(URL, "day") and isValid("integer", URL.year) and isValid("integer", URL.month) and isValid("integer", URL.day) and URL.month gte 1 and URL.month lte 12 and URL.day gte 1 and URL.day lte daysInMonth(createDate(URL.year, URL.month, 1))) {
+						condensedCardViewLabel = application.blog.formatPageDate(createDate(URL.year, URL.month, URL.day), "long");
+					} else if (structKeyExists(URL, "year") and structKeyExists(URL, "month") and isValid("integer", URL.year) and isValid("integer", URL.month) and URL.month gte 1 and URL.month lte 12) {
+						condensedCardViewLabel = application.blog.formatPageMonthYear(createDate(URL.year, URL.month, 1));
+					} else {
+						condensedCardViewLabel = structKeyExists(URL, "year") ? URL.year : "";
 					}
-					if (structKeyExists(URL, "day")) {
-						condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.day;
-					}
-					if (structKeyExists(URL, "year")) {
-						condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.year;
-					}
-					condensedCardViewLabel = "Posts made on " & condensedCardViewLabel;
+					condensedCardViewLabel = application.blog.t("cards.postsOn", { date: condensedCardViewLabel });
 				} else if (getPageMode() eq 'blog') {
-					condensedCardViewLabel = "All Blogs";
+					condensedCardViewLabel = application.blog.t("cards.allBlogs");
 				} else {
 					condensedCardViewLabel = "";
 				}
@@ -165,7 +164,7 @@
 				<div class="k-content" style="padding:5px; width: 100%;">
 				<nav>
 					<ol class="cd-breadcrumb triangle">
-						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="Home"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
+						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
 						<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>" aria-label="Blog">Blog</a></li>
 						<li class="current"><a href="<cfoutput>#application.blog.makeCollectionLink(homepageCollectionId)#</cfoutput>" class="k-content"><cfoutput>#breadcrumbCollection.getTitle()#</cfoutput></a></li>
 					</ol>
@@ -179,7 +178,7 @@
 				<div class="k-content" style="padding:5px; width: 100%;">
 				<nav>
 					<ol class="cd-breadcrumb triangle">
-						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="Home"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
+						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
 						<li><a href="<cfoutput>#application.blogHostUrl#</cfoutput>" aria-label="Blog">Blog</a></li>
 						<cfoutput query="getParentCategories">
 						<cfif getParentCategories.recordcount>
@@ -506,7 +505,7 @@
 									<td>
 										<nav>
 											<ol class="cd-breadcrumb triangle">
-												<li><a href="<cfoutput>#parentLink#</cfoutput>" aria-label="Home"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
+												<li><a href="<cfoutput>#parentLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
 											<!--- Page Collection crumbs: a page that belongs to a Collection shows it, the same way a post shows its categories. --->
 <cfif isPageMode()>
 	<cfset pageCollectionCrumbs = application.blog.pageCollections.getPageCollectionsForPost(postId)>
@@ -605,7 +604,7 @@
 								</cfscript>
 								</cfsilent>
 
-								<h2 class="topContent">Reactions</h2>
+								<h2 class="topContent"><cfoutput>#application.blog.t("post.reactions")#</cfoutput></h2>
 								<script>
 									<!--- Reactions. The user can like or dislike a post and can change their mind, but cannot remove a vote. The post html is cached and shared by all visitors, so it can't contain the totals or the visitor's vote. They are requested after the page loads, and the server identifies the visitor with the gauid cookie. --->
 									$(document).ready(function(){
@@ -967,12 +966,12 @@
 								<cfif URL.mode neq 'entry' and URL.mode neq 'alias'>
 								<!-- The Disqus comment button should not be shown when in blog mode. -->
 								<button id="disqusCommentButton" class="k-button" style="#kendoButtonStyle#" onClick="createDisqusWindow('#postId#', '#postAlias#', '#postLink#')">
-									<i class="fas fa-comments" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Comment
+									<i class="fas fa-comments" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;#application.blog.t("post.commentButton")#
 								</button>
 								</cfif>
 							<cfelse>
 								<button id="addCommentButton" class="k-button" style="#kendoButtonStyle#" onClick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#)">
-									<i class="fas fa-comments" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Comment
+									<i class="fas fa-comments" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;#application.blog.t("post.commentButton")#
 								</button>
 							</cfif>
 						</cfif><!---<cfif allowComment>--->
@@ -980,7 +979,7 @@
 							<cfif not application.includeDisqus>
 								<button type="button" class="k-button" style="#kendoButtonStyle#" onClick="createAddCommentSubscribeWindow('#postId#', 'subscribe', #session.isMobile#)">
 									<!--- Use a font icon. There needs to be hard coded non breaking spaces next to the image for some odd reason. A simple space won't work.--->
-									<i class="fas fa-envelope-open-text" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Subscribe
+									<i class="fas fa-envelope-open-text" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;#application.blog.t("subscribe.button")#
 								</button>
 							</cfif>
 								<p>#application.blog.t("post.postedOnViews", {date: application.blog.formatPageDate(datePosted, "long"), time: application.blog.formatPageTime(datePosted), count: val(numViews)})# </p>

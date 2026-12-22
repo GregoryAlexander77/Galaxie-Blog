@@ -348,9 +348,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	private string function jsPluralText(required struct forms) output="false" {
 		var parts = [];
-		var form = "";
-		for (form in arguments.forms) {
-			arrayAppend(parts, jsText(lCase(form)) & ":" & jsText(arguments.forms[form]));
+		var pluralForm = "";
+		for (pluralForm in arguments.forms) {
+			arrayAppend(parts, jsText(lCase(pluralForm)) & ":" & jsText(arguments.forms[pluralForm]));
 		}
 		return "{" & arrayToList(parts, ",") & "}";
 	}
@@ -368,6 +368,10 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	public string function formatPageMonth(required any value, string language = "") output="false" hint="A date's short month name in the page's language (Dec), for the date badges on cards." {
 		return getLanguage().formatMonth(arguments.value, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function formatPageMonthYear(required any value, string language = "") output="false" hint="A month and its year in the page's language (December 2026, décembre 2026), for the monthly archives." {
+		return getLanguage().formatDate(arguments.value, "monthYear", len(arguments.language) ? arguments.language : getPageLanguage());
 	}
 
 	public string function formatPageTime(required any value, string language = "") output="false" hint="A time of day in the page's language." {

@@ -118,7 +118,7 @@ component displayName="Sharing" output="false" hint="Share buttons (2026-11-23):
 				label: network.label,
 				icon: network.icon,
 				href: href,
-				title: network.key eq "copy" ? "Copy the link" : (network.key eq "native" ? "More ways to share" : (network.key eq "email" ? "Share by email" : "Share on " & network.label))
+				title: network.key eq "copy" ? application.blog.t("share.copyLink") : (network.key eq "native" ? application.blog.t("share.moreWays") : (network.key eq "email" ? application.blog.t("share.byEmail") : application.blog.t("share.on", { network: network.label })))
 			});
 		}
 		return out;

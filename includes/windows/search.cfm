@@ -146,7 +146,7 @@
 		<td align="left" valign="top" colspan="2" class="border k-content"></td>
 	</tr>
 	<tr height="30%">
-		<td align="right" class="k-content"><label for="category">Category:</label></td>
+		<td align="right" class="k-content"><label for="category"><cfoutput>#application.blog.t("search.category")#</cfoutput></label></td>
 		<td align="left" class="k-content">
 		<select id="category" name="category" multiple="multiple" style="width:85%;" data-placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("search.selectCategories"))#</cfoutput>">
 			<option value="all" <cfif form.category is "">selected="selected"</cfif>><cfoutput>#application.blog.t("search.allCategories")#</cfoutput></option>

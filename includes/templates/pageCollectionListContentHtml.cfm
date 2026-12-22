@@ -18,7 +18,7 @@ Two callers, two different sources for which Collections to show:
 	orderedHomepageCollections = [];
 	if (len(homepageCollectionIdList)) {
 		// pageTypeId=22: the admin explicitly curated this exact set on Configure Homepage - "Featured" fits.
-		collectionListHeading = "Featured Collections";
+		collectionListHeading = application.blog.t("cards.featuredCollections");
 		allCollectionsForHomepage = application.blog.pageCollections.getAllPageCollections();
 		cfloop(list=homepageCollectionIdList, index="oneHomepageCollectionId") {
 			for (oneCollectionRow in allCollectionsForHomepage) {
@@ -30,7 +30,7 @@ Two callers, two different sources for which Collections to show:
 	} else {
 		// pageTypeId=23: the fixed /collections "browse all" page - this is EVERY visible Collection, not a curated
 		// pick, so "Featured" would be misleading here.
-		collectionListHeading = "Collections";
+		collectionListHeading = application.blog.t("pods.collectionsShort");
 		orderedHomepageCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
 	}
 	RendererObj = createObject("component", application.rendererComponentPath);

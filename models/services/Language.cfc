@@ -235,7 +235,7 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		Dates and numbers
 	***************************************************************************************************************** */
 
-	public string function formatDate(required any value, string style = "medium", string language = "") output="false" hint="A date written the language's way. style is short (19/12/2026), medium (19 déc. 2026), long (19 décembre 2026), full (with the weekday) or monthDay (19 déc., no year)." {
+	public string function formatDate(required any value, string style = "medium", string language = "") output="false" hint="A date written the language's way. style is short (19/12/2026), medium (19 déc. 2026), long (19 décembre 2026), full (with the weekday) or monthDay (19 déc., no year), or monthYear (décembre 2026)." {
 		var localDate = "";
 		var formatter = "";
 		if (not isDate(arguments.value)) {
@@ -245,7 +245,12 @@ component output="false" hint="The blog's words in each language (lang/<code>/*.
 		formatter = getFormatter("date." & lCase(arguments.style), arguments.language);
 		if (isNull(formatter)) {
 			// monthDay (Dec 19, 19 déc.) has no localized form in Java: without the file's own pattern it is the medium date.
-			formatter = createObject("java", "java.time.format.DateTimeFormatter").ofLocalizedDate(formatStyle(arguments.style eq "monthDay" ? "medium" : arguments.style)).withLocale(getLocaleFor(arguments.language));
+			if (arguments.style eq "monthYear") {
+				// The month written out and the year: the same order in the languages Java knows, so a pattern is enough.
+				formatter = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("MMMM y", getLocaleFor(arguments.language));
+			} else {
+				formatter = createObject("java", "java.time.format.DateTimeFormatter").ofLocalizedDate(formatStyle(arguments.style eq "monthDay" ? "medium" : arguments.style)).withLocale(getLocaleFor(arguments.language));
+			}
 		}
 		return evenSpaces(formatter.format(localDate));
 	}
