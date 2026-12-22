@@ -240,7 +240,16 @@ $(document).ready(function () {
 	tip.hide();
 	function tipHide() { tip.hide(); }
 	// rows: [{ name, value, color, dash }]. a (viewport pixels): x, top, bottom, left, right of the hovered thing, and plotTop.
+	// The pointer, so the popup is never drawn while the pointer is over the drill-down window (Chart.js keeps hovering underneath it).
+	var mouseAt = { x: -1, y: -1 };
+	$(document).on("mousemove.statsTip", function (e) { mouseAt = { x: e.clientX, y: e.clientY }; });
+	function overDrillWin() {
+		if (typeof drillWin === "undefined" || !drillWin || !drillWin.wrapper.is(":visible")) { return false; }
+		var r = drillWin.wrapper[0].getBoundingClientRect();
+		return mouseAt.x >= r.left && mouseAt.x <= r.right && mouseAt.y >= r.top && mouseAt.y <= r.bottom;
+	}
 	function tipShow(title, rows, a, side) {
+		if (overDrillWin()) { tipHide(); return; }
 		var surface = root[0].style.getPropertyValue("--statsSurface") || "#ffffff";
 		tip.find(".statsTipBody").html('<div class="statsTipTitle">' + esc(title) + "</div>" + rows.map(function (r) {
 			return '<div class="statsTipRow"><span class="statsTipKey" style="background:' + r.color + (r.dash ? "; height: 0; border-top: 2px dashed " + r.color + "; background: none" : "") + '"></span><span class="statsTipName">' + esc(r.name) + '</span><span class="statsTipValue">' + num(r.value) + "</span></div>";
@@ -506,6 +515,7 @@ $(document).ready(function () {
 	function openDrill() {
 		var p = panel(), stack = p.data("stack"), e = stack[stack.length - 1];
 		if (!e) { closeDrills(); return; }
+		tipHide();
 		if (!drillWin.wrapper.is(":visible")) { placeDrill(); drillWin.open(); } else if (!drillMoved) { placeDrill(); }
 		drillWin.toFront();
 		p.addClass("statsLoading");
@@ -701,7 +711,7 @@ $(document).ready(function () {
 			$("#statsCountries").html('<div class="statsNote">Countries show while the Visitor locations plugin is on (<a href="javascript:createAdminInterfaceWindow(134);">Plugins</a>), from the day it was turned on.</div>');
 		}
 		if (d.posts.length) {
-			draw.bars("statsPosts", d.posts.map(function (p) { return p.title + (p.isPage ? " (page)" : ""); }), d.posts.map(function (p) { return p.reads; }), color("--s1"), function (i) { if (d.posts[i]) { showPost(d.posts[i]); } });
+			draw.bars("statsPosts", d.posts.map(function (p) { return p.title + (p.isPage ? " (page)" : ""); }), d.posts.map(function (p) { return p.reads; }), color("--s1"), function (i) { if (d.posts[i]) { showPost(d.posts[i], true); } });
 		} else {
 			if (charts.statsPosts && charts.statsPosts.destroy) { charts.statsPosts.destroy(); delete charts.statsPosts; }
 			$("#statsPosts").html('<div class="statsNote">No posts read in this period.</div>');
@@ -758,14 +768,16 @@ $(document).ready(function () {
 			function (e) { drill(cardOf("statsEngines"), "engine", e.name); });
 	}
 
-	function showPost(post) {
+	// clicked: the reader clicked the post, so its drill-down opens; a reload of the period only refreshes it if its window is open.
+	function showPost(post, clicked) {
 		state.postId = post.postId;
 		$.getJSON(cfg.postUrl + "&postId=" + encodeURIComponent(post.postId) + "&fromDay=" + state.from + "&toDay=" + state.to + "&grain=" + state.grain).done(function (s) {
 			if (!s || s.error) { return; }
 			$("#statsPostTitle").html(esc(s.title || post.title) + ' <span class="statsNote">&middot; <a href="javascript:createAdminInterfaceWindow(48, 0, 0, ' + Number(post.postId) + ');">its visits in the Visitor Log</a></span>');
 			$("#statsPostDetail").show();
 			var st = panel().data("stack");
-			if (!(drillWin.wrapper.is(":visible") && st.length && st[0].kind === "post" && st[0].key === String(post.postId))) {
+			var open = drillWin && drillWin.wrapper.is(":visible");
+			if (clicked && !(open && st.length && st[0].kind === "post" && st[0].key === String(post.postId))) {
 				drill(cardOf("statsPosts"), "post", String(post.postId));
 			}
 			draw.line("statsPostChart", s.buckets.map(function (b) { return b.label; }), [
