@@ -801,7 +801,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (len(saved) lt 32 or hash(saved, "SHA-256") neq hash(arguments.key, "SHA-256")) {
 				return false;
 			}
-			fileDelete(path);
+			try {
+				fileDelete(path);
+			} catch (any deleteError) {
+				// ColdFusion won't delete a read-only file, such as one the updater wrote as another user (2026-12-22): the key still
+				// works only once, remembered in the server scope until the file is gone or older than 10 minutes.
+				if (not structKeyExists(server, "galaxieUsedReinitKeys") or not isStruct(server.galaxieUsedReinitKeys)) {
+					server.galaxieUsedReinitKeys = {};
+				}
+				if (structKeyExists(server.galaxieUsedReinitKeys, hash(saved, "SHA-256"))) {
+					return false;
+				}
+				server.galaxieUsedReinitKeys[hash(saved, "SHA-256")] = now();
+			}
 			return true;
 		} catch (any e) {
 			return false;
