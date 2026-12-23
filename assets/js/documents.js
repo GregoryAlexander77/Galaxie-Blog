@@ -32,8 +32,18 @@ var galaxieDocuments = (function () {
 		if (text !== undefined) { e.textContent = text; }
 		return e;
 	}
+	// The page's words (window.galaxieT, lang/<code>/public.json), with the English kept here for a page without them. A text that
+	// depends on a count is { one, other }.
+	function tx(key, values, english) {
+		values = values || {};
+		if (window.galaxieT && window.galaxieText && window.galaxieText[key] != null) { return window.galaxieT(key, values); }
+		if (typeof english === "object") { english = values.count === 1 ? english.one : english.other; }
+		return String(english).replace(/\{(\w+)\}/g, function (all, name) { return values[name] != null ? values[name] : all; });
+	}
+	// The page's language (<html lang>), not the browser's, so the dates read as the rest of the page.
+	function pageLanguage() { return document.documentElement.lang || "en"; }
 	function size(n) { n = Number(n) || 0; return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
-	function day(s) { var d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+	function day(s) { var d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString(pageLanguage(), { year: "numeric", month: "short", day: "numeric" }); }
 	function kind(ext) { return /^pdf$/.test(ext) ? "pdf" : /^(doc|docx|odt|rtf)$/.test(ext) ? "word" : /^(xls|xlsx|ods|csv)$/.test(ext) ? "sheet" : /^(ppt|pptx|odp)$/.test(ext) ? "slides" : ""; }
 
 	function load(box, words, done) {
@@ -47,11 +57,11 @@ var galaxieDocuments = (function () {
 	function draw(box, data, words) {
 		var list = box.querySelector(".gdResults"), note = box.querySelector(".gdNote"), count = 0;
 		list.textContent = ""; note.textContent = ""; note.hidden = true;
-		if (!data || !data.success) { list.appendChild(el("p", "", "The documents couldn't be loaded. Please reload the page.")); return; }
+		if (!data || !data.success) { list.appendChild(el("p", "", tx("documents.notLoaded", {}, "The documents couldn't be loaded. Please reload the page."))); return; }
 		(data.groups || []).forEach(function (g) {
 			var group = el("details"), head = el("summary", "", g.path), ul = el("ul", "gdList");
 			group.open = true;
-			head.appendChild(el("small", "", g.documents.length + (g.documents.length === 1 ? " document" : " documents")));
+			head.appendChild(el("small", "", tx("documents.count", { count: g.documents.length }, { one: "{count} document", other: "{count} documents" })));
 			g.documents.forEach(function (d) {
 				var li = el("li"), what = el("div", "gdWhat"), link = el("a", "", d.name);
 				count++;
@@ -69,14 +79,14 @@ var galaxieDocuments = (function () {
 		// Says nothing about what is hidden: the same words whether or not there is more.
 		if (data.again && data.again.needed) {
 			note.hidden = false;
-			note.appendChild(document.createTextNode("It's time to confirm your work account, so documents shared with your groups may be missing. "));
-			note.appendChild(el("a", "", "Sign in with " + data.again.label + " again")).href = data.again.url;
+			note.appendChild(document.createTextNode(tx("documents.confirmWorkAccount", {}, "It's time to confirm your work account, so documents shared with your groups may be missing.") + " "));
+			note.appendChild(el("a", "", tx("documents.signInAgainWith", { provider: data.again.label }, "Sign in with {provider} again"))).href = data.again.url;
 		} else if (!data.signedIn && data.canSignIn && !onPage) {
 			note.hidden = false;
-			note.appendChild(document.createTextNode("Some documents may only be shown to members. "));
-			note.appendChild(el("a", "", "Sign in")).href = base + "/documents/index.cfm";
+			note.appendChild(document.createTextNode(tx("documents.membersMayHave", {}, "Some documents may only be shown to members.") + " "));
+			note.appendChild(el("a", "", tx("js.signIn", {}, "Sign in"))).href = base + "/documents/index.cfm";
 		}
-		if (!count) { list.appendChild(el("p", "", words ? "No documents match." : "There are no documents for you to open here.")); }
+		if (!count) { list.appendChild(el("p", "", words ? tx("documents.noMatch", {}, "No documents match.") : tx("documents.none", {}, "There are no documents for you to open here."))); }
 		box.querySelector(".gdTop").hidden = !count && !words;
 	}
 
@@ -85,7 +95,7 @@ var galaxieDocuments = (function () {
 		box.setAttribute("data-ready", "1");
 		box.textContent = "";
 		var top = box.appendChild(el("div", "gdTop")), search = top.appendChild(el("input", "gdSearch")), last = "";
-		search.type = "search"; search.placeholder = "Search by name or description"; search.setAttribute("aria-label", "Search the documents"); search.maxLength = 200;
+		search.type = "search"; search.placeholder = tx("documents.searchPlaceholder", {}, "Search by name or description"); search.setAttribute("aria-label", tx("documents.searchLabel", {}, "Search the documents")); search.maxLength = 200;
 		top.hidden = true;
 		box.appendChild(el("p", "gdNote")).hidden = true;
 		box.appendChild(el("div", "gdResults")).setAttribute("aria-live", "polite");

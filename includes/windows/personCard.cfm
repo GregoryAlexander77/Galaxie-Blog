@@ -15,7 +15,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 		personLinks = [];
 		if (not structIsEmpty(personCard)) {
 			if (len(personCard.website)) {
-				arrayAppend(personLinks, { url: personCard.website, icon: "fa-solid fa-globe", label: "Website" });
+				arrayAppend(personLinks, { url: personCard.website, icon: "fa-solid fa-globe", label: application.blog.t("person.website") });
 			}
 			if (len(personCard.facebookUrl)) {
 				arrayAppend(personLinks, { url: personCard.facebookUrl, icon: "fa-brands fa-facebook", label: "Facebook" });
@@ -47,7 +47,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 				<h3 class="topContent">#encodeForHtml(personCard.name)#</h3>
 				<cfif arrayLen(personLinks)>
 				<p class="galaxiePersonLinks">
-					<cfloop array="#personLinks#" index="thisLink"><a href="#encodeForHtmlAttribute(thisLink.url)#" target="_blank" rel="noopener" aria-label="#thisLink.label#" title="#thisLink.label#" class="k-button" style="margin: 0 6px 6px 0;"><i class="#thisLink.icon#" aria-hidden="true"></i></a></cfloop>
+					<cfloop array="#personLinks#" index="thisLink"><a href="#encodeForHtmlAttribute(thisLink.url)#" target="_blank" rel="noopener" aria-label="#encodeForHtmlAttribute(thisLink.label)#" title="#encodeForHtmlAttribute(thisLink.label)#" class="k-button" style="margin: 0 6px 6px 0;"><i class="#thisLink.icon#" aria-hidden="true"></i></a></cfloop>
 				</p>
 				</cfif>
 				<cfif len(personCard.postsUrl)><p><a href="#encodeForHtmlAttribute(personCard.postsUrl)#">#encodeForHtml(application.blog.t("person.seePosts", {name: personCard.name}))#</a></p></cfif>

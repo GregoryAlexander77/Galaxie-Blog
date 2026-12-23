@@ -98,13 +98,13 @@
 		if (old) { old.hidden = false; return; }
 		var note = document.createElement("div");
 		note.className = "galaxieLikeNotice";
-		note.appendChild(document.createTextNode("You're signed in: your name shows on the comments you like. "));
+		note.appendChild(document.createTextNode(tx("comments.likeNotice", {}, "You're signed in: your name shows on the comments you like.") + " "));
 		// 2026-12-07: the link for every signed-in member (not the blog's author, who has no My account). members.js may load after
 		// this script, so galaxieMembers is looked up when the link is clicked.
 		if (me.member) {
 			var link = document.createElement("button");
 			link.type = "button";
-			link.textContent = "Change this in My account";
+			link.textContent = tx("comments.likeNoticeChange", {}, "Change this in My account");
 			link.addEventListener("click", function () {
 				var members = window.galaxieMembers;
 				if (!members) { return; }

@@ -147,8 +147,8 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					// Handle empty data
 					if (!data.response.length){
 						$(document).ready(function() {
-							$("#recentCommentsDiv").html('There are no comments');
-							$("#recentCommentsPanel").html('There are no comments');
+							$("#recentCommentsDiv").html(<cfoutput>"#encodeForJavaScript(application.blog.t('pods.noRecentComments'))#"</cfoutput>);
+							$("#recentCommentsPanel").html(<cfoutput>"#encodeForJavaScript(application.blog.t('pods.noRecentComments'))#"</cfoutput>);
 						});
 					} else {
 						// Loop through the json structure.
@@ -189,15 +189,15 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 								html += '<td align="left" valign="top" class="border userProfile">';
 							}
 							// Wrap the avatar with the authors profile link
-							html += '<a href="' + authorProfileUrl + '" aria-label="Profile for ' + authorName + '" rel="nofollow noopener">' + authorName;
+							html += '<a href="' + authorProfileUrl + '" aria-label="' + galaxieT('person.profileFor', { name: authorName }) + '" rel="nofollow noopener">' + authorName;
 							// Place the avatar into the cell and close the anchor link.
-							html += '<img class="disqusAvatar" src="' + authorAvatarUrl + '" aria-label="Profile for ' + authorName + '"></a><br/>';
+							html += '<img class="disqusAvatar" src="' + authorAvatarUrl + '" aria-label="' + galaxieT('person.profileFor', { name: authorName }) + '"></a><br/>';
 							// Add the comment. The comment is already wrapped with a paragraph tag.
 							html += truncateString(comment, <cfoutput>#lenComment#</cfoutput>) + '<br/>';
 							// Create the HTML to insert into the page title.
 							html += '<a href="' + pageLink + '" aria-label="' + pageLink + '">' + pageTitle + '</a> - ';
 							// Add the timestamp to quickly identify how recent the post is.
-							html += timeSince(new Date(created)) + ' ago<br/>';
+							html += galaxieT('js.timeAgo', { time: timeSince(new Date(created)) }) + '<br/>';
 							// Close the cell and the row.
 							html += '</td></tr>';
 							// Close the table on the last row
@@ -233,26 +233,26 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 				  var interval = Math.floor(seconds / 31536000);
 
 				  if (interval > 1) {
-					return interval + " years";
+					return galaxieT('js.years', { count: interval });
 				  }
 				  interval = Math.floor(seconds / 2592000);
 				  if (interval > 1) {
-					return interval + " months";
+					return galaxieT('js.months', { count: interval });
 				  }
 				  interval = Math.floor(seconds / 86400);
 				  if (interval > 1) {
-					return interval + " days";
+					return galaxieT('js.days', { count: interval });
 				  }
 				  interval = Math.floor(seconds / 3600);
 				  if (interval > 1) {
-					return interval + " hours";
+					return galaxieT('js.hours', { count: interval });
 				  }
 				  interval = Math.floor(seconds / 60);
 				  //alert(interval + ' minutes date: ' + date);
 				  if (interval > 1) {
-					return interval + " minutes";
+					return galaxieT('js.minutes', { count: interval });
 				  }
-				  return Math.floor(seconds) + " seconds";
+				  return galaxieT('js.seconds', { count: Math.floor(seconds) });
 				}
 				
 				truncateString = function(str, length, ending) {

@@ -61,7 +61,7 @@
 		if (structIsEmpty(customFeed)) {
 			cfheader(statuscode="404");
 			cfcontent(type="text/plain; charset=utf-8", reset="true");
-			writeOutput("No feed has this address.");
+			writeOutput(application.blog.t("notFound.feed"));
 			abort;
 		}
 		mode = customFeed.full ? "full" : "short";

@@ -144,13 +144,13 @@
 				title: "Like",
 				filterable: true,
 				width: "<cfif session.isMobile>10<cfelse>6</cfif>%",
-				template: "#= Helpful ? 'Yes' : 'No' #"
+				template: "#= Helpful ? (window.galaxieT ? galaxieT('js.buttonYes') : 'Yes') : (window.galaxieT ? galaxieT('js.buttonNo') : 'No') #"
 			}, {
 				field: "UnHelpful",
 				title: "Dislike",
 				filterable: true,
 				width: "<cfif session.isMobile>10<cfelse>7</cfif>%",
-				template: "#= UnHelpful ? 'Yes' : 'No' #"
+				template: "#= UnHelpful ? (window.galaxieT ? galaxieT('js.buttonYes') : 'Yes') : (window.galaxieT ? galaxieT('js.buttonNo') : 'No') #"
 			}, {
 				field: "Date",
 				title: "Date",

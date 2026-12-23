@@ -1202,7 +1202,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 		var doc = id ? readDocument(id) : {};
 		var v = {};
 		var me = person();
-		var notHere = { "status": me.kind eq "visitor" ? 401 : 404, "path": "", "name": "", "message": "This document isn't here, or it isn't shared with you." };
+		var notHere = { "status": me.kind eq "visitor" ? 401 : 404, "path": "", "name": "", "message": application.blog.t("documents.error.notShared") };
 		if (structIsEmpty(doc) or siteIsClosed()) {
 			return notHere;
 		}
@@ -1222,10 +1222,10 @@ component output="false" hint="Documents: files in folders, who can open them, v
 		}
 		if (not reFind("^[a-f0-9]{64}\.bin$", v.stored) or not fileExists(getFileFolder() & v.stored)) {
 			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Documents: the stored file of #doc.name# (document #doc.id#, version #v.number#) is missing from the private folder.");
-			return { "status": 500, "path": "", "name": "", "message": "The file is missing from the server. Please tell the site's administrator." };
+			return { "status": 500, "path": "", "name": "", "message": application.blog.t("documents.error.fileMissing") };
 		}
 		if (not writeDownload(doc, v.number, "sent", me)) {
-			return { "status": 500, "path": "", "name": "", "message": "The download couldn't be written down, so it wasn't sent. Please try again in a moment." };
+			return { "status": 500, "path": "", "name": "", "message": application.blog.t("documents.error.notLogged") };
 		}
 		return { "status": 200, "path": getFileFolder() & v.stored, "name": doc.name, "size": v.size, "message": "" };
 	}

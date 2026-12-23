@@ -37,7 +37,7 @@
 	// Handle the title when the post is not found. Only when a single post or page was asked for: a blog with no posts yet (a brand new install) also finds no posts on the home page, and its title showed "Post Not Found" (found in the 4.8 install test, 2026-10-11).
 	param name="titleMetaTagValue" default=encodeForHTML(application.BlogDbObj.getBlogTitle());
 	if (not postFound and structKeyExists(URL, "mode") and listFindNoCase("alias,entry,page", URL.mode)) {
-		titleMetaTagValue = "Post Not Found";
+		titleMetaTagValue = encodeForHTML(application.blog.t("notFound.postTitle"));
 	}
 	// Determine if we should disable the robots for dev sites. The no index var is already determined when in prod
 	// (2026-12-10: it was set back to false here on a production site, so the noindex seoMetaTags.cfm gives tag, author, month and
@@ -129,16 +129,16 @@ Analytics is not loaded until the visitor agrees. The choice is kept in their br
 			box.id = "analyticsConsentBanner";
 			box.className = "k-content";
 			box.setAttribute("role", "dialog");
-			box.setAttribute("aria-label", "Privacy choices");
+			box.setAttribute("aria-label", <cfoutput>"#encodeForJavaScript(application.blog.t('footer.privacyChoices'))#"</cfoutput>);
 			box.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:100000;max-width:640px;margin:0 auto;padding:14px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px;line-height:1.45";
 			var text = document.createElement("p");
 			text.style.margin = "0 0 10px";
-			text.appendChild(document.createTextNode("This site would like to use Google Analytics to count visits. It only runs if you agree. "));
-			if (privacyUrl) { var more = document.createElement("a"); more.href = privacyUrl; more.textContent = "Privacy"; text.appendChild(more); }
+			text.appendChild(document.createTextNode(<cfoutput>"#encodeForJavaScript(application.blog.t('footer.analyticsConsent'))#"</cfoutput> + " "));
+			if (privacyUrl) { var more = document.createElement("a"); more.href = privacyUrl; more.textContent = <cfoutput>"#encodeForJavaScript(application.blog.t('footer.privacy'))#"</cfoutput>; text.appendChild(more); }
 			var yes = document.createElement("button"), no = document.createElement("button");
 			yes.type = no.type = "button";
 			yes.className = "k-button k-primary"; no.className = "k-button";
-			yes.textContent = "OK"; no.textContent = "No thanks";
+			yes.textContent = <cfoutput>"#encodeForJavaScript(application.blog.t('js.buttonOK'))#"</cfoutput>; no.textContent = <cfoutput>"#encodeForJavaScript(application.blog.t('language.dismiss'))#"</cfoutput>;
 			no.style.marginLeft = "8px";
 			yes.onclick = function () { remember("yes"); box.parentNode.removeChild(box); loadAnalytics(); };
 			no.onclick = function () { remember("no"); box.parentNode.removeChild(box); clearAnalyticsCookies(); };
@@ -864,7 +864,7 @@ var galaxieLoader = (function() {
 					getScript('#application.baseUrl#/assets/libs/prism/plugins/prism-line-numbers.min.js').done(function() {
 						<!--- The shells' labels on the code toolbar (2026-10-24, owner: "many cf programmers won't know bash from powershell"). Prism's
 						show-language plugin reads data-language first; a block with its own keeps it. --->
-						var shellNames = { "powershell": "PowerShell (Windows)", "bash": "Bash (Linux, macOS)", "batch": "Windows command line", "shell-session": "Terminal" };
+						var shellNames = { "powershell": "#encodeForJavaScript(application.blog.t('code.powerShell'))#", "bash": "#encodeForJavaScript(application.blog.t('code.bash'))#", "batch": "#encodeForJavaScript(application.blog.t('code.batch'))#", "shell-session": "#encodeForJavaScript(application.blog.t('code.terminal'))#" };
 						jQuery.each(shellNames, function (lang, label) { jQuery("pre.language-" + lang + ":not([data-language])").attr("data-language", label); });
 						Prism.highlightAll();
 						ready();

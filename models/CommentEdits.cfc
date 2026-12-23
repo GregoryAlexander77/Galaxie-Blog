@@ -91,26 +91,26 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		var rows = "";
 		var minutes = getWindowMinutes();
 		if (minutes lte 0 or not structKeyExists(application, "members")) {
-			answer.message = "Comments can't be changed on this blog.";
+			answer.message = application.blog.t("editComment.error.off");
 			return answer;
 		}
 		member = application.members.getCurrentMember();
 		if (structIsEmpty(member)) {
-			answer.message = "Sign in to change your comment.";
+			answer.message = application.blog.t("editComment.error.signIn");
 			return answer;
 		}
 		rows = memberComments(member.memberId, 0, arguments.commentId);
 		if (not rows.recordCount) {
-			answer.message = "You can only change your own comments, made while you were signed in.";
+			answer.message = application.blog.t("editComment.error.notYours");
 			return answer;
 		}
 		if (find("<", rows.Comment)) {
-			answer.message = "The site owner has edited this comment, so it can't be changed here any more.";
+			answer.message = application.blog.t("editComment.error.ownerEdited");
 			return answer;
 		}
 		answer.secondsLeft = secondsLeft(rows.DatePosted, minutes);
 		if (answer.secondsLeft lte 0) {
-			answer.message = "Comments can be changed for " & minutesText(minutes) & " after they're posted, and that time is up for this one.";
+			answer.message = application.blog.t("editComment.error.timeUp", {time: minutesText(minutes)});
 			return answer;
 		}
 		answer.ok = true;
@@ -145,23 +145,26 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		var moderated = false;
 		var wasApproved = false;
 		var noApprovedValue = false;
+		var editedAt = "";
 		if (not found.ok) {
 			answer.message = found.message;
 			return answer;
 		}
 		if (not len(newText)) {
-			answer.message = "The comment can't be empty. To take it down, ask the site owner.";
+			answer.message = application.blog.t("editComment.error.empty");
 			return answer;
 		}
 		if (len(newText) gt 20000) {
-			answer.message = "The comment is too long (20,000 characters at most).";
+			answer.message = application.blog.t("editComment.error.tooLong");
 			return answer;
 		}
 		// Stored the same way as a new comment (Comments.cfc addComment): encoded for HTML, and formatted when it's shown.
 		encoded = encodeForHTML(newText);
 		if (encoded eq found.comment) {
 			answer.success = true;
-			answer.message = "Nothing changed.";
+			answer.message = application.blog.t("editComment.error.nothingChanged");
+			// The page tests this, not the message, which is in the page's language.
+			answer.unchanged = true;
 			answer.html = application.Udf.formatComment(found.comment);
 			answer.postId = found.postId;
 			return answer;
@@ -207,7 +210,11 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		answer.postId = found.postId;
 		answer.name = found.member.name;
 		answer.email = found.member.email;
-		answer.edited = application.blog.formatPageDate(application.blog.blogNow(), "long") & " at " & application.blog.formatPageTime(application.blog.blogNow());
+		editedAt = application.blog.blogNow();
+		// In the page's language: the "edited" mark's tooltip (comments.editedOn, from editedDate and editedTime).
+		answer.editedDate = application.blog.formatPageDate(editedAt, "long");
+		answer.editedTime = application.blog.formatPageTime(editedAt);
+		answer.edited = application.blog.t("format.dateAtTime", {date: answer.editedDate, time: answer.editedTime});
 		return answer;
 	}
 
@@ -336,15 +343,15 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 	// 	Helpers
 	// ********************************************************************************************************************
 
-	public string function minutesText(required numeric minutes) output="false" hint="60 -> 1 hour, 90 -> 90 minutes, 1440 -> 1 day." {
+	public string function minutesText(required numeric minutes) output="false" hint="60 -> 1 hour, 90 -> 90 minutes, 1440 -> 1 day, in the page's language (js.durationDays: German needs 2 Tage here but vor 2 Tagen in js.days; js.hours, js.minutes)." {
 		var m = int(arguments.minutes);
 		if (m gte 1440 and m mod 1440 eq 0) {
-			return (m / 1440) & (m eq 1440 ? " day" : " days");
+			return application.blog.t("js.durationDays", {count: int(m / 1440)});
 		}
 		if (m gte 60 and m mod 60 eq 0) {
-			return (m / 60) & (m eq 60 ? " hour" : " hours");
+			return application.blog.t("js.hours", {count: int(m / 60)});
 		}
-		return m & (m eq 1 ? " minute" : " minutes");
+		return application.blog.t("js.minutes", {count: m});
 	}
 
 	private any function memberComments(required numeric memberId, numeric postId="0", numeric commentId="0") output="false" hint="The member's own comments (linked to their account) on a post, or one of them, that aren't removed." {

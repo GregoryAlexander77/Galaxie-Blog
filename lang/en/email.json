@@ -82,5 +82,21 @@
 	"email.rsvpCancelLink": "Cancel your place",
 	"email.rsvpNoRefund": "Payments aren't refunded.",
 	"email.formOnSite": "Fill in the form \"{name}\" on the website",
-	"email.formListOnSite": "See the sign-up list \"{name}\" on the website"
+	"email.formListOnSite": "See the sign-up list \"{name}\" on the website",
+	"email.someone": "Someone",
+	"email.replyIntro": "{name} replied to your comment on {link}:",
+	"email.replyJoin": "Read the reply and join the conversation",
+	"email.replyTitle": "{name} replied to your comment",
+	"email.replyButton": "Read the reply",
+	"email.replySubject": "{name} replied to your comment on {post}",
+	"email.commentSubject": "Message sent via {blog}",
+	"email.sceneOnSite": "See \"{name}\" on the website",
+	"email.sceneOnSiteAny": "See it on the website",
+	"email.bookingOnSite": "Book \"{name}\" on the website",
+	"email.bookingOnSiteAny": "Book a time on the website",
+	"email.documentsOnSite": "See the documents on the website",
+	"email.productOnSite": "Buy \"{name}\" on the website",
+	"email.productOnSiteAny": "See what's for sale on the website",
+	"email.formListOnSiteAny": "See the sign-up list on the website",
+	"email.formOnSiteAny": "Fill in the form on the website"
 }

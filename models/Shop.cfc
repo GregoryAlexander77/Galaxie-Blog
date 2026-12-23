@@ -1153,9 +1153,9 @@ public string function statusLabel(required string status, boolean needsShipping
 		case "shipped": return application.blog.t("shop.statusShipped", {}, said);
 		case "refunded": return application.blog.t("shop.statusRefunded", {}, said);
 		case "partlyRefunded": return application.blog.t(arguments.needsShipping ? (arguments.shipped ? "shop.statusPartlyShipped" : "shop.statusPartlyToShip") : "shop.statusPartly", {}, said);
-		case "pending": return "Not paid yet";
-		case "expired": return "Not paid (closed)";
-		case "cancelled": return "Not paid (went back)";
+		case "pending": return application.blog.t("shop.statusPending", {}, said);
+		case "expired": return application.blog.t("shop.statusExpired", {}, said);
+		case "cancelled": return application.blog.t("shop.statusCancelled", {}, said);
 	}
 	return arguments.status;
 }

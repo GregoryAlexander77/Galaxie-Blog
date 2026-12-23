@@ -58,7 +58,7 @@ Note: the following logic should not be cached as each theme may return a differ
 						&nbsp;<i class="fa-brands fa-x-twitter"></i>&nbsp;
 					</button></a>
 				</cfif><cfif structKeyExists(authorData[1], "DisplayEmailOnBio") and authorData[1]["DisplayEmailOnBio"]>
-					<a href="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" aria-label="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" class="k-content"><button id="email" aria-label="email" class="k-button" style="#kendoIconButtonStyle#">
+					<a href="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" aria-label="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" class="k-content"><button id="email" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.emailButton"))#</cfoutput>" class="k-button" style="#kendoIconButtonStyle#">
 						&nbsp;<i class="fa-solid fa-envelope"></i>&nbsp;
 					</button></a>
 				</cfif>

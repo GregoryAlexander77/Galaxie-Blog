@@ -37,7 +37,7 @@
 	function titleOf(tab, index) {
 		var titleElement = tab.querySelector(":scope > .galaxieTabTitle");
 		var text = titleElement ? (titleElement.textContent || "").replace(/\s+/g, " ").trim() : "";
-		return text || tab.getAttribute("data-title") || ("Tab " + (index + 1));
+		return text || tab.getAttribute("data-title") || (window.galaxieT ? window.galaxieT("js.tabNumber", { number: index + 1 }) : "Tab " + (index + 1));
 	}
 
 	// Shows one tab of a set. Code with line numbers needs a resize when it becomes visible: Prism measures the lines.

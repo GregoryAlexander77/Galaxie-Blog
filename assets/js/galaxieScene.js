@@ -355,7 +355,7 @@
 		var frame = el("iframe", "", holder);
 		var height = { "50": 50, "70": 70, "100": 100 }[String(section.mapHeight || "70")] || 70;
 		frame.style.height = height + "vh";
-		frame.setAttribute("title", section.heading || "Map");
+		frame.setAttribute("title", section.heading || (window.galaxieT && window.galaxieText && window.galaxieText["js.map"] ? window.galaxieT("js.map") : "Map"));
 		frame.setAttribute("loading", "lazy");
 		frame.setAttribute("allowfullscreen", "allowfullscreen");
 		frame.src = setting(data, section, "baseUrl") + "/preview/maps.cfm?mapId=" + mapId + "&mapType=" + (section.mapType === "route" ? "route" : "static") + "&thumbnail=false";

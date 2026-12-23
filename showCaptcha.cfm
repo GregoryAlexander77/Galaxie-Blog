@@ -3,7 +3,7 @@
 <cfif not structKeyExists(session, "captchaText") or not len(session.captchaText)><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <!--- Create the image using the hash as the image name --->
 <!--- The temporary image gets its own random name (2026-10-14); hashReference only keeps browsers from reusing an old image. --->
 <cfscript>

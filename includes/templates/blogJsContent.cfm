@@ -1961,7 +1961,7 @@
 			// Typically we would use a div outside of the script to attach the window to, however, since this is inside of a function call, we are going to dynamically create a div via the append js method. If we were to use a div outside of this script, lets say underneath the 'mainBlog' container, it would cause wierd problems, such as the page disappearing behind the window.
 			$(document.body).append('<div id="disqusWindow"></div>');
 			$('#disqusWindow').kendoWindow({
-				title: "Comments",
+				title: <cfoutput>"#encodeForJavaScript(application.blog.t('comments.heading'))#"</cfoutput>,
 				actions: [<cfoutput>#kendoWindowIcons#</cfoutput>],
 				modal: false,
 				resizable: <cfif session.isMobile>false<cfelse>true</cfif>,
@@ -2261,7 +2261,7 @@
 					}
 					// The Subscribe box (2026-12-10): a new address is asked to confirm by email before it gets the new comments.
 					if (confirmationEmailSent){
-						successMessage += ' Please check your email to confirm your subscription to this post.';
+						successMessage += ' ' + <cfoutput>"#encodeForJavaScript(application.blog.t('subscribe.checkEmailPost'))#"</cfoutput>;
 					}
 				} else if (uiInterface == 'addComment'){
 					var windowName = "addCommentWindow";

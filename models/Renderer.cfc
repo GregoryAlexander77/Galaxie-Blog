@@ -4730,6 +4730,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		email = arguments.email;
 		emailTitle = getPost[1]["Title"];
 		emailTitleLink = application.blog.makeLink(arguments.postId);
+		// The post's language (5.35): the email's words and footer are in it. Empty in the post is the blog's main language.
+		var postEmailEntity = entityLoadByPK("Post", javaCast("int", arguments.postId));
+		var postEmailLanguage = isNull(postEmailEntity) ? "" : trim(postEmailEntity.getLanguage() ?: "");
+		if (not len(postEmailLanguage)) {
+			postEmailLanguage = application.blog.getMainLanguage();
+		}
 		emailDesc = getPost[1]["Description"];
 		/* 2026-10-04: a post whose main enclosure was swapped to WebP via enclosureImageEditor.cfm's
 		"Swap in WebP Version" tool (replaceEnclosureWithWebp() in ProxyController.cfc) now has MediaUrl pointing
@@ -4789,13 +4795,13 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 		// A form placed in the post can't be filled in from an email: link to the post instead (2026-10-13, WebForms.cfc).
 		if (structKeyExists(application, "webForms")) {
-			emailBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(emailBody, emailTitleLink), arguments.postId, emailTitleLink);
+			emailBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(emailBody, emailTitleLink, postEmailLanguage), arguments.postId, emailTitleLink, postEmailLanguage);
 		}
 		// A post that is an event (2026-10-15): when, where and links to sign up or add it to a calendar, above the article.
 		if (structKeyExists(application, "events")) {
 			emailBody = application.events.renderEmailSummary(arguments.postId, emailTitle, emailTitleLink) & emailBody;
 		}
-		callToActionText = "View on Web";
+		callToActionText = application.blog.t("email.viewOnWeb", {}, postEmailLanguage);
 		callToActionLink = "#emailTitleLink#";
 		unSubscribeLink = "#application.blogHostUrl#/?unsubscribe&email=#encodeForUrl(arguments.email)#&amp;token=#encodeForUrl(arguments.token)#";
 

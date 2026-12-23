@@ -82,5 +82,21 @@
 	"email.rsvpCancelLink": "Cancela tu plaza",
 	"email.rsvpNoRefund": "Los pagos no se devuelven.",
 	"email.formOnSite": "Rellenar el formulario «{name}» en el sitio web",
-	"email.formListOnSite": "Ver la lista de inscripciones «{name}» en el sitio web"
+	"email.formListOnSite": "Ver la lista de inscripciones «{name}» en el sitio web",
+	"email.someone": "Alguien",
+	"email.replyIntro": "{name} respondió a tu comentario en {link}:",
+	"email.replyJoin": "Lee la respuesta y únete a la conversación",
+	"email.replyTitle": "{name} respondió a tu comentario",
+	"email.replyButton": "Leer la respuesta",
+	"email.replySubject": "{name} respondió a tu comentario en {post}",
+	"email.commentSubject": "Mensaje enviado a través de {blog}",
+	"email.sceneOnSite": "Ver «{name}» en el sitio web",
+	"email.sceneOnSiteAny": "Verlo en el sitio web",
+	"email.bookingOnSite": "Reservar «{name}» en el sitio web",
+	"email.bookingOnSiteAny": "Reservar una hora en el sitio web",
+	"email.documentsOnSite": "Ver los documentos en el sitio web",
+	"email.productOnSite": "Comprar «{name}» en el sitio web",
+	"email.productOnSiteAny": "Ver lo que está a la venta en el sitio web",
+	"email.formListOnSiteAny": "Ver la lista de inscripciones en el sitio web",
+	"email.formOnSiteAny": "Rellenar el formulario en el sitio web"
 }

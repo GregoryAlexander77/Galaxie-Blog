@@ -144,7 +144,7 @@
 				title: "Bot?",
 				filterable: true,
 				width: "<cfif session.isMobile>6<cfelse>7</cfif>%",
-				template: "#= IsBot ? 'Yes' : 'No' #"</cfif>
+				template: "#= IsBot ? (window.galaxieT ? galaxieT('js.buttonYes') : 'Yes') : (window.galaxieT ? galaxieT('js.buttonNo') : 'No') #"</cfif>
 			}, {
 				field: "Date",
 				title: "Date",

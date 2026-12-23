@@ -1233,20 +1233,24 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 	return html.toString();
 }
 
-public string function addPlacementLinks(required string html, required numeric postId, required string linkUrl) output="false" hint="Adds links for the forms assigned to a post under 'Show on' (they aren't in the post's text, so replacePlaceholders doesn't see them) to the end of the HTML, for the subscriber email and the feeds." {
+private string function onSite(required string key, required string title hint="Already HTML encoded.", string language = "") output="false" hint="The text of a link that stands in for a form, booking, product, scene or documents in an email or a feed (5.35), in the language. The words are encoded; the title, already encoded, is put in after." {
+	return replace(encodeForHtml(application.blog.t(arguments.key, { name: "{name}" }, arguments.language)), "{name}", arguments.title, "all");
+}
+
+public string function addPlacementLinks(required string html, required numeric postId, required string linkUrl, string language = "" hint="The words' language (5.35); empty is the page's.") output="false" hint="Adds links for the forms assigned to a post under 'Show on' (they aren't in the post's text, so replacePlaceholders doesn't see them) to the end of the HTML, for the subscriber email and the feeds." {
 	var result = arguments.html;
 	var placement = "";
 	for (placement in getPlacementsForPost(arguments.postId)) {
 		if (placement.showForm) {
-			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formOnSite", { name: placement.title })) & '</a></p>';
+			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formOnSite", { name: placement.title }, arguments.language)) & '</a></p>';
 		} else {
-			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formListOnSite", { name: placement.title })) & '</a></p>';
+			result = result & '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & encodeForHtml(application.blog.t("email.formListOnSite", { name: placement.title }, arguments.language)) & '</a></p>';
 		}
 	}
 	return result;
 }
 
-public string function replacePlaceholders(required string html, required string linkUrl hint="The post's own address.") output="false" hint="Swaps each form placed in a post (<div class='galaxieWebForm' data-webform='alias'>[Form: Title]</div>) for a link to the post, for where the form can't work: the subscriber email (Renderer.cfc) and the RSS and Atom feeds (blog.cfc, which then reduce it to its text). Returns the HTML unchanged when it has no forms." {
+public string function replacePlaceholders(required string html, required string linkUrl hint="The post's own address.", string language = "" hint="The links' language (5.35); empty is the page's.") output="false" hint="Swaps each form placed in a post (<div class='galaxieWebForm' data-webform='alias'>[Form: Title]</div>) for a link to the post, for where the form can't work: the subscriber email (Renderer.cfc) and the RSS and Atom feeds (blog.cfc, which then reduce it to its text). Returns the HTML unchanged when it has no forms." {
 	var result = arguments.html;
 	var match = "";
 	var title = "";
@@ -1268,20 +1272,20 @@ public string function replacePlaceholders(required string html, required string
 		title = trim(reReplace(mid(result, match.pos[3], match.len[3]), "<[^>]*>", "", "all"));
 		title = trim(reReplaceNoCase(title, "^\[(Form|Sign-up list|Booking|Product|Scene):\s*(.*)\]$", "\2"));
 		if (mid(result, match.pos[2], match.len[2]) eq "Scene") {
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) ? 'See "' & title & '" on the website' : 'See it on the website') & '</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite(len(title) ? "email.sceneOnSite" : "email.sceneOnSiteAny", title, arguments.language) & '</a></p>';
 		} else if (mid(result, match.pos[2], match.len[2]) eq "Booking") {
 			// A booking widget (Bookings, 2026-10-14).
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) and title neq "All bookings" ? 'Book "' & title & '" on the website' : 'Book a time on the website') & '</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite(len(title) and title neq "All bookings" ? "email.bookingOnSite" : "email.bookingOnSiteAny", title, arguments.language) & '</a></p>';
 		} else if (mid(result, match.pos[2], match.len[2]) eq "Documents") {
 			// The Documents block (2026-12-17): never what is in it, since a feed or an email goes to everyone.
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">See the documents on the website</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite("email.documentsOnSite", "", arguments.language) & '</a></p>';
 		} else if (mid(result, match.pos[2], match.len[2]) eq "Product") {
 			// A product card (the shop, 2026-10-21).
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) and title neq "All products" ? 'Buy "' & title & '" on the website' : 'See what''s for sale on the website') & '</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite(len(title) and title neq "All products" ? "email.productOnSite" : "email.productOnSiteAny", title, arguments.language) & '</a></p>';
 		} else if (mid(result, match.pos[2], match.len[2]) eq "WebFormList") {
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) ? 'See the sign-up list "' & title & '" on the website' : 'See the sign-up list on the website') & '</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite(len(title) ? "email.formListOnSite" : "email.formListOnSiteAny", title, arguments.language) & '</a></p>';
 		} else {
-			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) ? 'Fill in the form "' & title & '" on the website' : 'Fill in the form on the website') & '</a></p>';
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & onSite(len(title) ? "email.formOnSite" : "email.formOnSiteAny", title, arguments.language) & '</a></p>';
 		}
 		// left() with 0 throws on ACF (Lucee allows it), so a placeholder at the very start of the post needs its own case.
 		result = (match.pos[1] gt 1 ? left(result, match.pos[1] - 1) : "") & replacement & mid(result, match.pos[1] + match.len[1], len(result));

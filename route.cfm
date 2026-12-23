@@ -26,7 +26,7 @@ doesn't claim is "not found". The code in plugins/ itself is still never reachab
 		routePath = reReplaceNoCase(trim(cgi.path_info), "^.*route\.cfm", "");
 	}
 	routePath = "/" & reReplace(routePath, "^/+", "");
-	routeAnswer = { "status": 404, "contentType": "text/plain; charset=utf-8", "headers": {}, "body": "Not found." };
+	routeAnswer = { "status": 404, "contentType": "text/plain; charset=utf-8", "headers": {}, "body": (structKeyExists(application, "blog") ? application.blog.t("notFound.plain") : "Not found.") };
 	routeTarget = {};
 	if (structKeyExists(application, "blog") and structKeyExists(application.blog, "plugins") and len(routePath) le 300
 		and reFind("^/[A-Za-z0-9._/@:%+=~-]*$", routePath) and not find("..", routePath)) {

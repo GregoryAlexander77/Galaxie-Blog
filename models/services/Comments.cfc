@@ -581,6 +581,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		var post = "";
 		var link = "";
 		var body = "";
+		var replyLanguage = "";
 		if (isNull(reply) or isNull(reply.getParentCommentRef()) or val(reply.getParentCommentRef()) eq 0 or not (reply.getApproved() eq true)) {
 			return false;
 		}
@@ -593,21 +594,29 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			return false;
 		}
 		toEmail = trim(parent.getCommenterRef().getEmail() ?: "");
-		fromName = isNull(reply.getCommenterRef()) ? "Someone" : trim(reply.getCommenterRef().getFullName() ?: "Someone");
+		fromName = isNull(reply.getCommenterRef()) ? "" : trim(reply.getCommenterRef().getFullName() ?: "");
 		// A comment that came from elsewhere (a plugin's, eg. a fediverse reply, 2026-12-13) has an address ending in .invalid: no email.
 		if (not isValid("email", toEmail) or reFindNoCase("\.invalid$", toEmail) or (not isNull(reply.getCommenterRef()) and compareNoCase(toEmail, trim(reply.getCommenterRef().getEmail() ?: "")) eq 0)) {
 			return false;
 		}
 		try {
 			post = reply.getPostRef();
+			// In the post's language (5.35): the one the commenter read and wrote in. Empty is the blog's main language.
+			replyLanguage = trim(post.getLanguage() ?: "");
+			if (not len(replyLanguage)) {
+				replyLanguage = application.blog.getMainLanguage();
+			}
+			if (not len(fromName)) {
+				fromName = variables.blog.t("email.someone", {}, replyLanguage);
+			}
 			link = variables.blog.makeLink(post.getPostId()) & "##c" & reply.getCommentId();
 			savecontent variable="body" {
-				writeOutput("<p>#encodeForHtml(fromName)# replied to your comment on <a href=""#link#"">#encodeForHtml(post.getTitle())#</a>:</p>
+				writeOutput("<p>#replace(encodeForHtml(variables.blog.t("email.replyIntro", { name: fromName }, replyLanguage)), "{link}", "<a href=""#link#"">#encodeForHtml(post.getTitle())#</a>")#</p>
 <blockquote style=""margin: 0 0 1em 0; padding: 8px 14px; border-left: 4px solid ##cccccc;"">#application.Udf.formatComment(reply.getCommentString())#</blockquote>
-<p><a href=""#link#"">Read the reply and join the conversation</a></p>");
+<p><a href=""#link#"">#encodeForHtml(variables.blog.t("email.replyJoin", {}, replyLanguage))#</a></p>");
 			}
-			body = createObject("component", application.rendererComponentPath).renderEmail(email = toEmail, emailTitle = fromName & " replied to your comment", emailTitleLink = link, emailDesc = post.getTitle(), emailBody = body, callToActionText = "Read the reply", callToActionLink = link);
-			variables.utils.mail(to = toEmail, subject = fromName & " replied to your comment on " & post.getTitle(), body = body, cc = "");
+			body = createObject("component", application.rendererComponentPath).renderEmail(email = toEmail, emailTitle = variables.blog.t("email.replyTitle", { name: fromName }, replyLanguage), emailTitleLink = link, emailDesc = post.getTitle(), emailBody = body, language = replyLanguage, callToActionText = variables.blog.t("email.replyButton", {}, replyLanguage), callToActionLink = link);
+			variables.utils.mail(to = toEmail, subject = variables.blog.t("email.replySubject", { name: fromName, post: post.getTitle() }, replyLanguage), body = body, cc = "");
 			return true;
 		} catch (any cfcatch) {
 			return false;
@@ -712,7 +721,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				// One address or mail problem doesn't stop the others (the Email Log has it).
 				try {
 					body = RendererObj.renderCommentEmailToPostSubscribers(commentId = arguments.commentId, emailTo = subscriber["SubscriberEmail"]);
-					UtilsObj.mail(to = subscriber["SubscriberEmail"], subject = "Message sent via #application.BlogDbObj.getBlogTitle()#", body = body);
+					UtilsObj.mail(to = subscriber["SubscriberEmail"], subject = application.blog.t("email.commentSubject", { blog: application.BlogDbObj.getBlogTitle() }), body = body);
 					sent++;
 				} catch (any cfcatch) {
 				}

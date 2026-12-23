@@ -1169,7 +1169,7 @@ private string function eventsPageScript() output="false" hint="The Events page'
 public string function buildFeed() output="false" hint="The public calendar feed: this blog's events from the last 90 days on, as one iCalendar file that Google, Outlook and Apple Calendar subscribe to. Each event keeps its UID, so changes update the subscribed copy." {
 	var CRLF = chr(13) & chr(10);
 	var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Galaxie Blog//Events//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-		"X-WR-CALNAME:" & icsText(application.BlogDbObj.getBlogTitle() & " events"),
+		"X-WR-CALNAME:" & icsText(application.blog.t("events.feedName", { blog: application.BlogDbObj.getBlogTitle() }, application.blog.getMainLanguage())),
 		"REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
 	var item = {};
 	var line = "";

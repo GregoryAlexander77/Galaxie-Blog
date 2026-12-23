@@ -17,14 +17,24 @@
 		cfcontent(type="text/plain; charset=utf-8", reset="true");
 		abort;
 	}
+	param name="url.lang" default="";
+	// A download link has no language of its own: ?lang=fr, or the page of this blog the link was on. The messages below, and the
+	// Documents page a visitor is sent to, speak it.
+	docLangAsked = reReplace(trim(url.lang), "[^A-Za-z0-9-]", "", "all");
+	if (len(docLangAsked)) {
+		application.blog.useLanguageOf("?lang=" & left(docLangAsked, 20));
+	} else if (len(cgi.http_referer) and left(cgi.http_referer, len(application.blogHostUrl)) eq application.blogHostUrl) {
+		application.blog.useLanguageOf(cgi.http_referer);
+	}
+	docLang = application.blog.getPageLanguageCode();
 	docFile = application.blog.getDocuments().prepareDownload(trim(url.id), trim(url.v));
 	docId = reFind("^[0-9]{1,9}$", trim(url.id)) ? trim(url.id) : "";
 	if (docFile.status eq 401) {
-		location(url=application.baseUrl & "/documents/index.cfm" & (len(docId) ? "?get=" & docId : ""), addToken=false);
+		location(url=application.baseUrl & "/documents/index.cfm" & (len(docId) ? "?get=" & docId : "") & (len(docLang) ? (len(docId) ? "&" : "?") & "lang=" & encodeForUrl(docLang) : ""), addToken=false);
 	}
 	if (docFile.status eq 404 and len(docId)) {
 		// Signed in, but their work account's groups were confirmed too long ago to count: ask the service again, once, and come back.
-		docAgain = application.members.signInAgain(returnUrl = application.blogHostUrl & "/documents/get.cfm?id=" & docId, auto = true);
+		docAgain = application.members.signInAgain(returnUrl = application.blogHostUrl & "/documents/get.cfm?id=" & docId & (len(docLang) ? "&lang=" & encodeForUrl(docLang) : ""), auto = true);
 		if (docAgain.needed) {
 			location(url=docAgain.url, addToken=false);
 		}
@@ -36,7 +46,7 @@
 		cfheader(name="Cache-Control", value="no-store");
 		cfcontent(type="text/html; charset=utf-8", reset="true");
 	</cfscript>
-	<cfoutput><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Document</title></head><body style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;line-height:1.5"><h1 style="font-size:22px">This document can't be opened</h1><p>#encodeForHtml(docFile.message)#</p><p><a href="#encodeForHtmlAttribute(application.baseUrl)#/documents/index.cfm">See the documents you can open</a></p></body></html></cfoutput>
+	<cfoutput><!doctype html><html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#" dir="#encodeForHtmlAttribute(application.blog.getPageDirection())#"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>#encodeForHtml(application.blog.t("documents.error.pageTitle"))#</title></head><body style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;line-height:1.5"><h1 style="font-size:22px">#encodeForHtml(application.blog.t("documents.error.cantOpen"))#</h1><p>#encodeForHtml(docFile.message)#</p><p><a href="#encodeForHtmlAttribute(application.baseUrl)#/documents/index.cfm#len(docLang) ? "?lang=" & encodeForUrl(docLang) : ""#">#encodeForHtml(application.blog.t("documents.error.seeYours"))#</a></p></body></html></cfoutput>
 	<cfabort>
 </cfif>
 <cfscript>

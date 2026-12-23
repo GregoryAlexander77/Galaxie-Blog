@@ -165,7 +165,7 @@
 				<nav>
 					<ol class="cd-breadcrumb triangle">
 						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
-						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="Blog">Blog</a></li>
+						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.blog"))#</cfoutput>"><cfoutput>#application.blog.t("nav.blog")#</cfoutput></a></li>
 						<li class="current"><a href="<cfoutput>#application.blog.makeCollectionLink(homepageCollectionId)#</cfoutput>" class="k-content"><cfoutput>#breadcrumbCollection.getTitle()#</cfoutput></a></li>
 					</ol>
 				</nav>
@@ -179,7 +179,7 @@
 				<nav>
 					<ol class="cd-breadcrumb triangle">
 						<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.home"))#</cfoutput>"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
-						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="Blog">Blog</a></li>
+						<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.blog"))#</cfoutput>"><cfoutput>#application.blog.t("nav.blog")#</cfoutput></a></li>
 						<cfoutput query="getParentCategories">
 						<cfif getParentCategories.recordcount>
 						<li><a href="#CategoryLink#" aria-label="#CategoryLink#" class="k-content" aria-label="#encodeForHtmlAttribute(application.blog.t('nav.blogCategory'))#">#category#</a></li>
@@ -514,7 +514,7 @@
 	</cfloop>
 </cfif>
 											<cfif parentSite and !isPageMode()>
-												<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"  aria-label="Blog">Blog</a></li>
+												<li><a href="<cfoutput>#application.blog.getHomeLink()#</cfoutput>"  aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("nav.blog"))#</cfoutput>"><cfoutput>#application.blog.t("nav.blog")#</cfoutput></a></li>
 											</cfif>
 												<cfloop from="1" to="#arrayLen(getCategories)#" index="i">
 												<cfsilent>
@@ -569,7 +569,7 @@
 								<cfif getPageMode() neq 'post'>
 									<button type="button" class="k-button" style="width:225px; font-size:0.875em;" onClick="location.href='#postLink###more';">
 										<!--- Use a font icon. There needs to be hard coded non breaking spaces next to the image for some odd reason. A simple space won't work.--->
-										<i class="fas fa-chevron-circle-down" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;Continue Reading...
+										<i class="fas fa-chevron-circle-down" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#application.blog.t("post.continueReading")#</cfoutput>
 									</button>
 								<cfelse>
 									<!--- Show the more body in addition to the post --->
@@ -829,7 +829,7 @@
 							**********************************************************************************************--->
 							</cfsilent>
 						<cfif arrayLen(getTags)>
-							<h2 class="topContent">Tags</h2>
+							<h2 class="topContent"><cfoutput>#application.blog.t("post.tags")#</cfoutput></h2>
 							<span>
 								<!--- Loop through the tags array. --->
 								<cfloop from="1" to="#arrayLen(getTags)#" index="i">
@@ -913,7 +913,7 @@
 												&nbsp;<i class="fa-brands fa-x-twitter"></i>&nbsp;
 											</button></a>
 										</cfif><cfif structKeyExists(authorData[1], "DisplayEmailOnBio") and authorData[1]["DisplayEmailOnBio"]>
-											<a href="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" aria-label="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" class="k-content"><button id="email" aria-label="email" class="k-button" style="#kendoIconButtonStyle#">
+											<a href="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" aria-label="mailto:<cfoutput>#authorData[1]['Email']#</cfoutput>" class="k-content"><button id="email" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.emailButton"))#</cfoutput>" class="k-button" style="#kendoIconButtonStyle#">
 												&nbsp;<i class="fa-solid fa-envelope"></i>&nbsp;
 											</button></a>
 										</cfif>
@@ -1071,7 +1071,7 @@
 			</cfoutput></cfloop><!---<cfloop from="1" to="#arrayLen(getPost)#" index="i">--->
 		</cfif><!---<cfif condensedGridView>--->
 	</cfif><!---<cfif arrayLen(getPost)>--->
-	<a href="#" id="pagerAnchor" aria-label="Pager+"></a><!--- This anchor is used to quickly scroll to the bottom of the page using the menu --->	
+	<a href="#" id="pagerAnchor" aria-label="<cfoutput>#encodeForHtmlAttribute(application.blog.t("pager.anchor"))#</cfoutput>"></a><!--- This anchor is used to quickly scroll to the bottom of the page using the menu --->	
 	<cfif (URL.startRow gt 1) or (arrayLen(getPost) gte maxEntries)>	
 		<cfsilent>
 		<!--- *******************************************************************************************************
@@ -1247,7 +1247,7 @@
 						<cfoutput>#application.blog.t("notFound.text")#
 						#replace(application.blog.t("notFound.homeOrSearch"), "{link}", '<a href="' & encodeForHtmlAttribute(len(application.baseUrl) ? application.baseUrl & '/' : '/') & '">' & application.blog.t("notFound.homeLink") & '</a>')#</cfoutput>
 					<cfelseif url.mode is "day">
-						There are no entries for the selected dates. Please select a highlighted date in the calendar control.
+						<cfoutput>#application.blog.t("calendar.noEntriesForDates")#</cfoutput>
 						<!--- Kind of a hack. Fill the div, otherwise the side content will push to the left (see float left comment near the top of the page.)--->
 						&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
 						&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
@@ -1255,11 +1255,11 @@
 					<cfelse>
 						<!--- Handle errors when the post alias in the URL was not found. This could be the result of someone manually changing the URL, or if the post has not yet been released yet. --->
 						<cfif not postFound>
-						Post not available or found.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+						<cfoutput>#application.blog.t("notFound.post")#</cfoutput>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
 						&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
 						<cfelse>
 						<!--- This occurs when there is an error, or the blog is completely empty after installation. --->
-						There are no blog entries.
+						<cfoutput>#application.blog.t("home.noEntries")#</cfoutput>
 						</cfif>
 					</cfif>
 					<br/><br/>

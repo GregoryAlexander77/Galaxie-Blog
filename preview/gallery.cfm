@@ -7,12 +7,12 @@
 <cfif not reFind("^[0-9]{1,9}$", URL.galleryId)><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <!--- One that exists (2026-12-06, owner): a number with no MediaGallery behind it is not found too. --->
 <cfif isNull(entityLoadByPK("MediaGallery", URL.galleryId))><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <cfscript>
 	param name="darkTheme" default="false";
 	// Set the page

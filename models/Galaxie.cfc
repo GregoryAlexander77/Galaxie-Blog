@@ -621,8 +621,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			return variables.pageTextScriptKept[pageLanguage];
 		}
 		words = getLanguage().getTextFor(pageLanguage, "js.,comments.");
-		// Signing in, My account, the shop, bookings, events and forms: their scripts have the English, so only other words are sent.
-		structAppend(words, getLanguage().getChangedTextFor(pageLanguage, "signin.,account.,shop.,booking.,rsvp.,forms.,member.somethingWrong"), true);
+		// Signing in, My account, the shop, bookings, events, forms and documents: their scripts have the English, so only other words are sent.
+		structAppend(words, getLanguage().getChangedTextFor(pageLanguage, "signin.,account.,shop.,booking.,rsvp.,forms.,documents.,member.somethingWrong"), true);
 		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
 		for (key in words) {
 			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));

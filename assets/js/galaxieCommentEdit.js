@@ -22,9 +22,12 @@
 
 	function minutesText(seconds) {
 		var m = Math.max(1, Math.ceil(seconds / 60));
-		if (m >= 120 && m % 60 === 0) { return (m / 60) + " hours"; }
-		return m === 1 ? "1 minute" : m + " minutes";
+		if (m >= 120 && m % 60 === 0) { return tx("js.hours", { count: m / 60 }, (m / 60) + " hours"); }
+		return tx("js.minutes", { count: m }, m === 1 ? "1 minute" : m + " minutes");
 	}
+
+	// The page's language, for api/Comments.cfc's messages (Application.cfc languageRequest reads this header, as for $.ajax in blogJsContent.cfm).
+	function headers() { return document.documentElement.lang ? { "X-Galaxie-Language": document.documentElement.lang } : {}; }
 
 	function hide(button) {
 		button.style.display = "none";
@@ -35,7 +38,7 @@
 		button.setAttribute("data-edit-mode", mode);
 		button.style.display = "";
 		if (mode === "member") {
-			button.title = "You can change your comment for " + minutesText(secondsLeft) + " more";
+			button.title = tx("comments.canChangeFor", { time: minutesText(secondsLeft) }, "You can change your comment for " + minutesText(secondsLeft) + " more");
 			// Hidden again when the time is up (the server checks it too).
 			timers.push(setTimeout(function () { hide(button); }, Math.min(secondsLeft, 86400) * 1000));
 		} else {
@@ -56,7 +59,7 @@
 			timers = [];
 		}
 		Object.keys(byPost).forEach(function (postId) {
-			fetch(url + "?method=getCommentEditState&postId=" + encodeURIComponent(postId), { credentials: "same-origin", cache: "no-store" })
+			fetch(url + "?method=getCommentEditState&postId=" + encodeURIComponent(postId), { credentials: "same-origin", cache: "no-store", headers: headers() })
 				.then(function (r) { return r.ok ? r.json() : {}; })
 				.then(function (data) {
 					if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = {}; } }
@@ -116,14 +119,15 @@
 		}).data("kendoWindow").center();
 	}
 
-	function markEdited(commentId, edited) {
+	function markEdited(commentId, edited, editedDate, editedTime) {
 		var head = document.getElementById("c" + commentId);
 		var cell = head ? head.querySelector("td") : null;
 		if (!cell || cell.querySelector(".galaxieCommentEdited")) { return; }
 		var mark = document.createElement("span");
 		mark.className = "galaxieCommentEdited";
 		mark.textContent = tx("comments.edited", {}, "edited");
-		if (edited) { mark.title = "Edited " + edited; }
+		if (editedDate && editedTime) { mark.title = tx("comments.editedOn", { date: editedDate, time: editedTime }, "Edited " + editedDate + " at " + editedTime); }
+		else if (edited) { mark.title = "Edited " + edited; }
 		// The header ends with a stray </p>, which the browser turns into an empty paragraph: the mark goes in front of it.
 		var after = cell.querySelector("p");
 		cell.insertBefore(document.createTextNode(" \u00b7 "), after);
@@ -144,7 +148,7 @@
 		var body = new URLSearchParams({ commentId: commentId, comment: pack(text) });
 		body.append(admin ? "csrfToken" : "csrf", csrf ? csrf.value : "");
 		if (admin && approve) { body.append("approve", "true"); }
-		fetch(url + "?method=" + (admin ? "adminEditComment" : "memberEditComment"), { method: "POST", credentials: "same-origin", body: body })
+		fetch(url + "?method=" + (admin ? "adminEditComment" : "memberEditComment"), { method: "POST", credentials: "same-origin", body: body, headers: headers() })
 			.then(function (r) { return r.ok ? r.json() : null; })
 			.then(function (answer) {
 				if (typeof answer === "string") { try { answer = JSON.parse(answer); } catch (e) { answer = null; } }
@@ -167,7 +171,7 @@
 					// formatComment's html: the server encodes everything the member typed.
 					div.innerHTML = answer.html;
 					if (window.Prism && typeof Prism.highlightAllUnder === "function") { try { Prism.highlightAllUnder(div); } catch (e) {} }
-					if (!admin && answer.message !== "Nothing changed.") { markEdited(commentId, answer.edited); }
+					if (!admin && String(answer.unchanged) !== "true") { markEdited(commentId, answer.edited, answer.editedDate, answer.editedTime); }
 				}
 				closeWindow();
 				if (afterSave) { try { afterSave(answer); } catch (e) {} }

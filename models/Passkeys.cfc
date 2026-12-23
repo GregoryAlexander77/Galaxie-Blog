@@ -50,7 +50,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		var u = trim(application.blogHostUrl ?: "");
 		var m = reFindNoCase("^(https?)://([^/:]+)(:[0-9]+)?", u, 1, true);
 		if (not m.pos[1]) {
-			throw(message="The blog's address isn't set, so passkeys can't be used.");
+			throw(type="Galaxie.passkey", message=application.blog.t("signin.error.passkeyNoAddress"));
 		}
 		local.scheme = lCase(mid(u, m.pos[2], m.len[2]));
 		local.host = lCase(mid(u, m.pos[3], m.len[3]));
@@ -339,7 +339,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 
 	public string function nameFromUserAgent(required string userAgent) output="false" hint="A name for a new passkey from the browser: eg. Windows, Chrome." {
 		var ua = arguments.userAgent;
-		var device = reFindNoCase("iPhone|iPad", ua) ? "iPhone or iPad" : (findNoCase("Android", ua) ? "Android" : (findNoCase("Windows", ua) ? "Windows" : (findNoCase("Mac OS", ua) ? "Mac" : (findNoCase("Linux", ua) ? "Linux" : "This device"))));
+		var device = reFindNoCase("iPhone|iPad", ua) ? application.blog.t("account.passkeyApple") : (findNoCase("Android", ua) ? "Android" : (findNoCase("Windows", ua) ? "Windows" : (findNoCase("Mac OS", ua) ? "Mac" : (findNoCase("Linux", ua) ? "Linux" : application.blog.t("account.passkeyThisDevice")))));
 		var browser = findNoCase("Edg/", ua) ? "Edge" : (findNoCase("Firefox/", ua) ? "Firefox" : (findNoCase("Chrome/", ua) ? "Chrome" : (findNoCase("Safari/", ua) ? "Safari" : "")));
 		return device & (len(browser) ? ", " & browser : "");
 	}

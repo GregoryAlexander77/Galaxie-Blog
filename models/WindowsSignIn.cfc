@@ -146,7 +146,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 	}
 
 	public struct function lookupUser(required string userName) output="false" hint="Finds a user name in the directory. Returns { found, message, dn, fullName, firstName, lastName, email, groups (DNs) }." {
-		var result = { "found": false, "message": "", "dn": "", "fullName": "", "firstName": "", "lastName": "", "email": "", "groups": [], "department": "", "title": "", "office": "" };
+		var result = { "found": false, "message": "", "reason": "", "dn": "", "fullName": "", "firstName": "", "lastName": "", "email": "", "groups": [], "department": "", "title": "", "office": "" };
 		var attribute = variables.signIn.getSetting("ldapUserAttribute", "sAMAccountName");
 		var entry = "";
 		if (not len(trim(arguments.userName))) {
@@ -156,6 +156,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 		// The attribute name comes from the settings, but it goes into the filter as it is, so only a plain name is allowed.
 		if (not reFind("^[A-Za-z][A-Za-z0-9-]*$", attribute)) {
 			result.message = "The user name attribute in the Sign-in settings isn't a valid attribute name.";
+			result.reason = "setup";
 			return result;
 		}
 		try {
@@ -166,6 +167,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 		}
 		if (entry.recordCount neq 1) {
 			result.message = entry.recordCount ? "More than one directory entry has this user name." : "This user name isn't in the directory.";
+			result.reason = entry.recordCount ? "ambiguous" : "unknown";
 			return result;
 		}
 		result.found = true;
@@ -340,7 +342,13 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 		}
 		person = lookupUser(name.user);
 		if (not person.found) {
-			result.message = find("The directory couldn't be reached", person.message) eq 1 ? application.blog.t("signin.error.windowsDirectory") : person.message;
+			// The member's words (5.35): lookupUser's messages are English, for the admin sign-in.
+			switch (person.reason ?: "") {
+				case "ambiguous": result.message = application.blog.t("signin.error.windowsAmbiguous"); break;
+				case "unknown": result.message = application.blog.t("signin.error.windowsUnknown"); break;
+				case "setup": result.message = application.blog.t("signin.error.windowsSetup"); break;
+				default: result.message = find("The directory couldn't be reached", person.message) eq 1 ? application.blog.t("signin.error.windowsDirectory") : person.message;
+			}
 			return result;
 		}
 		/* The directory's email address, which the domain vouches for. Without one, the account's own address when the domain is a

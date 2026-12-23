@@ -231,7 +231,7 @@ mediaPlayer video {
 	<cfif provider eq 'youTube'>
 		<div class="k-content wide">
 			<div class="plyr__video-embed" id="mediaPlayer">
-				<iframe title="media player"
+				<iframe title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("player.title"))#</cfoutput>"
 					width="<cfoutput>#width#</cfoutput>"
 					height="<cfoutput>#height#</cfoutput>"
 					src="<cfoutput>#YouTubeUrl#</cfoutput>"
@@ -244,7 +244,7 @@ mediaPlayer video {
 	<cfelseif provider eq 'vimeo'>
 		<div class="k-content wide">
 			<div class="plyr__video-embed" id="mediaPlayer">
-				<iframe title="media player"
+				<iframe title="<cfoutput>#encodeForHtmlAttribute(application.blog.t("player.title"))#</cfoutput>"
 					width="<cfoutput>#width#</cfoutput>"
 					height="<cfoutput>#height#</cfoutput>"
 					src="<cfoutput>#vimeoUrl#</cfoutput>"

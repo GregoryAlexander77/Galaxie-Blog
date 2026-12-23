@@ -11,7 +11,7 @@
 <cfif not reFind("^[0-9]{1,9}$", URL.carouselId)><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <cfscript>
 	param name="darkTheme" default="false";
 	// Set the page

@@ -329,8 +329,8 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 					if (not val(commentId)) {
 						response[ "success" ] = false;
 						response[ "dbSuccess" ] = false;
-						response[ "dbErrorMessage" ] = "This post isn't taking comments.";
-						response[ "errorMessage" ] = "This post isn't taking comments.";
+						response[ "dbErrorMessage" ] = application.blog.t("commentForm.error.notTaking");
+						response[ "errorMessage" ] = response[ "dbErrorMessage" ];
 						if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 					}
 					// A member signed in with their own email: the comment shows their picture (2026-11-15). Members.cfc checks both.
@@ -452,7 +452,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 			return false;
 		}
 		// ************* Render email to new subscriber asking them to double opt in *************
-		emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & arguments.token;
+		emailTitleLink = application.blog.getVisitorLink('confirmSubscription=true&token=' & arguments.token);
 		emailBody = RendererObj.renderEmail(
 			email = arguments.email,
 			emailTitle = application.blog.t("email.subscriptionTitle", {blog: application.BlogDbObj.getBlogTitle()}),
@@ -988,21 +988,21 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		return reactionAnswer(response);
 	}
 
-	remote function memberEditComment(any csrf="", any commentId="0", any comment="") returnformat="json" output="false" hint="A signed-in member changes their own comment, within the time Blog Options allows. POST with the member's csrf; the text comes past Global Script Protection like a new comment's (bypassScriptProtection). { success, message, moderated, html, edited }." {
-		var response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+	remote function memberEditComment(any csrf="", any commentId="0", any comment="") returnformat="json" output="false" hint="A signed-in member changes their own comment, within the time Blog Options allows. POST with the member's csrf; the text comes past Global Script Protection like a new comment's (bypassScriptProtection). { success, message, moderated, html, edited, editedDate, editedTime, unchanged }. The messages are in the page's language (the X-Galaxie-Language header)." {
+		var response = { "success": false, "message": application.blog.t("comments.notSaved") };
 		var edits = "";
 		var newText = "";
 		var saved = {};
 		try {
 			if (cgi.request_method neq "POST" or not structKeyExists(application, "members") or not application.members.checkCsrfToken(arguments.csrf)) {
-				response.message = "Your session has ended. Reload the page and try again.";
+				response.message = application.blog.t("editComment.error.sessionEnded");
 			} else if (not isNumeric(arguments.commentId)) {
-				response.message = "That comment wasn't found.";
+				response.message = application.blog.t("editComment.notFound");
 			} else {
 				newText = application.Udf.unpackFromBrowser(arguments.comment);
 				edits = commentEdits();
 				saved = edits.saveMemberEdit(val(arguments.commentId), newText);
-				response = { "success": saved.success, "message": saved.message, "moderated": saved.moderated, "html": saved.html, "edited": saved.edited ?: "" };
+				response = { "success": saved.success, "message": saved.message, "moderated": saved.moderated, "html": saved.html, "edited": saved.edited ?: "", "editedDate": saved.editedDate ?: "", "editedTime": saved.editedTime ?: "", "unchanged": saved.unchanged ?: false };
 				// The owner hears about an edit that has to be approved again, like a new comment.
 				if (saved.success and saved.moderated) {
 					try {
@@ -1014,7 +1014,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 			}
 		} catch (any cfcatch) {
 			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Comments.memberEditComment: #cfcatch.message# #cfcatch.detail#");
-			response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+			response = { "success": false, "message": application.blog.t("comments.notSaved") };
 		}
 		cfheader(name="Cache-Control", value="no-store");
 		return reactionAnswer(response);

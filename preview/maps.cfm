@@ -5,12 +5,12 @@
 <cfif not reFind("^[0-9]{1,9}$", URL.mapId)><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <!--- One that exists (2026-12-06, owner): a number with no Map behind it is not found too. --->
 <cfif isNull(entityLoadByPK("Map", URL.mapId))><cfscript>
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
-</cfscript>Not found<cfabort></cfif>
+</cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
 <!--- Either 'static' or 'route' --->
 <cfscript>
 	param name="URL.mapType" default="static";

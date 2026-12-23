@@ -564,19 +564,19 @@ This section has been completely redesigned by Gregory --->
 							<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 							<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
 								placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
-								data-required-msg="Captcha text is required." 
-								data-captcha-msg="The text does not match." />
+								data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaRequired"))#</cfoutput>" 
+								data-captcha-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaMismatch"))#</cfoutput>" />
 							</td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
-								<img src="#: captchaImageUrl #" alt="Captcha" align="left" vspace="5" border="1" />
+								<img src="#: captchaImageUrl #" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.captchaAlt"))#</cfoutput>" align="left" vspace="5" border="1" />
 							</td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
 								<button type="button" class="k-button" onClick="reloadCaptcha()">
-									<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;New Captcha
+									<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#application.blog.t("form.newCaptcha")#</cfoutput>
 								</button>
 							</td>
 						</tr>	
@@ -720,15 +720,15 @@ This section has been completely redesigned by Gregory --->
 						<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 						<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
 							placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
-							data-required-msg="Captcha text is required." 
-							data-captcha-msg="The text does not match." />
+							data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaRequired"))#</cfoutput>" 
+							data-captcha-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaMismatch"))#</cfoutput>" />
 						</td>
 					</tr>
 					<tr class='k-alt'>
 						<td align="right"></td>
 						<td></td>
 						<td align="left">
-							<img src="#: captchaImageUrl #" alt="Captcha" align="left" vspace="5" border="1" />
+							<img src="#: captchaImageUrl #" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.captchaAlt"))#</cfoutput>" align="left" vspace="5" border="1" />
 						</td> 
 					</tr>
 					<tr class='k-alt'>
@@ -736,7 +736,7 @@ This section has been completely redesigned by Gregory --->
 						<td></td>
 						<td>
 							<button type="button" class="k-button" onClick="reloadCaptcha()">
-								<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;New Captcha
+								<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#application.blog.t("form.newCaptcha")#</cfoutput>
 							</button>
 						</td>
 					</tr>

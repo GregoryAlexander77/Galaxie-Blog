@@ -458,7 +458,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 					response = { "success": true, "options": application.members.passkeys().signInOptions("member") };
 				}
 			}
-		} catch (any cfcatch) { response = { "success": false, "message": cfcatch.message }; }
+		} catch (any cfcatch) { response = { "success": false, "message": cfcatch.type eq "Galaxie.passkey" ? cfcatch.message : application.blog.t("member.somethingWrong") }; }
 		cfheader(name="Cache-Control", value="no-store");
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

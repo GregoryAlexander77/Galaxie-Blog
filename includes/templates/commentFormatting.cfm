@@ -173,7 +173,7 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 				<!--- Code samples are highlighted with the page's own Prism, which knows these languages; formatComment knows the same ones. --->
 				codesample_global_prismjs: true,
 				codesample_languages: [
-					{ text: 'HTML, XML or CFML tags', value: 'markup' },
+					{ text: <cfoutput>"#encodeForJavaScript(application.blog.t('code.markupTags'))#"</cfoutput>, value: 'markup' },
 					{ text: 'CFScript', value: 'cfscript' },
 					{ text: 'JavaScript', value: 'javascript' },
 					{ text: 'CSS', value: 'css' },
@@ -184,8 +184,8 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 
 					{ text: 'PHP', value: 'php' },
 					{ text: 'Python', value: 'python' },
-					{ text: 'Bash (Linux, macOS)', value: 'bash' },
-					{ text: 'PowerShell (Windows)', value: 'powershell' }
+					{ text: <cfoutput>"#encodeForJavaScript(application.blog.t('code.bash'))#"</cfoutput>, value: 'bash' },
+					{ text: <cfoutput>"#encodeForJavaScript(application.blog.t('code.powerShell'))#"</cfoutput>, value: 'powershell' }
 				],
 				textpattern_patterns: [
 					{ start: '**', end: '**', format: 'bold' },
