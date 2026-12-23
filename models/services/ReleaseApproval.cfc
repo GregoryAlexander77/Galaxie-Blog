@@ -35,6 +35,8 @@
 		releaseRequest:  id, action (apply or rollback), from, to, commit, written, deleted, steps, requested (UTC), until (UTC)
 		releaseAnswer:   id, commit, answer (approved or cancelled), user, ip, at (UTC)
 		releaseHold:     user, at (UTC)
+		releaseProgress: id, to, phase (writing, written, reinitialized, reinit-failed, done, checks-failed), at (UTC), writtenat (UTC):
+		                 what the updater has done since the approval (2026-12-23), for the approval window to follow (progress()).
 */
 component output="false" hint="Approving a release from the blog's admin before the updater writes anything." {
 
@@ -44,6 +46,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		variables.answerFile = variables.folder & "releaseAnswer.ini.cfm";
 		variables.holdFile = variables.folder & "releaseHold.ini.cfm";
 		variables.relaxedUsedFile = variables.folder & "releaseRelaxedUsed.ini.cfm";
+		variables.progressFile = variables.folder & "releaseProgress.ini.cfm";
 		return this;
 	}
 
@@ -215,6 +218,35 @@ component output="false" hint="Approving a release from the blog's admin before 
 			out.answer = ans.answer ?: "";
 		}
 		out.waiting = not out.answered and not expired(out.until);
+		return out;
+	}
+
+	public struct function progress(required string id, required string to) output="false" hint="What happened after an approval (2026-12-23, owner: 'all approvals on this ui should auto init'), for the approval window: { phase, filesWritten, reinitialized, finished, checksFailed, build, dbUpdateNeeded, mayReinit }. The updater from 2026-12-23 on writes config/releaseProgress.ini.cfm; with an older one, the files count as written once the newest build stamp is the release, and the blog as reinitialized once its services were built after that. This runs between the new files and the reinit too, so it uses only what every blog since 5.2 has." {
+		var out = { "phase": "", "filesWritten": false, "reinitialized": false, "finished": false, "checksFailed": false, "build": "", "dbUpdateNeeded": false, "mayReinit": false };
+		var p = {};
+		var stamp = {};
+		var writtenAt = "";
+		var builtAt = application.galaxieServicesBuilt ?: "";
+		try { p = readIni(variables.progressFile); } catch (any readError) { p = {}; }
+		if (len(arguments.id) and (p.id ?: "") eq arguments.id) {
+			out.phase = p.phase ?: "";
+			if (len(p.writtenat ?: "")) {
+				try { writtenAt = dateConvert("utc2local", parseDateTime(replace(replace(p.writtenat, "T", " "), "Z", ""))); } catch (any parseError) { writtenAt = ""; }
+			}
+		}
+		try { stamp = createObject("component", application.modelsComponentPath & ".services.BuildStamps").init().getCurrent(); } catch (any stampError) { stamp = {}; }
+		out.build = stamp.package ?: "";
+		out.filesWritten = listFind("written,reinitialized,reinit-failed,done,checks-failed", out.phase) gt 0 or (len(arguments.to) and out.build eq arguments.to);
+		if (out.filesWritten and not isDate(writtenAt) and len(stamp.file ?: "")) {
+			try { writtenAt = getFileInfo(application.rootDirectoryPath & "config/builds/" & stamp.file).lastModified; } catch (any infoError) { writtenAt = ""; }
+		}
+		out.reinitialized = listFind("reinitialized,done,checks-failed", out.phase) gt 0
+			or (out.filesWritten and isDate(builtAt) and isDate(writtenAt) and dateCompare(builtAt, writtenAt) gt 0);
+		// An older updater says nothing more: the reinit is the end. The one from 2026-12-23 on says done after its post-checks.
+		out.finished = listFind("done,checks-failed", out.phase) gt 0 or (out.reinitialized and not listFind("reinitialized", out.phase));
+		out.checksFailed = out.phase eq "checks-failed";
+		try { out.dbUpdateNeeded = out.reinitialized and structKeyExists(application, "dbBlogVersion") and val(application.dbBlogVersion) lt val(application.blog.getVersion()); } catch (any versionError) { out.dbUpdateNeeded = false; }
+		try { out.mayReinit = application.blog.users.sessionMay("EditServerSetting"); } catch (any mayError) { out.mayReinit = false; }
 		return out;
 	}
 

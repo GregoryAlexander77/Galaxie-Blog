@@ -63,6 +63,15 @@ component displayName="Release" extends="ApiBase" output="false" hint="Approving
 		return answer(approval().decide(reReplace(arguments.id, "[^a-f0-9]", "", "all"), arguments.decision));
 	}
 
+	remote string function getProgress(string csrfToken = "", string id = "", string to = "") returnformat="plain" output="false" hint="What the updater has done since an approval (2026-12-23): ReleaseApproval progress()." {
+		var stop = gate(arguments.csrfToken);
+		var result = {};
+		if (len(stop)) { return stop; }
+		result = approval().progress(reReplace(arguments.id, "[^a-f0-9]", "", "all"), reReplace(arguments.to, "[^A-Za-z0-9._-]", "", "all"));
+		result["success"] = true;
+		return answer(result);
+	}
+
 	remote string function setHold(string csrfToken = "", string on = "false") returnformat="plain" output="false" {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }

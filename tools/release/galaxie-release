@@ -67,7 +67,7 @@ AGENT_RELEASES=${AGENT_RELEASES-https://updates.galaxieblog.org/releases.txt}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
-FORCE=0; WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
+FORCE=0; WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; RID=""; RTO=""; WRITTEN_AT=""; PLAN_W=(); PLAN_D=(); ARGS=()
 ONLY=""; NEXT=""   # --site <name>: sites check, apply and rollback for that one blog
 for a in "$@"; do
   if [ "$NEXT" = site ]; then ONLY=$a; NEXT=""; continue; fi
@@ -311,6 +311,7 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
       if [ "$ans" = approved ] && [ "$(ini_get "$ANS" commit)" = "$tc" ]; then
         APPROVER="$(ini_get "$ANS" user)"; echo "approved by $APPROVER at $(ini_get "$ANS" at)"
         [ "$(ini_get "$ANS" quick)" = yes ] && quick_off
+        RID=$id; RTO=$tt   # for progress(): the approval window follows the update
         rm -f "$REQ" "$ANS"; trap - INT TERM; return 0
       fi
       who=$(ini_get "$ANS" user); rm -f "$REQ" "$ANS"; trap - INT TERM; die "cancelled in the blog by $who; nothing was changed"
@@ -318,6 +319,15 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
     if [ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$until" ]; then rm -f "$REQ" "$ANS"; trap - INT TERM; die "no answer in $APPROVAL_MINUTES minutes; nothing was changed"; fi
     sleep 2
   done
+}
+
+progress() {   # progress <phase>: what the approval window follows (config/releaseProgress.ini.cfm, 2026-12-23; ReleaseApproval.cfc
+  # progress()): writing, written, reinitialized or reinit-failed, then done or checks-failed. Only after an approval in the blog.
+  [ -n "$RID" ] || return 0
+  local now f="$SITE/config/releaseProgress.ini.cfm"; now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  [ "$1" = written ] && WRITTEN_AT=$now
+  printf ';<cfabort>\n[release]\nid=%s\nto=%s\nphase=%s\nat=%s\nwrittenat=%s\n' "$RID" "$RTO" "$1" "$now" "$WRITTEN_AT" > "$f" 2>/dev/null || return 0
+  chown "$OWNER:" "$f" 2>/dev/null; chmod 644 "$f"
 }
 
 leftovers() {   # leftovers <commit>: Application.cfc/.cfm files on the site that the release doesn't have (2026-12-20, savewoodcreek.org:
@@ -350,6 +360,7 @@ go() {   # go <from tag> <to tag> <what>
   else
     if [ $YES = 0 ] && ! asks_blog; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
     approve "$why" "$ft" "$tt" "$tc"
+    progress writing
     errors_before   # the blog's error count now (with a status token), for the post-checks
     mkdir -p "$BACKUPS"; BACKUP="$BACKUPS/before-$tt-$(date +%Y%m%d-%H%M%S).tgz"
     local keep=(); for p in "${PLAN_W[@]}" "${PLAN_D[@]}"; do [ -f "$SITE/$p" ] && keep+=("$p"); done
@@ -362,11 +373,15 @@ go() {   # go <from tag> <to tag> <what>
   echo "$tt $tc $(date -u +%FT%TZ) $why from $ft${APPROVER:+ approved by $APPROVER}${SKIPPED:+ NO APPROVAL (--no-approval) by $SKIPPED}" >> "$STATE/history"
   echo "$tt $tc" > "$STATE/current"
   stamp "$tt"
+  progress written
   leftovers "$tc"
   REINIT=0
   if [ $WEB = 1 ]; then
-    clearcache; reinit_blog; smoke
-    postcheck "$tt" || echo "The post-checks failed: look at the lines above, or go back with  galaxie-release rollback"
+    clearcache; reinit_blog
+    [ "$REINIT" = 1 ] && progress reinitialized || progress reinit-failed
+    smoke
+    if postcheck "$tt"; then progress done
+    else progress checks-failed; echo "The post-checks failed: look at the lines above, or go back with  galaxie-release rollback"; fi
   fi
   [ "$REINIT" = 1 ] && echo "The blog is at $tt." || echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
 }

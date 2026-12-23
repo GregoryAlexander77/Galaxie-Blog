@@ -25,9 +25,14 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	#ra .raCode { font-size: 1.2em; letter-spacing: 2px; width: 10em; }
 	#ra .raResult { display: none; }
 	#ra h4 { margin: 18px 0 6px; }
+	#ra .raSteps { list-style: none; padding: 0; margin: 8px 0 4px; }
+	#ra .raSteps li { margin: 2px 0; opacity: .55; }
+	#ra .raSteps li.raNow, #ra .raSteps li.raDone { opacity: 1; }
+	#ra .raSteps li.raNow { font-weight: bold; }
+	#ra .raSteps i { width: 1.4em; }
 </style>
 <cfoutput>
-<div id="ra" data-request="#raMay ? encodeForHtmlAttribute(raRequest.id) : ''#">
+<div id="ra" data-request="#raMay ? encodeForHtmlAttribute(raRequest.id) : ''#" data-to="#raMay ? encodeForHtmlAttribute(raRequest.to) : ''#">
 <cfif not raMay>
 	<blockquote class="k-notification-info"><p>Approving updates is for those with Approve Releases (Administrators have it; it can be given to other roles in Roles).</p></blockquote>
 <cfelse>
@@ -107,14 +112,81 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 			if (decision === "approved") {
 				state.attr("class", "k-notification-success raState").find("p").empty()
 					.append($("<b>").text("Approved. "))
-					.append(document.createTextNode("The updater goes on within a few seconds and writes the files (what they replace is backed up first)."))
-					.append("<br><br>")
-					.append(document.createTextNode("Next: once the updater has finished, the blog is reinitialized (the updater from 5.35 on does it itself; with an older one, open the blog with ?reinit=1). Until then a page may show an error such as \"has no function with name ...\": the new files are running against the blog that is still in memory. It goes away with the reinit."));
+					.append(document.createTextNode("The window follows the update from here and reloads the admin when it's done."));
+				follow();
 			} else {
 				state.attr("class", "k-notification-info raState").find("p").empty()
 					.append($("<b>").text("Cancelled. "))
 					.append(document.createTextNode("The updater stops without changing anything."));
 			}
+		}
+		/* After Approve (2026-12-23, owner: "Once the update button is pressed, and the approve process finished, can we auto reinit? all
+		approvals on this ui should auto init"): the window asks every 2 seconds what the updater has done (Release.cfc getProgress) and
+		shows it. The updater reinitializes the blog itself once the files are written; if that hasn't happened 20 seconds after the files
+		are written (an older updater, or one run with --no-web), the window reinitializes it, for those who may (EditServerSetting),
+		or offers a button. Never before the files are written. When the blog has restarted, the admin reloads, on Blog Updates when the
+		database needs updating (that stays its own button: it asks for a backup first). */
+		var steps = [["approved", "Approved"], ["writing", "Writing the files (what they replace is backed up first)"], ["restarting", "Restarting the blog"], ["done", "Done"]];
+		function stepTo(key) {
+			var list = root.find(".raSteps"), reached = true;
+			if (!list.length) {
+				list = $("<ul class='raSteps'>").insertAfter(root.find(".raState"));
+				$.each(steps, function (i, st) { list.append($("<li>").attr("data-step", st[0]).append("<i class='fontAwesomeIcon fas fa-circle'></i>").append(document.createTextNode(st[1]))); });
+			}
+			list.find("li").each(function () {
+				var li = $(this), here = li.attr("data-step") === key;
+				li.removeClass("raNow raDone").find("i").attr("class", "fontAwesomeIcon fas fa-circle");
+				if (here) { li.addClass(key === "done" ? "raDone" : "raNow").find("i").attr("class", key === "done" ? "fontAwesomeIcon fas fa-check" : "fontAwesomeIcon fas fa-spinner fa-spin"); reached = false; }
+				else if (reached) { li.addClass("raDone").find("i").attr("class", "fontAwesomeIcon fas fa-check"); }
+			});
+		}
+		function note(text, good) { show(text, good); }
+		function follow() {
+			var started = Date.now(), writtenSeen = 0, reinitAsked = false, offered = false, TO = root.attr("data-to") || "";
+			stepTo("writing");
+			function reinitHere() {
+				reinitAsked = true;
+				note("The updater hasn't restarted the blog, so this window does it now.", true);
+				// ?reinit=1 on this call: Application.cfc reinitializes the blog first (only for EditServerSetting), then the call answers as usual.
+				$.ajax({ type: "post", url: API + "getProgress&reinit=1", dataType: "json", timeout: 300000, data: { csrfToken: CSRF, id: ID, to: TO } }).always(function () { setTimeout(ask, 1000); });
+			}
+			function offer() {
+				if (offered) { return; }
+				offered = true;
+				var link = $("<a class='k-button k-primary'>").attr("href", "#application.baseUrl#/index.cfm?reinit=1").attr("target", "_blank").text("Reinitialize the blog");
+				root.find(".raResult").attr("class", "raResult k-notification-warning").show().find("p").empty()
+					.append(document.createTextNode("The files are written, but the blog hasn't restarted yet. Someone with the right to change server settings can reinitialize it: "))
+					.append(link);
+			}
+			function finish(r) {
+				stepTo("done");
+				if (r.checksFailed) {
+					note("The update is written and the blog has restarted, but the updater's checks afterwards found a problem. Look at the updater's output on the server; it can go back with  galaxie-release rollback.", false);
+					root.find(".raSteps").after($("<p class='raButtons'>").append($("<button type='button' class='k-button'>").text("Reload the admin").on("click", function () { location.href = "#application.baseUrl#/admin/"; })));
+					return;
+				}
+				note(r.dbUpdateNeeded ? "Done. The database needs updating too: the admin reloads and opens Blog Updates." : "Done. The blog is at " + (r.build || TO) + ". The admin reloads now.", true);
+				setTimeout(function () { location.href = "#application.baseUrl#/admin/" + (r.dbUpdateNeeded ? "?blogUpdates=1" : ""); }, 2500);
+			}
+			function ask() {
+				if (Date.now() - started > 15 * 60000) { note("The updater hasn't reported back for 15 minutes. Look at its output on the server.", false); return; }
+				post("getProgress", { id: ID, to: TO }).then(function (r) {
+					if (!r || !r.success) { setTimeout(ask, 3000); return; }
+					if (!r.filesWritten) { stepTo("writing"); setTimeout(ask, 2000); return; }
+					if (!writtenSeen) { writtenSeen = Date.now(); }
+					if (!r.reinitialized) {
+						stepTo("restarting");
+						if (r.phase === "reinit-failed" || Date.now() - writtenSeen > 20000) {
+							if (r.mayReinit && !reinitAsked) { reinitHere(); return; }
+							if (!r.mayReinit || Date.now() - writtenSeen > 60000) { offer(); }
+						}
+						setTimeout(ask, 2000); return;
+					}
+					if (!r.finished && Date.now() - writtenSeen < 120000) { stepTo("restarting"); setTimeout(ask, 2000); return; }
+					finish(r);
+				}, function () { setTimeout(ask, 3000); });
+			}
+			setTimeout(ask, 2000);
 		}
 		function decide(decision, button) {
 			button.prop("disabled", true);

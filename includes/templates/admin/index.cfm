@@ -1516,6 +1516,11 @@ for the passkey prompt above. --->
 
 </div><!---<span id="innerContentContainer" class="transition-fade">--->
 <!--- ?editPost=<id> (2026-10-20): opens that post in the editor, eg. from the Edit link in Site Wizard's starter content. --->
+<!--- Blog Updates opens by itself with ?blogUpdates=1 (2026-12-23): the approval window comes back here after an update when the database
+needs updating too. --->
+<cfif structKeyExists(url, "blogUpdates") and application.blog.users.windowOpens(40)>
+	<script>$(function () { setTimeout(function () { createAdminInterfaceWindow(40); }, 300); });</script>
+</cfif>
 <cfif structKeyExists(url, "editPost") and isValid("integer", url.editPost) and url.editPost gt 0>
 	<script>$(function () { setTimeout(function () { createAdminInterfaceWindow(6, <cfoutput>#int(url.editPost)#</cfoutput>); }, 300); });</script>
 </cfif>

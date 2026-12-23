@@ -448,7 +448,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 			$a = Read-Ini $AnsFile
 			if ($a['id'] -eq $id) {
 				$answered = $true
-				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; if ($a['quick'] -eq 'yes') { Clear-QuickMode }; return }
+				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; $script:Rid = $id; $script:Rto = $tt; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; if ($a['quick'] -eq 'yes') { Clear-QuickMode }; return }
 				Stop-Release "cancelled in the blog by $($a['user']); nothing was changed"
 			}
 			Start-Sleep -Seconds 2
@@ -486,6 +486,16 @@ function Move-Leftovers([string]$c) {
 	Write-Host "moved to $dest"
 }
 
+$script:Rid = ''; $script:Rto = ''; $script:WrittenAt = ''
+function Set-ReleaseProgress([string]$phase) {
+	# What the approval window follows (config\releaseProgress.ini.cfm, 2026-12-23; ReleaseApproval.cfc progress()): writing, written,
+	# reinitialized or reinit-failed, then done or checks-failed. Only after an approval in the blog.
+	if (-not $script:Rid) { return }
+	$now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"')
+	if ($phase -eq 'written') { $script:WrittenAt = $now }
+	$lines = @(';<cfabort>', '[release]', "id=$($script:Rid)", "to=$($script:Rto)", "phase=$phase", "at=$now", "writtenat=$($script:WrittenAt)")
+	try { [IO.File]::WriteAllText((Join-Path $ConfigDir 'releaseProgress.ini.cfm'), (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false)) } catch { }
+}
 function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	$fc = Get-Release $ft; $tc = Get-Release $tt
 	Write-Host "${why}: $ft -> $tt"
@@ -497,6 +507,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	else {
 		if (-not (Test-AsksBlog)) { Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?" }
 		Wait-Approval $why $ft $tt $tc
+		Set-ReleaseProgress 'writing'
 		Save-ErrorsBefore   # the blog's error count now (with a status token), for the post-checks
 		New-Backup "before-$tt" $all | Out-Null
 		Write-Release $tc
@@ -505,12 +516,16 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Add-Content -LiteralPath (Join-Path $State 'history') -Value ("$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft" + $(if ($script:Approver) { " approved by $($script:Approver)" } else { '' }) + $(if ($script:Skipped) { " NO APPROVAL (-NoApproval) by $($script:Skipped)" } else { '' }))
 	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
 	Write-Stamp $tt
+	Set-ReleaseProgress 'written'
 	Move-Leftovers $tc
 	$script:Reinit = $false
 	if (-not $NoWeb) {
 		[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-		Clear-TemplateCache $all; Invoke-Reinit; Test-Smoke
-		if (-not (Invoke-Postcheck $tt)) { Write-Host 'The post-checks failed: look at the lines above, or go back with  galaxie-release.ps1 rollback' -ForegroundColor Red }
+		Clear-TemplateCache $all; Invoke-Reinit
+		if ($script:Reinit) { Set-ReleaseProgress 'reinitialized' } else { Set-ReleaseProgress 'reinit-failed' }
+		Test-Smoke
+		if (Invoke-Postcheck $tt) { Set-ReleaseProgress 'done' }
+		else { Set-ReleaseProgress 'checks-failed'; Write-Host 'The post-checks failed: look at the lines above, or go back with  galaxie-release.ps1 rollback' -ForegroundColor Red }
 	}
 	if ($script:Reinit) { Write-Host "The blog is at $tt." -ForegroundColor Cyan } else { Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan }
 }
