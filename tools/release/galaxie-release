@@ -119,13 +119,21 @@ need_signed() {   # stops unless <tag> is signed: with REQUIRE_SIGNED=yes, and a
   echo "signed: $(grep -m1 -i 'good' <<< "$out" || echo "$out" | head -1)"
 }
 
-# ---------- excludes (tools/release/exclude.txt of the release, plus $HOME_DIR/exclude.local)
-load_excludes() {
-  EXCL=()
+# ---------- excludes (tools/release/exclude.txt of the releases, the owner's files below, plus $HOME_DIR/exclude.local)
+# The owner's files are always kept (2026-12-23): a release as old as v5.2 has no exclude.txt, so adopt --repair or a rollback to
+# it would have written its blank copies of the settings files over the blog's own.
+OWNER_FILES=(/robots.txt /server.json /.cfconfig.json /.env /config/galaxie.ini.cfm /org/camden/blog/blog.ini.cfm /config/builds/ /tools/release/)
+load_excludes() {   # load_excludes <commit> [<commit>...]
+  local c
+  EXCL=("${OWNER_FILES[@]}")
   while IFS= read -r l; do
     l=${l%%#*}; l=$(echo "$l" | sed 's/[[:space:]]*$//; s/^[[:space:]]*//'); [ -n "$l" ] && EXCL+=("$l")
-  done < <(g show "$1:tools/release/exclude.txt" 2>/dev/null; cat "$HOME_DIR/exclude.local" 2>/dev/null)
+  done < <(for c in "$@"; do [ -n "$c" ] && g show "$c:tools/release/exclude.txt" 2>/dev/null; done; cat "$HOME_DIR/exclude.local" 2>/dev/null)
 }
+# A jSoup jar that is already on the site is never deleted or replaced (2026-12-23, owner: "we may want to ignore it for
+# everything"): the server keeps it open for as long as it runs. One that is missing is still added (the blog loads its own
+# copy from lib/jSoup). A new jSoup version comes under a new file name.
+kept_jar() { shopt -s nocasematch; local r=1; [[ "${1##*/}" == jsoup*.jar ]] && [ -e "$SITE/$1" ] && r=0; shopt -u nocasematch; return $r; }
 excluded() {
   local p=$1 pat r
   for pat in "${EXCL[@]}"; do
@@ -178,7 +186,7 @@ verify() {
   local paths=() blobs=()
   while IFS=$'\t' read -r meta path; do
     [[ "$meta" == 160000* ]] && continue
-    if excluded "$path"; then skip=$((skip+1)); continue; fi
+    if excluded "$path" || kept_jar "$path"; then skip=$((skip+1)); continue; fi
     paths+=("$path"); blobs+=("${meta##* }")
   done < <(g ls-tree -r "$c")
   local i h; : > "$report"; BADPATHS=()
@@ -197,10 +205,11 @@ verify() {
 # ---------- check: what going from the current release to <tag> changes
 check() {   # check <from commit> <to commit> ; fills PLAN_W (write) PLAN_D (delete) and BAD
   local from=$1 to=$2 st p h old new
-  load_excludes "$to"
+  load_excludes "$from" "$to"
   PLAN_W=(); PLAN_D=(); BAD=0; local nnew=0 nold=0 nadd=0 ndel=0 ngone=0 nskip=0
   while IFS=$'\t' read -r st p; do
     if excluded "$p"; then nskip=$((nskip+1)); echo "kept      $p (changed in the release, not written: it's the blog's own)"; continue; fi
+    if kept_jar "$p"; then nskip=$((nskip+1)); echo "kept      $p (a jSoup jar already on the site: never deleted or replaced)"; continue; fi
     old=$(g rev-parse -q --verify "$from:$p" 2>/dev/null || echo -)
     new=$(g rev-parse -q --verify "$to:$p" 2>/dev/null || echo -)
     h=$(hash_of "$p" "$old" "$new")
@@ -433,7 +442,7 @@ precheck() {   # precheck <tag>
   tc=$(fetch "$1") || exit 1; cur=$(current)
   tree=$(g ls-tree -r --name-only "$tc")
   [ -n "$cur" ] && cc=$(fetch "$cur" 2>/dev/null) && curtree=$(g ls-tree -r --name-only "$cc")
-  load_excludes "$tc"
+  load_excludes "$tc" "${cc:-}"
   pstop() { echo "PRECHECK STOP: $*"; stops=$((stops+1)); }
   pwarn() { echo "PRECHECK WARN: $*"; warns=$((warns+1)); }
   # Leftovers: Application files the release doesn't have (apply offers to move them; here they're only listed)

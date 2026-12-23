@@ -9,6 +9,7 @@ tools/release/galaxie-release (bash); tools/release/README.md says how it works.
     galaxie-release.ps1 check <tag>            what an update to <tag> would change, and whether it is safe; changes nothing
     galaxie-release.ps1 apply <tag>            back up, update the files, stamp the build, clear the files from the template cache, smoke test
     galaxie-release.ps1 rollback               go back to the release before the current one (the same checks, backwards)
+    galaxie-release.ps1 finish                 replaces or deletes the files an apply or rollback left because the server had them open
     galaxie-release.ps1 status                 the blog's release and its history
     galaxie-release.ps1 quick [hours]          quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
     galaxie-release.ps1 quick off              quick mode off now
@@ -145,13 +146,21 @@ function Get-Tree([string]$c) {
 }
 function Get-Current { $f = Join-Path $State 'current'; if (Test-Path -LiteralPath $f) { return ((Get-Content -LiteralPath $f -TotalCount 1) -split ' ')[0] } return '' }
 
-# ---------- excludes (tools/release/exclude.txt of the release, plus HomeDir\exclude.local)
-function Read-Excludes([string]$c) {
-	$lines = @(Get-Lines (Invoke-Git @('show', "${c}:tools/release/exclude.txt") -Quiet))
+# ---------- excludes (tools/release/exclude.txt of the releases, the owner's files below, plus HomeDir\exclude.local)
+# The owner's files are always kept (2026-12-23): a release as old as v5.2 has no exclude.txt, so adopt -Repair or a rollback to
+# it would have written its blank copies of the settings files over the blog's own.
+$OwnerFiles = @('/robots.txt', '/server.json', '/.cfconfig.json', '/.env', '/config/galaxie.ini.cfm', '/org/camden/blog/blog.ini.cfm', '/config/builds/', '/tools/release/')
+function Read-Excludes([string[]]$commits) {
+	$lines = @($OwnerFiles)
+	foreach ($c in @($commits | Where-Object { $_ })) { $lines += @(Get-Lines (Invoke-Git @('show', "${c}:tools/release/exclude.txt") -Quiet)) }
 	$local = Join-Path $HomeDir 'exclude.local'
 	if (Test-Path -LiteralPath $local) { $lines += @(Get-Content -LiteralPath $local) }
 	$script:Excl = @($lines | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
 }
+# A jSoup jar that is already on the site is never deleted or replaced (2026-12-23, owner: "we may want to ignore it for
+# everything"): ColdFusion keeps it open for as long as it runs (this.javaSettings). One that is missing is still added, as the
+# blog loads its own copy from lib/jSoup. A new jSoup version comes under a new file name.
+function Test-KeptJar([string]$p) { return (($p -match '(?i)(^|/)jsoup[^/]*\.jar$') -and (Test-Path -LiteralPath (Join-Path $Site (To-Native $p)))) }
 function Test-Excluded([string]$p) {
 	foreach ($pat in $script:Excl) {
 		if ($pat.EndsWith('/')) { if ($p.StartsWith($pat.TrimStart('/'))) { return $true } }
@@ -218,7 +227,7 @@ function Invoke-Verify([string]$t, [string]$c) {
 	Write-Host "Comparing $Site with $t ($c)"
 	$tree = Get-Tree $c; $same = 0; $skip = 0; $script:BadPaths = @(); $lines = @(); $nd = 0; $nm = 0
 	foreach ($p in ($tree.Keys | Sort-Object)) {
-		if (Test-Excluded $p) { $skip++; continue }
+		if ((Test-Excluded $p) -or (Test-KeptJar $p)) { $skip++; continue }
 		$h = Get-FileState $p @($tree[$p])
 		if ($h -eq $tree[$p]) { $same++ }
 		elseif ($h -eq '-') { $nm++; $script:BadPaths += $p; $lines += "MISSING   $p" }
@@ -232,16 +241,21 @@ function Invoke-Verify([string]$t, [string]$c) {
 	$script:VerifyBad = $nd + $nm
 }
 function Invoke-Check([string]$from, [string]$to) {
-	Read-Excludes $to
+	Read-Excludes @($from, $to)
 	$old = Get-Tree $from; $new = Get-Tree $to
 	$script:PlanW = @(); $script:PlanD = @(); $script:Bad = 0
+	# Every file that differs between the two releases (2026-12-23): the template cache is cleared for all of them, so a second run
+	# after one that stopped halfway also clears the files the first run had written (those count as "new" here).
+	$script:Changed = @()
 	$n = @{ new = 0; old = 0; add = 0; del = 0; gone = 0; kept = 0 }
 	foreach ($l in Get-Lines (Invoke-Git @('-c', 'core.quotePath=false', 'diff-tree', '-r', '--no-renames', '--name-status', $from, $to))) {
 		$p = $l.Substring($l.IndexOf("`t") + 1)
 		if (Test-Excluded $p) { $n.kept++; Write-Host "kept      $p (changed in the release, not written: it's the blog's own)"; continue }
+		if (Test-KeptJar $p) { $n.kept++; Write-Host "kept      $p (a jSoup jar already on the site: never deleted or replaced)"; continue }
 		$o = if ($old.ContainsKey($p)) { $old[$p] } else { '-' }
 		$w = if ($new.ContainsKey($p)) { $new[$p] } else { '-' }
 		$h = Get-FileState $p @($o, $w)
+		$script:Changed += $p
 		if ($w -eq '-') {
 			if ($h -eq '-') { $n.gone++; Write-Host "gone      $p" }
 			elseif ($h -eq $o) { $n.del++; $script:PlanD += $p; Write-Host "to-delete $p" }
@@ -290,9 +304,46 @@ function Write-Release([string]$c) {
 		$bytes = Invoke-Git @('cat-file', 'blob', $tree[$p]) -Bytes
 		if ($script:GitExit -ne 0) { Stop-Release "could not read $p from the release (the backup has the old files)" }
 		[IO.File]::WriteAllBytes("$f.galaxie-new", $bytes)
-		Move-Item -LiteralPath "$f.galaxie-new" -Destination $f -Force
+		try { Move-Item -LiteralPath "$f.galaxie-new" -Destination $f -Force }
+		catch { Add-Locked 'W' $p $_.Exception.Message }   # the new copy stays next to it as .galaxie-new
 	}
-	foreach ($p in $script:PlanD) { Remove-Item -LiteralPath (Join-Path $Site (To-Native $p)) -Force }
+	foreach ($p in $script:PlanD) {
+		$f = Join-Path $Site (To-Native $p)
+		try { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } catch { Add-Locked 'D' $p $_.Exception.Message }
+	}
+	Save-Locked
+}
+<#  Files in use (2026-12-23, gregorysblog.org: ColdFusion had the old version's jsoup jar open, from this.javaSettings, and the
+    delete stopped the update halfway). A file that can't be replaced or deleted doesn't stop the update: it is listed, written
+    down in state\locked, and done by the next apply, rollback or  galaxie-release.ps1 finish  (after a ColdFusion restart, it
+    can always be done). A replacement waits next to the file as <name>.galaxie-new. #>
+$script:Locked = @()
+function Add-Locked([string]$kind, [string]$p, [string]$why) {
+	$script:Locked += "$kind`t$p"
+	Write-Host "IN USE    $p ($(if ($kind -eq 'W') { 'not replaced' } else { 'not deleted' }): $($why.Split([char]10)[0].Trim()))" -ForegroundColor Yellow
+}
+function Save-Locked {
+	$f = Join-Path $State 'locked'
+	$lines = @($script:Locked | Select-Object -Unique)
+	if ($lines.Count -eq 0) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }; return }
+	Set-Content -LiteralPath $f -Value $lines
+	Write-Host "$($lines.Count) file(s) are in use by the server and were left as they are (listed in $f). The update went on." -ForegroundColor Yellow
+	Write-Host '  They are done by the next apply or rollback, or by  galaxie-release.ps1 finish  (restart ColdFusion first if they are still in use).' -ForegroundColor Yellow
+}
+function Complete-Locked {
+	# What an earlier run couldn't replace or delete: done now if the files are free.
+	$f = Join-Path $State 'locked'
+	if (-not (Test-Path -LiteralPath $f)) { return }
+	$script:Locked = @()
+	foreach ($l in @(Get-Content -LiteralPath $f | Where-Object { $_ })) {
+		$kind, $p = $l -split "`t", 2
+		$t = Join-Path $Site (To-Native $p)
+		try {
+			if ($kind -eq 'W') { if (Test-Path -LiteralPath "$t.galaxie-new") { Move-Item -LiteralPath "$t.galaxie-new" -Destination $t -Force }; Write-Host "replaced  $p (in use before)" }
+			else { if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Force }; Write-Host "deleted   $p (in use before)" }
+		} catch { Add-Locked $kind $p $_.Exception.Message }
+	}
+	Save-Locked
 }
 function Write-Stamp([string]$t) {
 	# build-20261219a -> config\builds\20261219a-build-20261219a.ini.cfm (what the admin home and Blog Updates read)
@@ -488,7 +539,7 @@ function Move-Leftovers([string]$c) {
 	foreach ($rel in $left) {
 		$to = Join-Path $dest ($rel.Replace('/', '\'))
 		New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
-		Move-Item -LiteralPath (Join-Path $Site ($rel.Replace('/', '\'))) -Destination $to
+		try { Move-Item -LiteralPath (Join-Path $Site ($rel.Replace('/', '\'))) -Destination $to } catch { Write-Host "  not moved, in use: $rel" -ForegroundColor Yellow }
 	}
 	Write-Host "moved to $dest"
 }
@@ -506,6 +557,7 @@ function Set-ReleaseProgress([string]$phase) {
 function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	$fc = Get-Release $ft; $tc = Get-Release $tt
 	Write-Host "${why}: $ft -> $tt"
+	Complete-Locked
 	Invoke-Check $fc $tc
 	if ($script:Bad -gt 0) { Stop-Release "$($script:Bad) file(s) are not what $ft has. Paste this output to Claude; nothing was changed." }
 	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/?approveRelease=1 (or, with the blog down, remove $HoldFile); nothing was changed." }
@@ -528,7 +580,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	$script:Reinit = $false
 	if (-not $NoWeb) {
 		[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-		Clear-TemplateCache $all; Invoke-Reinit
+		Clear-TemplateCache @($script:Changed); Invoke-Reinit
 		if ($script:Reinit) { Set-ReleaseProgress 'reinitialized' } else { Set-ReleaseProgress 'reinit-failed' }
 		Test-Smoke
 		if (Invoke-Postcheck $tt) { Set-ReleaseProgress 'done' }
@@ -567,7 +619,7 @@ function Assert-Tag { if (-not $Tag) { Stop-Release "which release? for example:
 function Invoke-Precheck([string]$t) {
 	$tc = Get-Release $t; $tree = Get-Tree $tc; $cur = Get-Current; $curTree = @{}
 	if ($cur) { $curTree = Get-Tree (Get-Release $cur) }
-	Read-Excludes $tc
+	Read-Excludes @($tc, $(if ($cur) { Get-Release $cur } else { '' }))
 	$script:PStops = 0; $script:PWarns = 0
 	function PStop([string]$m) { Write-Host "PRECHECK STOP: $m" -ForegroundColor Red; $script:PStops++ }
 	function PWarn([string]$m) { Write-Host "PRECHECK WARN: $m" -ForegroundColor Yellow; $script:PWarns++ }
@@ -1004,6 +1056,7 @@ switch ($Command) {
 		Write-Host "Set up $GitDir (releases from $Remote). Next: galaxie-release.ps1 adopt <the tag that matches this blog>"
 	}
 	'verify' { Assert-Setup; Assert-Tag; $c = Get-Release $Tag; Invoke-Verify $Tag $c }
+	'finish' { Assert-Setup; if (-not (Test-Path -LiteralPath (Join-Path $State 'locked'))) { Write-Host 'Nothing left: no file was in use.' } else { Complete-Locked } }
 	'adopt' {
 		Assert-Setup; Assert-Tag; $c = Get-Release $Tag; Invoke-Verify $Tag $c
 		$repaired = @()
@@ -1103,5 +1156,5 @@ switch ($Command) {
 		Assert-Setup; Assert-Tag; Get-Release $Tag | Out-Null
 		if (Test-Signed $Tag) { Write-Host $script:SignedText; Write-Host "$Tag is signed with a key in $Signers" -ForegroundColor Green } else { Write-Host $script:SignedText; Stop-Release "$Tag isn't signed with a key in $Signers" }
 	}
-	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 48 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 49 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
 }
