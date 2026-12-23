@@ -250,6 +250,9 @@ $(document).ready(function () {
 	}
 	function tipShow(title, rows, a, side) {
 		if (overDrillWin()) { tipHide(); return; }
+		// Under the drill-down window, never over its title (2026-12-23), but still over the Statistics window.
+		var dz = typeof drillWin !== "undefined" && drillWin && drillWin.wrapper.is(":visible") ? parseInt(drillWin.wrapper.css("z-index"), 10) : 0;
+		tip.css("z-index", dz > 1 ? dz - 1 : 40000);
 		var surface = root[0].style.getPropertyValue("--statsSurface") || "#ffffff";
 		tip.find(".statsTipBody").html('<div class="statsTipTitle">' + esc(title) + "</div>" + rows.map(function (r) {
 			return '<div class="statsTipRow"><span class="statsTipKey" style="background:' + r.color + (r.dash ? "; height: 0; border-top: 2px dashed " + r.color + "; background: none" : "") + '"></span><span class="statsTipName">' + esc(r.name) + '</span><span class="statsTipValue">' + num(r.value) + "</span></div>";
@@ -499,11 +502,11 @@ $(document).ready(function () {
 	function placeDrill() {
 		if (cfg.mobile) { drillWin.center(); return; }
 		if (drillMoved && drillWin.wrapper.is(":visible")) { return; }
-		var w = drillWin.wrapper.outerWidth() || 620, h = drillWin.wrapper.outerHeight() || 500, vw = window.innerWidth, vh = window.innerHeight;
-		var r = drillAt && drillAt.length ? drillAt[0].getBoundingClientRect() : { left: 0, right: vw / 2, top: 80 };
-		var left = r.right + 12 + w <= vw - 8 ? r.right + 12 : (r.left - 12 - w >= 8 ? r.left - 12 - w : vw - w - 16);
-		var top = Math.max(8, Math.min(vh - h - 8, r.top));
-		drillWin.setOptions({ position: { top: top + window.pageYOffset, left: left + window.pageXOffset } });
+		// Always the same place (2026-12-23, owner: "can we pull it up on the top third on the right instead?"): on the right,
+		// its top in the top third of the screen, all of it on screen; a tall one scrolls inside.
+		var vw = window.innerWidth, vh = window.innerHeight, w = Math.min(620, Math.round(vw * 0.45));
+		var top = Math.max(8, Math.round(vh * 0.08)), h = Math.min(Math.round(vh * 0.7), vh - top - 24);
+		drillWin.setOptions({ width: w, height: h, position: { top: top + window.pageYOffset, left: Math.max(8, vw - w - 32) + window.pageXOffset } });
 	}
 	// card: the chart's card (where the window opens beside); keep: a click inside the window, one step deeper.
 	function drill(card, kind, key, from, to, label, keep) {
