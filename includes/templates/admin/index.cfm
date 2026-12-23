@@ -40,6 +40,14 @@ at most once a day, one at a time, in the background. --->
 	try { createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init().ensureCapability(); } catch (any releaseCapabilityError) {}
 	// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
 	currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
+	// A session from before Approve Releases was given to the person's role doesn't have it, and the approval window stayed shut
+	// without a word (2026-12-23, owner on GA: "that url does nothing?"). The admin home reads the person's roles afresh above, so
+	// when those have it and the session doesn't, the session's roles and capabilities are read again, for this person only.
+	if (listFindNoCase(currentUserCapabilityList, 'ApproveReleases') and not application.blog.users.sessionMay('ApproveReleases') and structKeyExists(session, "capabilityList")) {
+		session.roles = currentUserRole;
+		session.capabilityList = currentUserCapabilityList;
+		session.capabilityIdList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityIdList');
+	}
 	// The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
 	// home. A failure here never stops the admin home.
 	if (listFindNoCase(currentUserCapabilityList, 'EditPage') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
@@ -1529,6 +1537,42 @@ waits for an answer, window 141 opens by itself, here and with ?approveRelease=1
 while it is in view, and opens the window once for each update; closed, it stays closed until the next one. A window still open
 from an earlier update is replaced by the new one (2026-12-22). Only with
 releaseUpdater=yes in config/galaxie.ini.cfm, for those with Approve Releases (models/services/ReleaseApproval.cfc). --->
+<!--- ?approveRelease=1 never ends in silence (2026-12-23, owner: "This should indicate my role in the next update (Your current roles
+are: xxx')"): when the approval window can't open, a message says why, with the person's own roles, and what to do. --->
+<cfif structKeyExists(url, "approveRelease")>
+	<cfset releaseWhy = "">
+	<cftry>
+		<cfset releaseWhyService = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>
+		<cfset releaseRoles = len(trim(currentUserRole)) ? listChangeDelims(currentUserRole, ", ") : "none">
+		<cfif not releaseWhyService.enabled()>
+			<cfset releaseWhy = "Approving updates in the blog isn't switched on here. Put releaseUpdater=yes under [default] in config/galaxie.ini.cfm on the server; the blog reads it each time, so no restart is needed.">
+		<cfelseif not application.blog.users.windowOpens(141)>
+			<cfset releaseCapabilityMade = arrayLen(ormExecuteQuery("FROM Capability WHERE CapabilityName = :name", { name: "ApproveReleases" })) gt 0>
+			<cfif not releaseCapabilityMade>
+				<cfset releaseWhy = "Your current roles are: #releaseRoles#. The Approve Releases permission hasn't been made in this blog yet: it is made when the admin home opens with the switch on, so reload this page once. If this message comes back, the blog's error log says why (""The Approve Releases capability couldn't be made"").">
+			<cfelse>
+				<cfset releaseWhy = "Your current roles are: #releaseRoles#. None of them has Approve Releases, which approving an update needs. " & (application.blog.users.windowOpens(136) ? "Open Roles, choose your role and turn on Approve Releases, then open this page again." : "Ask an Administrator to turn on Approve Releases for your role in Roles, then sign out and in again.")>
+			</cfif>
+		</cfif>
+		<cfcatch type="any">
+			<cfset releaseWhy = "The approval window couldn't be prepared: #cfcatch.message#">
+		</cfcatch>
+	</cftry>
+	<cfif len(releaseWhy)>
+		<cfoutput>
+		<script>
+			$(function () {
+				setTimeout(function () {
+					var why = "#encodeForJavaScript(releaseWhy)#";
+					if (window.kendo && kendo.ui && kendo.ui.ExtAlertDialog) {
+						$.when(kendo.ui.ExtAlertDialog.show({ title: "The approval window can't open", message: $("<div>").text(why).html(), icon: "k-ext-warning", width: "#application.kendoExtendedUiWindowWidth#", height: "260px" }));
+					} else { alert(why); }
+				}, 500);
+			});
+		</script>
+		</cfoutput>
+	</cfif>
+</cfif>
 <cfif application.blog.users.windowOpens(141)>
 	<cftry>
 		<cfset releaseHome = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>
