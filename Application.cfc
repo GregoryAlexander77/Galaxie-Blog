@@ -2183,17 +2183,17 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (isDefined("application.siteUrl") and len(application.siteUrl) and not arguments.reset) {
 			siteUrl = application.siteUrl;
 		// Get the URL from the ini file.
-		} else if (isDefined("application.blogIniPath") and len(application.blogIniPath)) {
-			// Get the siteUrl from the settings file (config/galaxie.ini.cfm)
-			try {
-				siteUrl = getProfileString(application.blogIniPath, "default", "blogUrl");
-			} catch (any cfcatch) {
-				// This should only happen when initially installing the blog.
-				siteUrl = "";
-			}
 		} else {
-			// Determine the URL by the CGI URL.
-			siteUrl = CGI.HTTP_URL;
+			/* Get the siteUrl from the settings file (config/galaxie.ini.cfm), through getBlogIniPath() (2026-12-23). This read
+			application.blogIniPath, which isn't set yet on the first request of a new application, and the CGI URL was used instead:
+			on IIS that has the query string, so after the updater's ?reinit=1&reinitKey=... opened a new application first, every
+			address and component path had it in them and every page answered 503 (savewoodcreek). */
+			try {
+				siteUrl = getProfileString(getBlogIniPath(), "default", "blogUrl");
+			} catch (any cfcatch) {
+				// Only when the settings file can't be read: this request's address, without its query string.
+				siteUrl = listFirst(CGI.HTTP_URL, "?");
+			}
 		}
 
 		// Return it

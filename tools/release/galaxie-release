@@ -251,12 +251,17 @@ stamp() {   # build-20261218a -> config/builds/20261218a-build-20261218a.ini.cfm
   chown -R "$OWNER:$OWNER" "$SITE/config/builds" 2>/dev/null
 }
 
-clearcache() {   # the same as the package scripts: a one-time page that clears Lucee's caches, then is deleted
-  local name out
-  name="zz-clear-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n').cfm"
-  printf '%s\n' '<cfscript>try { pagePoolClear(); } catch (any e) {} try { componentCacheClear(); } catch (any e) {} try { inspectTemplates(); } catch (any e) {} writeOutput("template cache cleared");</cfscript>' > "$SITE/$name"
-  chown "$OWNER:$OWNER" "$SITE/$name" 2>/dev/null
-  out=$(curl -s -L --max-time 120 "$URL/$name"); rm -f "$SITE/$name"
+clearcache() {   # a one-time page that clears Lucee's caches, then is deleted
+  # 2026-12-23 (savewoodcreek): the page is in a folder of its own with an Application.cfc of its own. In the blog's folder it ran
+  # the blog's Application.cfc, so when the blog couldn't start (new code still cached against the files a rollback put back)
+  # the page never ran and the caches stayed.
+  local dir name out
+  dir="zz-clear-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"; name=c.cfm
+  mkdir "$SITE/$dir" || { echo "template cache: NOT cleared (couldn't make $SITE/$dir). Restart Lucee instead."; return 0; }
+  printf '%s\n' "component { this.name = \"$dir\"; this.applicationTimeout = createTimeSpan(0, 0, 1, 0); this.sessionManagement = false; }" > "$SITE/$dir/Application.cfc"
+  printf '%s\n' '<cfscript>try { pagePoolClear(); } catch (any e) {} try { componentCacheClear(); } catch (any e) {} try { inspectTemplates(); } catch (any e) {} writeOutput("template cache cleared");</cfscript>' > "$SITE/$dir/$name"
+  chown -R "$OWNER:$OWNER" "$SITE/$dir" 2>/dev/null
+  out=$(curl -s -L --max-time 120 "$URL/$dir/$name"); rm -rf "${SITE:?}/$dir"
   if [[ "$out" == *"template cache cleared"* ]]; then echo "template cache: cleared"
   else echo "template cache: NOT cleared (the page answered: $(echo "$out" | head -c 200))"; echo "  Restart Lucee instead."; fi
 }
@@ -479,15 +484,30 @@ precheck() {   # precheck <tag>
 }
 
 # ---------- after an update (2026-12-22, multi-site management): the blog reinitializes itself, then the post-checks
-reinit_blog() {   # opens ?reinit=1 with a one-time key the blog reads from config/reinitKey.ini.cfm (Application.cfc reinitKeyMatches)
+keyed_reinit() {   # one ?reinit=1 with a new one-time key: 0 when the blog took it, 1 when it didn't, 2 when the key couldn't be written
   local key f="$SITE/config/reinitKey.ini.cfm"
-  REINIT=0
   key=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
-  if ! printf ';<cfabort>\n[default]\nkey=%s\n' "$key" > "$f" 2>/dev/null; then echo "reinit: couldn't write $f. Sign in and open ${URL%/}/index.cfm?reinit=1 once."; return 0; fi
+  printf ';<cfabort>\n[default]\nkey=%s\n' "$key" > "$f" 2>/dev/null || return 2
   chown "$OWNER:" "$f" 2>/dev/null; chmod 644 "$f"
   curl -s -o /dev/null -L --max-time 300 "${URL%/}/index.cfm?reinit=1&reinitKey=$key"
-  if [ -f "$f" ]; then rm -f "$f"; REINIT=0; echo "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open ${URL%/}/index.cfm?reinit=1 once."
-  else REINIT=1; echo "reinit: done"; fi
+  if [ -f "$f" ]; then rm -f "$f"; return 1; fi
+  return 0
+}
+reinit_blog() {   # opens ?reinit=1 with a one-time key the blog reads from config/reinitKey.ini.cfm (Application.cfc reinitKeyMatches)
+  local r code
+  REINIT=0
+  keyed_reinit; r=$?
+  if [ $r = 2 ]; then echo "reinit: couldn't write $SITE/config/reinitKey.ini.cfm. Sign in and open ${URL%/}/index.cfm?reinit=1 once."; return 0; fi
+  if [ $r = 1 ]; then echo "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open ${URL%/}/index.cfm?reinit=1 once."; return 0; fi
+  # 2026-12-23 (savewoodcreek): when the release starts a new application (a new application name), the keyed reinit is its
+  # first request, and build-20261223a and older then keep this request's address, query string and all, as the site's
+  # address: every page answers 503. A second reinit reads it from galaxie.ini.cfm and puts it right.
+  code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 300 "${URL%/}/index.cfm")
+  if [ "${code:-0}" -ge 500 ]; then
+    echo "reinit: the home page answered $code after the restart, so the blog is restarted once more"
+    keyed_reinit
+  fi
+  REINIT=1; echo "reinit: done"
 }
 status_json() { [ -n "${STATUS_TOKEN:-}" ] && curl -fsS -m 30 -H "Authorization: Bearer $STATUS_TOKEN" "${URL%/}/api/v1/index.cfm/status" 2>/dev/null; }
 json_num() { sed -nE "s/.*\"$1\":[[:space:]]*([0-9]+).*/\1/p" <<< "$2" | head -1; }

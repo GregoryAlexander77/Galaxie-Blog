@@ -325,8 +325,13 @@ function Clear-TemplateCache([string[]]$paths) {
 	if (-not $password) { Write-Host 'template cache: NOT cleared (skipped). If Trusted cache is on, click Clear Template Cache Now in the ColdFusion Administrator.' -ForegroundColor Yellow; return }
 	# The same one-time page as apply-files-to-server.ps1: answers only a POST with this run's key, signs in to the Administrator
 	# API, clears the listed templates and the component cache, and is deleted straight after.
-	$pageName = '_galaxieClearCache_' + [guid]::NewGuid().ToString('N') + '.cfm'
-	$pagePath = Join-Path $Site $pageName
+	# 2026-12-23 (savewoodcreek): the page is in a folder of its own with an Application.cfc of its own. In the blog's folder it ran
+	# the blog's Application.cfc, so when the blog couldn't start (new code still cached against the files a rollback had put
+	# back) the page never ran and the cache wasn't cleared.
+	$dirName = '_galaxieClearCache_' + [guid]::NewGuid().ToString('N')
+	$dirPath = Join-Path $Site $dirName
+	$pageName = $dirName + '/c.cfm'
+	$pagePath = Join-Path $dirPath 'c.cfm'
 	$key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 	$page = @'
 <cfsetting enablecfoutputonly="true" showdebugoutput="false" requesttimeout="600">
@@ -351,6 +356,8 @@ function Clear-TemplateCache([string[]]$paths) {
 </cftry>
 '@
 	try {
+		New-Item -ItemType Directory -Path $dirPath | Out-Null
+		[IO.File]::WriteAllText((Join-Path $dirPath 'Application.cfc'), "component { this.name = `"$dirName`"; this.applicationTimeout = createTimeSpan(0, 0, 1, 0); this.sessionManagement = false; }")
 		[IO.File]::WriteAllText($pagePath, $page.Replace('@@KEY@@', $key))
 		[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 		$list = ($cf | ForEach-Object { Join-Path $Site (To-Native $_) }) -join ','
@@ -362,7 +369,7 @@ function Clear-TemplateCache([string[]]$paths) {
 	} catch {
 		Write-Host "template cache: NOT cleared, the one-time page didn't answer ($($_.Exception.Message)). Check -Url, or Clear Template Cache Now in the ColdFusion Administrator." -ForegroundColor Red
 	} finally {
-		if (Test-Path -LiteralPath $pagePath) { Remove-Item -LiteralPath $pagePath -Force }
+		if (Test-Path -LiteralPath $dirPath) { Remove-Item -LiteralPath $dirPath -Recurse -Force }
 		$password = $null
 	}
 }
@@ -670,8 +677,21 @@ function Invoke-Reinit {
 	$key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
 	try { [IO.File]::WriteAllText($f, ";<cfabort>`r`n[default]`r`nkey=$key`r`n") } catch { Write-Host "reinit: couldn't write $f ($($_.Exception.Message)). Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once."; return }
 	try { Invoke-WebRequest -Uri "$($Url.TrimEnd('/'))/index.cfm?reinit=1&reinitKey=$key" -UseBasicParsing -TimeoutSec 300 | Out-Null } catch { }
-	if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force; $script:Reinit = $false; Write-Host "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once." }
-	else { $script:Reinit = $true; Write-Host 'reinit: done' }
+	if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force; $script:Reinit = $false; Write-Host "reinit: the blog didn't take the key (a release before 5.35 doesn't know it). Sign in and open $($Url.TrimEnd('/'))/index.cfm?reinit=1 once."; return }
+	# 2026-12-23 (savewoodcreek): when the release starts a new application (a new application name), the keyed reinit is its first
+	# request, and build-20261223a and older then keep this request's address, query string and all, as the site's address: every
+	# page answers 503. A second reinit reads it from galaxie.ini.cfm and puts it right.
+	$code = 0
+	try { $code = [int](Invoke-WebRequest -Uri "$($Url.TrimEnd('/'))/index.cfm" -UseBasicParsing -TimeoutSec 300).StatusCode } catch { if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } }
+	if ($code -ge 500 -or $code -eq 0) {
+		Write-Host "reinit: the home page answered $code after the restart, so the blog is restarted once more"
+		$bytes = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+		$key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+		try { [IO.File]::WriteAllText($f, ";<cfabort>`r`n[default]`r`nkey=$key`r`n") } catch { }
+		try { Invoke-WebRequest -Uri "$($Url.TrimEnd('/'))/index.cfm?reinit=1&reinitKey=$key" -UseBasicParsing -TimeoutSec 300 | Out-Null } catch { }
+		if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+	}
+	$script:Reinit = $true; Write-Host 'reinit: done'
 }
 function Get-Status {
 	# The blog's own report, GET /status, with a token that has the Site status part; $null without a token or an answer
