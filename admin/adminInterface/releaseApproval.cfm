@@ -42,7 +42,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 		<blockquote class="k-notification-warning"><p>The time to answer ran out, so the updater stopped without changing anything. Run it again on the server to ask once more.</p></blockquote>
 	<cfelse>
 		<div class="raAsk">
-			<blockquote class="k-notification-warning"><p><b>The release updater is waiting for your answer.</b> Nothing has been changed yet.</p></blockquote>
+			<blockquote class="k-notification-warning raState"><p><b>The release updater is waiting for your answer.</b> Nothing has been changed yet.</p></blockquote>
 			<table>
 				<tr><td>#raRequest.action eq "rollback" ? "Roll back" : "Update"#</td><td>from #encodeForHtml(raRequest.from)# to <b>#encodeForHtml(raRequest.to)#</b></td></tr>
 				<tr><td>Commit</td><td>#encodeForHtml(left(raRequest.commit, 12))#</td></tr>
@@ -64,11 +64,11 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 					<blockquote class="k-notification-error"><p>Approving needs two-step sign-in: set up an authenticator app or a passkey in your profile first. You can still cancel.</p></blockquote>
 				</cfif>
 			</div>
-			<p class="raButtons">
+			<p class="raButtons raDecideButtons">
 				<button type="button" class="k-button k-primary raDecide" data-decision="approved"><i class="fontAwesomeIcon fas fa-check"></i> Approve</button>
 				<button type="button" class="k-button raDecide" data-decision="cancelled"><i class="fontAwesomeIcon fas fa-times"></i> Cancel the update</button>
 			</p>
-			<p style="opacity: .8">If you didn't start an update, press Cancel, and check who has access to the server.</p>
+			<p class="raWarnNote" style="opacity: .8">If you didn't start an update, press Cancel, and check who has access to the server.</p>
 		</div>
 	</cfif>
 	<blockquote class="raResult"><p></p></blockquote>
@@ -98,6 +98,24 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 		function askFresh(then) { after = then; root.find(".raFresh").show(); root.find(".raCode").trigger("focus"); }
 		function passed(r) { idle(); if (r && r.success) { root.find(".raFresh").hide(); if (after) { after(); } } else { show((r && r.message) || "That didn't work.", false); } }
 		function failed() { idle(); show("The server could not be reached.", false); }
+		// Once answered, the window says so at the top and the buttons go (2026-12-23, owner: after approving, the top still said
+		// "waiting for your answer" with the buttons greyed out, so it looked as if the approval had failed).
+		function answered(decision) {
+			var state = root.find(".raState");
+			root.find(".raDecideButtons, .raWarnNote, .raFresh").hide();
+			root.find(".raResult").hide();
+			if (decision === "approved") {
+				state.attr("class", "k-notification-success raState").find("p").empty()
+					.append($("<b>").text("Approved. "))
+					.append(document.createTextNode("The updater goes on within a few seconds and writes the files (what they replace is backed up first)."))
+					.append("<br><br>")
+					.append(document.createTextNode("Next: once the updater has finished, the blog is reinitialized (the updater from 5.35 on does it itself; with an older one, open the blog with ?reinit=1). Until then a page may show an error such as \"has no function with name ...\": the new files are running against the blog that is still in memory. It goes away with the reinit."));
+			} else {
+				state.attr("class", "k-notification-info raState").find("p").empty()
+					.append($("<b>").text("Cancelled. "))
+					.append(document.createTextNode("The updater stops without changing anything."));
+			}
+		}
 		function decide(decision, button) {
 			button.prop("disabled", true);
 			busy(decision === "approved" ? "Approving the update..." : "Cancelling the update...");
@@ -105,7 +123,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 				idle();
 				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { decide(decision, button); }); return; }
 				show(r.message, r.success);
-				if (r.success) { root.find(".raDecide").prop("disabled", true); root.find(".raFresh").hide(); } else { button.prop("disabled", false); }
+				if (r.success) { answered(decision); } else { button.prop("disabled", false); }
 			}, function () { failed(); button.prop("disabled", false); });
 		}
 		function hold(on, button) {
