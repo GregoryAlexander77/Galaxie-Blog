@@ -173,9 +173,11 @@ function Get-BlobId([byte[]]$b) {
 	return (-join ($sha1.ComputeHash($all) | ForEach-Object { $_.ToString('x2') }))
 }
 # The blog rewrites the long text columns of these entities for its database (models/DatabaseOrmTypes.cfc); the release has SQL
-# Server's types. For comparing, the blog's copy is put back to SQL Server's types.
+# Server's types. For comparing, the blog's copy is put back to SQL Server's types: varchar(max) up to build-20261222b, nvarchar(max)
+# from 5.35 on (2026-12-23), so both are tried. The names are today's and the ones from before the 2026-12 renames (Comment became
+# CommentString, ContentOutput ContentOutputHtml), so an older blog compares too.
 $LongText = @{
-	'Comment' = 'Comment'; 'Container' = 'ContainerContent'; 'ContentOutput' = 'ContentOutput|ContentOutputMobile'
+	'Comment' = 'Comment|CommentString'; 'Container' = 'ContainerContent'; 'ContentOutput' = 'ContentOutput|ContentOutputHtml|ContentOutputMobile'
 	'CustomWindowContent' = 'Content'; 'ErrorLog' = 'Stacktrace'; 'Post' = 'JsonLd|PostHeader|CSS|JavaScript|Body|MoreBody'
 	'Product' = 'Description'; 'Users' = 'Biography'; 'WebFormSubmission' = 'ValuesJson'
 }
@@ -194,13 +196,16 @@ function Get-FileState([string]$p, [string[]]$want) {
 	if ($isEntity -or (($p -notmatch $BinaryExt) -and ([Array]::IndexOf($b, [byte]13) -ge 0))) {
 		# Latin-1 turns each byte into one character and back, so nothing but the CRs changes.
 		$text = $latin1.GetString($b).Replace("`r", '')
-		if ($isEntity -and $LongText.ContainsKey($entity)) {
-			$rx = '(property\s+name="(?:' + $LongText[$entity] + ')"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?'
-			$text = [regex]::Replace($text, $rx, '${1}ormtype="string" sqltype="varchar(max)"')
+		$types = if ($isEntity -and $LongText.ContainsKey($entity)) { @('varchar(max)', 'nvarchar(max)') } else { @('') }
+		foreach ($type in $types) {
+			$t2 = $text
+			if ($type) {
+				$rx = '(property\s+name="(?:' + $LongText[$entity] + ')"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?'
+				$t2 = [regex]::Replace($text, $rx, '${1}ormtype="string" sqltype="' + $type + '"')
+			}
+			$h2 = Get-BlobId ($latin1.GetBytes($t2))
+			if ($want -contains $h2) { return $h2 }
 		}
-		$n = $latin1.GetBytes($text)
-		$h2 = Get-BlobId $n
-		if ($want -contains $h2) { return $h2 }
 	}
 	return $h
 }

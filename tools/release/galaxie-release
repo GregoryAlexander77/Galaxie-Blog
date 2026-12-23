@@ -138,27 +138,33 @@ excluded() {
 }
 
 # The blog rewrites the long text columns of these entities for its database (models/DatabaseOrmTypes.cfc); the release has
-# SQL Server's types. For comparing, the blog's copy is put back to SQL Server's types.
-normalize() {
+# SQL Server's types. For comparing, the blog's copy is put back to SQL Server's types: varchar(max) up to build-20261222b,
+# nvarchar(max) from 5.35 on (2026-12-23), so both are tried. The names are today's and the ones from before the
+# 2026-12 renames (Comment became CommentString, ContentOutput ContentOutputHtml), so an older blog compares too.
+normalize() {   # normalize <path> <sqltype>
   local props
   case "$1" in
-    models/entities/Comment.cfc) props=Comment;; models/entities/Container.cfc) props=ContainerContent;;
-    models/entities/ContentOutput.cfc) props='ContentOutput|ContentOutputMobile';; models/entities/CustomWindowContent.cfc) props=Content;;
+    models/entities/Comment.cfc) props='Comment|CommentString';; models/entities/Container.cfc) props=ContainerContent;;
+    models/entities/ContentOutput.cfc) props='ContentOutput|ContentOutputHtml|ContentOutputMobile';;
+    models/entities/CustomWindowContent.cfc) props=Content;;
     models/entities/ErrorLog.cfc) props=Stacktrace;; models/entities/Post.cfc) props='JsonLd|PostHeader|CSS|JavaScript|Body|MoreBody';;
     models/entities/Product.cfc) props=Description;; models/entities/Users.cfc) props=Biography;;
     models/entities/WebFormSubmission.cfc) props=ValuesJson;; *) cat; return;;
   esac
-  sed -E "/property[[:space:]]+name=\"($props)\"[[:space:]]/ s/ormtype=\"[^\"]*\"([[:space:]]+sqltype=\"[^\"]*\")?/ormtype=\"string\" sqltype=\"varchar(max)\"/"
+  sed -E "/property[[:space:]]+name=\"($props)\"[[:space:]]/ s/ormtype=\"[^\"]*\"([[:space:]]+sqltype=\"[^\"]*\")?/ormtype=\"string\" sqltype=\"${2:-varchar(max)}\"/"
 }
 hash_of() {   # hash_of <path> [blob...]: "-" when there's no file; one of the blobs when the file is that version, also with Windows
               # line ends or the blog's own long text types; otherwise the file's own hash
-  local p=$1 f="$SITE/$1" h n b; shift
+  local p=$1 f="$SITE/$1" h n b t; shift
   [ -f "$f" ] || { echo -; return; }
   h=$(g hash-object --no-filters "$f")
   for b in "$@"; do [ "$h" = "$b" ] && { echo "$h"; return; }; done
   if [[ "$p" == models/entities/*.cfc ]] || grep -q $'\r' "$f" 2>/dev/null; then
-    n=$(tr -d '\r' < "$f" | normalize "$p" | g hash-object --stdin)
-    for b in "$@"; do [ "$n" = "$b" ] && { echo "$b"; return; }; done
+    for t in 'varchar(max)' 'nvarchar(max)'; do
+      n=$(tr -d '\r' < "$f" | normalize "$p" "$t" | g hash-object --stdin)
+      for b in "$@"; do [ "$n" = "$b" ] && { echo "$b"; return; }; done
+      [[ "$p" == models/entities/*.cfc ]] || break
+    done
   fi
   echo "$h"
 }
