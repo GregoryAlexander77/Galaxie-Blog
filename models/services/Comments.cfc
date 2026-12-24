@@ -611,7 +611,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			link = variables.blog.makeLink(post.getPostId()) & "##c" & reply.getCommentId();
 			savecontent variable="body" {
-				writeOutput("<p>#replace(encodeForHtml(variables.blog.t("email.replyIntro", { name: fromName }, replyLanguage)), "{link}", "<a href=""#link#"">#encodeForHtml(post.getTitle())#</a>")#</p>
+				writeOutput("<p>#replace(encodeForHtml(variables.blog.t("email.replyIntro", { name: fromName }, replyLanguage)), encodeForHtml("{link}"), "<a href=""#link#"">#encodeForHtml(post.getTitle())#</a>")#</p>
 <blockquote style=""margin: 0 0 1em 0; padding: 8px 14px; border-left: 4px solid ##cccccc;"">#application.Udf.formatComment(reply.getCommentString())#</blockquote>
 <p><a href=""#link#"">#encodeForHtml(variables.blog.t("email.replyJoin", {}, replyLanguage))#</a></p>");
 			}
