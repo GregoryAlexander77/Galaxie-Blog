@@ -789,8 +789,8 @@ for the passkey prompt above. --->
 						brings it forward when the database needs an update. */
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import, export and updates", icons: "Files,ReloadOrm,RefreshSite,ImportData,BlogUpdate,Sites" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least.
-						Statistics (2026-12-17) first in it: the charts of what the logs hold. */
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "Statistics,ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,VisitorPaths,TrafficSources,reactionLog,SearchQuery" }
+						Statistics is not in it (owner, 2026-12-24: "take out the statistics icon in the log files. It's redundant"): it has its own card. */
+						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,VisitorPaths,TrafficSources,reactionLog,SearchQuery" }
 					];
 						// A role that has only a few of a group's icons (2026-12-16): the card says which, instead of naming things the person
 						// doesn't have. Only one: the card takes its name. Not Tools, whose icons are few and say what they are.
