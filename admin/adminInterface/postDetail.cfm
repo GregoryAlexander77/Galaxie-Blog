@@ -87,8 +87,11 @@
 		try {
 			postIsTranslation = application.blog.languagesOn() and not application.blog.getTranslations().sendsSubscriberEmail(val(getPost[1]['PostId']));
 		} catch (any translationError) {}
-		// A development site (Is Production unchecked in Blog Settings) doesn't ask about emailing the subscribers (2026-12-23, owner).
+		// A test site (Is Production unchecked in Blog Settings) offers a test copy to the blog's own address instead, when it has one,
+		// and never says that subscribers are emailed (2026-12-23, owner).
 		blogIsProduction = application.blog.isProductionSite();
+		testEmailPossible = isValid("email", application.BlogDbObj.getBlogEmail() ?: "");
+		scheduledEmailText = blogIsProduction ? "your subscribers will be emailed then" : (testEmailPossible ? "since this is a test site, only the blog's own address gets a test email then, not your subscribers" : "since this is a test site, your subscribers won't be emailed");
 		postWasMailed = isBoolean(getPost[1]["Mailed"]) and getPost[1]["Mailed"];
 		blogNowAtLoad = application.blog.blogNow();
 		// Was this already mailed?
@@ -275,8 +278,8 @@
 					kendo.ui.ExtYesNoDialog.show({
 						title: fromReleased ? "This post is scheduled" : "Schedule this post?",
 						message: fromReleased
-							? "It's set to go out on its own on " + when + ", and your subscribers will be emailed then. Keep it scheduled, or release it now? Release now changes its date to now, and it goes out when you press Submit."
-							: "With this date, the post goes out on its own on " + when + ", and your subscribers will be emailed then. It's scheduled when you press Submit.",
+							? "It's set to go out on its own on " + when + ", and <cfoutput>#scheduledEmailText#</cfoutput>. Keep it scheduled, or release it now? Release now changes its date to now, and it goes out when you press Submit."
+							: "With this date, the post goes out on its own on " + when + ", and <cfoutput>#scheduledEmailText#</cfoutput>. It's scheduled when you press Submit.",
 						icon: "k-ext-info",
 						width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
 						height: "260px",
@@ -662,7 +665,7 @@
 			if (datePicker && datePicker.value() && datePicker.value() > blogNow){
 				$.when(kendo.ui.ExtAlertDialog.show({
 					title: "Scheduled",
-					message: "This post is scheduled for " + kendo.toString(datePicker.value(), "MMM d, yyyy h:mm tt") + ". Subscribers will be emailed when it goes live.",
+					message: "This post is scheduled for " + kendo.toString(datePicker.value(), "MMM d, yyyy h:mm tt") + ". <cfoutput>#blogIsProduction ? "Subscribers will be emailed when it goes live." : (testEmailPossible ? "This is a test site, so only the blog's own address gets a test email when it goes live. Your subscribers won't be emailed." : "This is a test site, so your subscribers won't be emailed.")#</cfoutput>",
 					icon: "k-ext-information",
 					width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>"
 				})).done(function () {
@@ -675,11 +678,10 @@
 				postDetails('update', !postWasMailed);
 				return;
 			}
-			<!--- A development site never emails its subscribers, so don't ask: save it without an email (2026-12-23, owner). --->
-			if (!<cfoutput>#blogIsProduction ? "true" : "false"#</cfoutput>){
-				postDetails('update', false);
-				return;
-			}
+			<cfif not blogIsProduction><!--- A test site asks about a test copy to the blog's own address; without an address there is nothing to send (2026-12-23, owner). --->
+			<cfif testEmailPossible>galaxieAskTestEmail(function (send) { postDetails('update', send); });<cfelse>postDetails('update', false);</cfif>
+			return;
+			</cfif>
 			<!--- Otherwise ask, every time a released post is saved (the title says so when it was emailed before). --->
 			$.when(kendo.ui.ExtYesNoDialog.show({
 				title: "<cfoutput>#promptEmailTitle#</cfoutput>",

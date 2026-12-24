@@ -100,7 +100,11 @@
 
 		<!--- Response from updatePostViaKendoGrid may ask us to prompt for emailing subscribers, same as the jsGrid version. --->
 		postsDs.bind("requestEnd", function(e) {
-			if (e.type === "update" && e.response && e.response.promptToEmailSubscriber) {
+			if (e.type === "update" && e.response && e.response.promptToEmailSubscriber && e.response.testSite) {
+				<!--- A test site: the email goes only to the blog's own address, and the question says so (2026-12-23). --->
+				var testPostId = e.response.postId;
+				galaxieAskTestEmail(function (send) { if (send && testPostId) { sendEmailToSubscribers(testPostId); } });
+			} else if (e.type === "update" && e.response && e.response.promptToEmailSubscriber) {
 				var savedPostId = e.response.postId;
 				$.when(kendo.ui.ExtYesNoDialog.show({
 					title: "Email Post?",
@@ -115,7 +119,7 @@
 				});
 			} else if (e.type === "update" && e.response && e.response.emailSent) {
 				<!--- Blog Options, Subscriber Email is set to send automatically: the server already emailed it. --->
-				kendo.ui.ExtAlertDialog.show({ title: "Post Emailed", message: "This post was emailed to the subscribers.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				kendo.ui.ExtAlertDialog.show({ title: "Post Emailed", message: e.response.testSite ? "This is a test site, so a test copy was emailed only to the blog's own address. Your subscribers weren't emailed." : "This post was emailed to the subscribers.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 			}
 		});
 

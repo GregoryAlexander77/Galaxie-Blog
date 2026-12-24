@@ -223,7 +223,10 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 							return $.Deferred().reject({ alreadyShown: true });
 						}
 						<!--- The response contains the postId and the boolean promptToEmailSubscriber. The promptToEmailSubscriber value will be true if the post is eligible to be emailed. If true- raise a dialog asking the user if they want to email the post to the subscribers. If the user chooses yes, send another ajax request along with the postId to have the post emailed. --->
-						if (response.promptToEmailSubscriber){
+						if (response.promptToEmailSubscriber && response.testSite){
+							<!--- A test site: the email goes only to the blog's own address, and the question says so (2026-12-23). --->
+							galaxieAskTestEmail(function (send) { if (send) { sendEmailToSubscribers(value.PostId); } });
+						} else if (response.promptToEmailSubscriber){
 							$.when(kendo.ui.ExtYesNoDialog.show({ 
 								title: "Email Post?",
 								message: "Do you want to email this post to the subscribers?",
@@ -239,7 +242,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 							});
 						} else if (response.emailSent){
 							<!--- Blog Options, Subscriber Email is set to send automatically: the server already emailed it. --->
-							kendo.ui.ExtAlertDialog.show({ title: "Post Emailed", message: "This post was emailed to the subscribers.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+							kendo.ui.ExtAlertDialog.show({ title: "Post Emailed", message: response.testSite ? "This is a test site, so a test copy was emailed only to the blog's own address. Your subscribers weren't emailed." : "This post was emailed to the subscribers.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 						}
 					<!--- Extract any errors. This is a new jQuery promise based function as of jQuery 1.8. --->
 					}).fail(function (jqXHR, textStatus, error) {
@@ -385,7 +388,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 
 				jQuery.ajax({
 					type: 'post', 
-					url: '../../api/Comments.cfc?method=sendPostEmailToSubscribers',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=sendPostEmailToSubscribers',
 					dataType: "json",
 					data: { // arguments
 						csrfToken: '<cfoutput>#csrfToken#</cfoutput>',

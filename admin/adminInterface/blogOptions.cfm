@@ -1073,6 +1073,7 @@
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
 				<p>Choose what happens when you save a blog post with Released checked. A post scheduled for a later date is always emailed to your subscribers when it goes live, whatever you choose here. Pages are never emailed.</p>
+				<cfif not application.blog.isProductionSite()><p><b>This is a test site</b> (Is Production isn't checked in Blog Settings), so your subscribers are never emailed about posts. Each of these emails goes only to the blog's own address, as a test copy.</p></cfif>
 			</td>
 		  </tr>
 		  <!--- The choice is its own row, the next color, with room between the two radio buttons (2026-12-10, owner). --->

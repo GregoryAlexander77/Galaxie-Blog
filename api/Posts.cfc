@@ -292,6 +292,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// IndexNow (2026-12-09): each row's state before the change, so a release or unrelease from the grid is sent too.
 		local.indexNowStates = {};
 		response[ "promptToEmailSubscriber" ] = false;
+		// The grid words its question for a test site: the email goes only to the blog's own address (2026-12-23, owner).
+		response[ "testSite" ] = not application.blog.isProductionSite();
 			
 		// Verify the csrftoken.
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
@@ -382,8 +384,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					// Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking.
 					application.blog.posts.sendPostEmailToSubscribers(postId=local.releasedPostId);
 					response[ "emailSent" ] = true;
-				} else if (promptToEmailToSubscribers and application.blog.isProductionSite()) {
-					// Not on a development site, which never emails its subscribers (2026-12-23, owner): no question, and nothing is sent.
+				} else if (promptToEmailToSubscribers) {
 					// Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled.
 					response[ "promptToEmailSubscriber" ] = true;
 					response[ "postId" ] = local.releasedPostId;
@@ -411,6 +412,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 	) returnformat="json" output="false" hint="Updates the post via the jsGrid." {
 			
 		response[ "promptToEmailSubscriber" ] = false;
+		// The grid words its question for a test site: the email goes only to the blog's own address (2026-12-23, owner).
+		response[ "testSite" ] = not application.blog.isProductionSite();
 			
 		// Verify the csrftoken.
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
@@ -468,8 +471,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking.
 				application.blog.posts.sendPostEmailToSubscribers(postId=arguments.postId);
 				response[ "emailSent" ] = true;
-			} else if (promptToEmailToSubscribers and application.blog.isProductionSite()) {
-				// Not on a development site, which never emails its subscribers (2026-12-23, owner): no question, and nothing is sent.
+			} else if (promptToEmailToSubscribers) {
 				// Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled.
 				response[ "promptToEmailSubscriber" ] = true;
 			}

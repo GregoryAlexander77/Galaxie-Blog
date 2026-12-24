@@ -1779,6 +1779,25 @@
 			});
 		}
 
+		// A test site (Is Production unchecked, 2026-12-23, owner): asks whether to send a test copy of a post's email, which the server
+		// sends only to the blog's own address. Don't send is first and has the focus. then(true or false) runs after the answer.
+		function galaxieAskTestEmail(then) {
+			var message = "<b>This is a test site.</b> Send a test copy of this post's email? It goes only to the blog's own address. Your subscribers won't get it.";
+			var answer = function (send) { return function () { $("#extYesNoDialog").data("kendoExtDialog").close(); then(send); }; };
+			var buttons = function () { return $("#extYesNoDialog").parent().find(".k-ext-dialog-buttons .k-button"); };
+			kendo.ui.ExtYesNoDialog.show({
+				title: "Send a test email?",
+				message: message,
+				icon: "k-ext-question",
+				width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
+				height: galaxieDialogHeight(message) || "215px",
+				buttons: [{ name: "Don't send", click: answer(false) }, { name: "Send test copy", click: answer(true) }],
+				activate: function () { buttons().first().trigger("focus"); }
+			});
+			// The dialog's buttons are 100px wide, too narrow for these labels.
+			buttons().css({ width: "auto", padding: "4px 14px" }).first().addClass("k-primary");
+		}
+
 		// When hero media is saved (owner 11-02): if the post's hero is a kind that Google and the social sites can't show as a picture
 		// (a scene, video, map, carousel, gradient or animation) and there is no cover image yet, say what a cover image is for and offer
 		// the Hero Cover Image editor (window 80). The server decides (ProxyController getCoverImageReminder). It asks on every hero save

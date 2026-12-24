@@ -225,6 +225,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		if (not variables.blog.getTranslations().sendsSubscriberEmail(arguments.postId)) {
 			return false;
 		}
+		// A test site emails only the blog's own address (2026-12-23): without one there is nothing to send.
+		if (not variables.blog.isProductionSite() and not isValid("email", application.BlogDbObj.getBlogEmail() ?: "")) {
+			return false;
+		}
 		// Pages are never emailed to subscribers, only blog posts (2026-10-09) - see sendPostEmailToSubscribers.
 		if (not postIsBlogPost(arguments.postId)) {
 			promptToEmailToSubscribers = false;
@@ -249,7 +253,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return promptToEmailToSubscribers;
 	}
 
-	public function sendPostEmailToSubscribers(required string postId, boolean byPassErrors="false", string individualEmailAddress="" hint="Used to send the post to an individual email address. This is optional and designed for future use") returnFormat="json" output="false" hint="Sends a new post to the blog subscribers" {
+	public function sendPostEmailToSubscribers(required string postId, boolean byPassErrors="false", string individualEmailAddress="" hint="Used to send the post to an individual email address. This is optional and designed for future use", boolean markTestCopy="true" hint="False when someone asked for a test copy (2026-12-23): on a test site the post isn't marked as mailed then, so it can still be offered to the subscribers once the site is live. Automatic email needs the mark, or it would send again on every save. A production site always marks it.") returnFormat="json" output="false" hint="Sends a new post to the blog subscribers" {
 		param name="local.error" default="false";
 		param name="local.errorMessage" default="";
 		response = {};
@@ -388,13 +392,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				response[ "failedCount" ] = local.failedCount;
 			}
 			// cfif len(individualEmailAddress)
-			// Indicate that the post was mailed.
-			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" UPDATE Post
-					SET Mailed = ");
-				cfqueryparam(value="1", cfsqltype="bit");
-				writeOutput(" WHERE PostId = ");
-				cfqueryparam(value=arguments.postId, cfsqltype="integer", maxlength="35");
+			// Indicate that the post was mailed. Not for a test copy that someone asked for (see markTestCopy).
+			if (arguments.markTestCopy or variables.blog.isProductionSite()) {
+				cfquery(name="Data", dbtype="hql") {
+					writeOutput(" UPDATE Post
+						SET Mailed = ");
+					cfqueryparam(value="1", cfsqltype="bit");
+					writeOutput(" WHERE PostId = ");
+					cfqueryparam(value=arguments.postId, cfsqltype="integer", maxlength="35");
+				}
 			}
 			response[ "sentEmail" ] = true;
 			// Admin notifications (2026-11-16, owner): the post went out to the subscribers (not a copy to one address).
@@ -2294,6 +2300,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			// Email the post
 			cfinvoke(component=application.blog.posts, method="sendPostEmailToSubscribers", returnvariable="emailSent") {
 				cfinvokeargument(name="postId", value=arguments.postId);
+				cfinvokeargument(name="markTestCopy", value=variables.blog.getReleasedPostEmailMode() eq "auto");
 				// Bypass any errors since the admin already confirmed that they want to send the email.
 				cfinvokeargument(name="byPassErrors", value="true");
 			}

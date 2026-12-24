@@ -1835,7 +1835,8 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		securePost(arguments.postId, 'ReleasePost');
 
 		emailSent = application.blog.posts.sendPostEmailToSubscribers(
-			postId = arguments.postId
+			postId = arguments.postId,
+			markTestCopy = false
 		);
 
 		response[ "emailSent" ] = emailSent;
