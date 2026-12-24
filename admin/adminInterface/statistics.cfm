@@ -5,7 +5,7 @@ likes, subscribers and followers, and when people read (weekday by hour).
 Kendo UI Professional's charts when the blog has the commercial license (owner: "If the users are using Kendo Pro, use the Kendo
 charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zoom plugin (assets/libs/chartjs, MIT), loaded only
 here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart, Shift + drag moves along it (the mouse
-wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
+wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. The value axis fits the days shown (2026-12-24, see fitTop). Enlarge (2026-12-18, owner: "can we zoom into the charts? I
 am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
 its own Reset zoom sits beside Close. The hover popup (2026-12-22) is the window's own: above the plot with an arrow, never over the bars.
 Drill-downs (2026-12-20, owner; in one window since 2026-12-22): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
@@ -228,6 +228,49 @@ $(document).ready(function () {
 		series: [{ name, data, color, dash }]
 	************************************************************************************************ */
 	var draw = {};
+	/* The value axis of a time chart (2026-12-24, owner: "I can't seem to highlight certain areas of the first chart to get an expanded
+	view"): it fits the days shown, so a zoom shows them big, and Reset zoom fits the whole period again. The dashed line (the period
+	before) counts only when it is at most half again as high as the period itself: one busy day before no longer flattens this period.
+	Then its legend says on which days it goes off the top; the popup still gives its numbers. */
+	var niceTop = function (v) {
+		if (!(v > 0)) { return 1; }
+		var s = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), m = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+		for (var k = 0; k < m.length; k++) { if (m[k] * s >= v * 1.05) { return Math.round(m[k] * s * 1000) / 1000; } }
+		return 10 * s;
+	};
+	var highest = function (list, stacked, a, b) {
+		var top = 0;
+		for (var i = a; i <= b; i++) {
+			var v = 0;
+			list.forEach(function (s) { var x = Number(s.data[i] || 0); v = stacked ? v + x : Math.max(v, x); });
+			top = Math.max(top, v);
+		}
+		return top;
+	};
+	// a, b: the first and last day shown. Gives the axis's top, and the days the dashed line goes over it.
+	var fitTop = function (labels, series, stacked, a, b) {
+		var main = series.filter(function (s) { return !s.dash; }), before = series.filter(function (s) { return s.dash; });
+		if (!main.length) { main = series; before = []; }
+		var top = highest(main, stacked, a, b), prev = highest(before, false, a, b);
+		if (prev <= top * 1.5) { top = Math.max(top, prev); }
+		top = niceTop(top);
+		var over = [];
+		before.forEach(function (s) { for (var i = a; i <= b; i++) { if (Number(s.data[i] || 0) > top && over.indexOf(labels[i]) < 0) { over.push(labels[i]); } } });
+		return { top: top, over: over };
+	};
+	var offTop = function (series, over) {
+		if (!over.length) { return series; }
+		return series.map(function (s) {
+			if (!s.dash) { return s; }
+			var c = $.extend({}, s);
+			c.name = s.name + " (off the top on " + over.slice(0, 2).join(", ") + (over.length > 2 ? " and " + (over.length - 2) + " more" : "") + ")";
+			return c;
+		});
+	};
+	// After a drag, the selection box is gone even when the mouse is let go outside the chart.
+	$(document).off("mouseup.statsZoom").on("mouseup.statsZoom", function () {
+		setTimeout(function () { if (document.getElementById("statsRoot")) { $(".k-marquee").remove(); } }, 400);
+	});
 	/* The hover popup (2026-12-22, owner: "the information popup often hides the item underneath that I have to click. can you move
 	the popup a bit further away and have a callout with a small arrow > to point to the graph on hover?"). Every chart draws its own
 	popup instead of Kendo's or Chart.js's: it sits above the chart's plot area, clear of every column and point, with an arrow
@@ -334,8 +377,33 @@ $(document).ready(function () {
 			return { labels: labels, title: function (i) { return labels[i]; }, rows: function (i) { return tipRows(series, i); },
 				top: function (i) { return series.reduce(function (m, s) { var v = Number(s.data[i] || 0); return stacked ? m + v : Math.max(m, v); }, 0); } };
 		};
+		// The value axis fits the days shown, again after each zoom or move (see fitTop).
+		var kendoFit = function (o, labels, series, stacked) {
+			var n = labels.length, f = fitTop(labels, series, stacked, 0, n - 1);
+			o.valueAxis.max = f.top;
+			if (f.top <= 6) { o.valueAxis.majorUnit = 1; } else { delete o.valueAxis.majorUnit; }
+			var refit = function (e) {
+				var chart = e.sender;
+				setTimeout(function () {
+					try {
+						var r = chart.findAxisByName("cat").range(), at = function (v) { return typeof v === "number" ? v : labels.indexOf(v); };
+						var a = Math.max(0, Math.floor(at(r.min))), b = Math.min(n - 1, Math.ceil(at(r.max)) - 1);
+						if (!(b >= a)) { return; }
+						var g = fitTop(labels, series, stacked, a, b), va = $.isArray(chart.options.valueAxis) ? chart.options.valueAxis[0] : chart.options.valueAxis;
+						var ca = $.isArray(chart.options.categoryAxis) ? chart.options.categoryAxis[0] : chart.options.categoryAxis;
+						if (va.max === g.top) { return; }
+						va.max = g.top; va.majorUnit = g.top <= 6 ? 1 : undefined;
+						ca.min = a; ca.max = b + 1;
+						chart.redraw();
+					} catch (err) { }
+				}, 0);
+			};
+			o.zoomEnd = refit; o.dragEnd = refit;
+			return f.over;
+		};
 		draw.line = function (id, labels, series, onClick) {
 			var o = kendoBase(id, labels, series, false);
+			series = offTop(series, kendoFit(o, labels, series, false));
 			if (onClick) { o.plotAreaClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), -1); } }; }
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
@@ -346,6 +414,7 @@ $(document).ready(function () {
 		};
 		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = kendoBase(id, labels, series, stacked);
+			kendoFit(o, labels, series, stacked);
 			if (onClick) { o.seriesClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), series.map(function (s) { return s.name; }).indexOf(e.series.name)); } }; }
 			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
@@ -371,6 +440,7 @@ $(document).ready(function () {
 			if (charts[id]) { charts[id].destroy(); }
 			el.empty().append("<canvas></canvas>");
 			charts[id] = new Chart(el.find("canvas")[0], config);
+			charts[id].statsFullTop = config.options && config.options.scales && config.options.scales.y ? config.options.scales.y.max : undefined;
 		};
 		// The hover popup (see tipShow): from the hovered elements' own positions on the canvas.
 		var chartJsTip = function (ctx) {
@@ -417,8 +487,22 @@ $(document).ready(function () {
 			};
 			o.onHover = function (evt, els) { evt.native.target.style.cursor = els.length ? "pointer" : "default"; };
 		};
+		// The value axis fits the days shown, again after each zoom or move (see fitTop); Reset zoom fits the whole period.
+		var chartJsFit = function (o, labels, series, stacked) {
+			var f = fitTop(labels, series, stacked, 0, labels.length - 1);
+			o.scales.y.max = f.top;
+			var refit = function (ctx) {
+				var c = ctx.chart, a = Math.max(0, Math.floor(c.scales.x.min)), b = Math.min(labels.length - 1, Math.ceil(c.scales.x.max));
+				if (!(b >= a)) { return; }
+				var top = fitTop(labels, series, stacked, a, b).top;
+				if (c.options.scales.y.max !== top) { c.options.scales.y.max = top; c.update("none"); }
+			};
+			o.plugins.zoom.zoom.onZoomComplete = refit; o.plugins.zoom.pan.onPanComplete = refit;
+			return f.over;
+		};
 		draw.line = function (id, labels, series, onClick) {
 			var o = chartJsOptions(labels, true);
+			series = offTop(series, chartJsFit(o, labels, series, false));
 			chartJsClick(o, "index", onClick);
 			o.plugins.legend.display = series.length > 1;
 			chartJsMake(id, { type: "line", data: { labels: labels, datasets: series.map(function (s) {
@@ -427,6 +511,7 @@ $(document).ready(function () {
 		};
 		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = chartJsOptions(labels, true);
+			chartJsFit(o, labels, series, stacked);
 			chartJsClick(o, "nearest", onClick);
 			o.scales.x.stacked = !!stacked;
 			o.scales.y.stacked = !!stacked;
@@ -449,7 +534,13 @@ $(document).ready(function () {
 			}
 			chartJsMake(id, { type: "bar", data: { labels: labels, datasets: [{ label: "Reads", data: values, backgroundColor: barColor, borderWidth: 0, borderRadius: { topRight: 4, bottomRight: 4 }, barPercentage: 0.7 }] }, options: o });
 		};
-		draw.resetZoom = function () { $.each(charts, function (id, c) { if (c && c.resetZoom) { c.resetZoom(); } }); };
+		draw.resetZoom = function () {
+			$.each(charts, function (id, c) {
+				if (!c || !c.resetZoom) { return; }
+				c.resetZoom("none");
+				if (c.statsFullTop !== undefined && c.options.scales.y.max !== c.statsFullTop) { c.options.scales.y.max = c.statsFullTop; c.update("none"); }
+			});
+		};
 		draw.ready = function (go) {
 			if (window.Chart && window.ChartZoom) { go(); return; }
 			// The libraries are UMD: with an AMD loader on the page they would become modules and not window.Chart, so it is hidden while they load.
