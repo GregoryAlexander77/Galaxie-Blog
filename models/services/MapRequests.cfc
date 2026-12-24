@@ -159,8 +159,9 @@ component displayName="MapRequests" output="false" hint="Azure Maps requests mad
 			return out;
 		}
 		if (listFind("/map/tile,/map/tileset,/map/attribution", arguments.path)) {
-			// The road, satellite and relief maps the style buttons offer. Weather, traffic and the rest aren't used by Galaxie.
-			if (not reFind("^microsoft\.(base|imagery|terra|dem)(\.[a-z0-9_.]{1,60})?$", arguments.values.tilesetId ?: "")) {
+			// The road, satellite and relief maps the style buttons offer (core is their pictures of Korea). Weather and the rest aren't
+			// used by Galaxie. Every style also reads what the traffic tiles are, though the maps never show them.
+			if (not reFind("^microsoft\.(base|imagery|terra|dem|core" & (arguments.path eq "/map/tileset" ? "|traffic" : "") & ")(\.[a-z0-9_.]{1,60})?$", arguments.values.tilesetId ?: "")) {
 				return out;
 			}
 		} else if (not reFind("^/styling/[A-Za-z0-9 _.,@/-]{1,250}$", arguments.path)) {

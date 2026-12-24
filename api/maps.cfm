@@ -42,8 +42,9 @@
 		cfcontent(reset="true", type="text/plain; charset=utf-8");
 		abort;
 	}
-	// Private: kept by this reader's browser for as long as Microsoft says, never by a shared cache on the way.
-	mapMaxAge = reFindNoCase("max-age=[0-9]+", mapAnswer.cacheControl) ? reReplaceNoCase(mapAnswer.cacheControl, "^.*?max-age=([0-9]+).*$", "\1") : 0;
+	// Private: kept by this reader's browser for as long as Microsoft says, never by a shared cache on the way. The style files only
+	// have an s-maxage (20 minutes).
+	mapMaxAge = reFindNoCase("max-?age=[0-9]+", mapAnswer.cacheControl) ? reReplaceNoCase(mapAnswer.cacheControl, "^.*?max-?age=([0-9]+).*$", "\1") : 0;
 	cfheader(name="Cache-Control", value=(reFindNoCase("no-store|no-cache", mapAnswer.cacheControl) or mapMaxAge eq 0) ? "private, no-cache" : "private, max-age=" & mapMaxAge);
 	if (len(mapAnswer.etag)) {
 		cfheader(name="ETag", value=mapAnswer.etag);
