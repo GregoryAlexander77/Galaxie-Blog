@@ -109,6 +109,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsDrillWin .statsDrillText { max-width: 420px; }
 	#statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
 	#statsDrillWin { font-size: 14px; }
+	#statsDrillWin .statsDrillNarrow { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
 	#statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
 	#statsDrillWin .statsDrillChart { height: 240px; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
@@ -322,8 +323,10 @@ $(document).ready(function () {
 		}
 		tip.find(".statsTipArrow").css({ top: ax - arrow, left: "" });
 	}
+	// The popup gives a line's name without the legend's "(off the top on ...)" (2026-12-24): its number says it.
+	function plainName(n) { return String(n || "").replace(/ \(off the top on [^)]*\)$/, ""); }
 	function tipRows(series, i) {
-		return series.filter(function (s) { return s.data[i] !== null && s.data[i] !== undefined; }).map(function (s) { return { name: s.name, value: s.data[i], color: s.color, dash: s.dash }; });
+		return series.filter(function (s) { return s.data[i] !== null && s.data[i] !== undefined; }).map(function (s) { return { name: plainName(s.name), value: s.data[i], color: s.color, dash: s.dash }; });
 	}
 	root.on("mouseleave", tipHide);
 	$(document).on("scroll.statsTip wheel.statsTip", function () { if ($("#statsRoot").length) { tipHide(); } else { $(document).off(".statsTip"); tip.remove(); } });
@@ -476,7 +479,7 @@ $(document).ready(function () {
 			});
 			if (top === Infinity) { tipHide(); return; }
 			var rows = chart.data.datasets.filter(function (ds, d) { return !chart.getDatasetMeta(d).hidden && ds.data[i] !== null && ds.data[i] !== undefined; }).map(function (ds) {
-				return { name: ds.label, value: ds.data[i], color: ds.borderColor || ds.backgroundColor, dash: ds.borderDash && ds.borderDash.length };
+				return { name: plainName(ds.label), value: ds.data[i], color: ds.borderColor || ds.backgroundColor, dash: ds.borderDash && ds.borderDash.length };
 			});
 			tipShow(chart.data.labels[i], rows, { x: box.left + x, top: box.top + top, bottom: box.top + bottom, left: box.left + left, right: box.left + right + (horizontal ? 34 : 0), plotTop: box.top + chart.chartArea.top }, horizontal);
 		};
@@ -657,7 +660,8 @@ $(document).ready(function () {
 		var p = panel(), r = p.data("result"), stack = p.data("stack");
 		if (r && stack.length) { showDrill(null, stack[stack.length - 1], r); }
 	}
-	var kindWords = { country: "Country", region: "Region", city: "City", site: "Site", engine: "Search engine", type: "Kind of site", engagement: "", hour: "", post: "Post" };
+	var visitsPoint = null;
+	var kindWords = { visits: "", country: "Country", region: "Region", city: "City", site: "Site", engine: "Search engine", type: "Kind of site", engagement: "", hour: "", post: "Post" };
 	function showDrill(card, e, r) {
 		var p = panel(), body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
 		var period = e.from === e.to ? shortDate(e.from) : shortDate(e.from) + " to " + shortDate(e.to);
@@ -680,7 +684,33 @@ $(document).ready(function () {
 				function (i) { return i.name + ": " + i.people + " people, " + i.visits + " visits"; },
 				function (i) { drill(null, next || i.next, String(i.key), e.from, e.to, e.label, true); });
 		};
-		if (r.kind === "hour" || r.kind === "post") {
+		if (r.kind === "visits") {
+			if (visitsPoint && e.from === (rangeOf(state.data, visitsPoint.i) || {}).from) {
+				var down = $('<button type="button" class="k-button statsDrillNarrow">' + (visitsPoint.grain === "month" ? "Show its weeks" : "Show its days") + "</button>").appendTo(body);
+				var at = visitsPoint.i;
+				down.on("click", function () { drillWin.close(); narrowTo(at); });
+			}
+			if (r.visits) {
+				body.append('<div class="statsNote">' + num(r.visits) + (r.visits === 1 ? " visit" : " visits") + " by " + num(r.peopleCount || 0) + (r.peopleCount === 1 ? " visitor" : " visitors") + ". People are each visitor once a day.</div>");
+				section("Posts read", r.posts, "post");
+				if (r.pages && r.pages.length) {
+					var pbox = $("<div></div>").appendTo(body);
+					pbox.append('<h4 class="statsDrillHeading">Other pages</h4>');
+					rows($("<div></div>").appendTo(pbox), r.pages, color("--s1"), function (x) { return esc(x.name); }, function (x) { return x.people; }, function (x) { return x.name + ": " + x.people + " people, " + x.visits + " visits"; });
+				}
+				if (r.people && r.people.length) {
+					var vbox = $("<div></div>").appendTo(body);
+					vbox.append('<h4 class="statsDrillHeading">People' + (r.peopleCount > r.people.length ? " (the " + r.people.length + " with the most visits)" : "") + "</h4>");
+					rows($("<div></div>").appendTo(vbox), r.people, color("--s2"), function (x) { return "Visitor " + esc(x.key) + (x.name ? " \u00B7 " + esc(x.name) : ""); }, function (x) { return x.visits; },
+						function (x) { return "Visitor " + x.key + (x.name ? ", " + x.name : "") + ": " + x.visits + " visits"; },
+						function (x) { createAdminInterfaceWindow(63, Number(x.key)); });
+				}
+				section("Where they came from", r.sites, "site");
+				section("Countries", r.countries, "country");
+			} else if (!r.note) {
+				body.append('<div class="statsNote">Nothing in the visitor log for this.</div>');
+			}
+		} else if (r.kind === "hour" || r.kind === "post") {
 			body.append('<div class="statsNote">' + num(r.visits) + (r.visits === 1 ? " visit" : " visits") + ". People are each visitor once a day.</div>");
 			if (r.kind === "hour") { section("Posts read", r.posts, "post"); }
 			section("Where they came from", r.sites, "site");
@@ -819,7 +849,14 @@ $(document).ready(function () {
 			{ name: "People", data: d.buckets.map(function (b) { return b.people; }), color: color("--s1") },
 			{ name: "Post reads", data: d.buckets.map(function (b) { return b.reads; }), color: color("--s2") },
 			{ name: "People, the period before", data: d.buckets.map(function (b, i) { return d.previous[i] ? d.previous[i].people : null; }), color: color("--sPrev"), dash: true }
-		], d.grain === "day" ? null : function (i) { narrowTo(i); });
+		], function (i) {
+			// A point (2026-12-24, owner: "can you show the pages and posts, and people details when a point is clicked?"): its day, week or
+			// month in the details window; a week or month there also offers its days or weeks (what a click did before).
+			var r = rangeOf(d, i);
+			if (!r) { return; }
+			visitsPoint = d.grain === "day" ? null : { i: i, grain: d.grain };
+			drill(cardOf("statsVisitors"), "visits", "", r.from, r.to, r.label);
+		});
 		table(d);
 		draw.columns("statsSources", labels, [
 			{ name: "Search (" + num(d.sourceTotals["Search"]) + ")", data: d.buckets.map(function (b) { return b.sources["Search"]; }), color: color("--s1") },

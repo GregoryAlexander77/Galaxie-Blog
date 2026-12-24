@@ -710,6 +710,14 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			case "post":
 				structAppend(result, postDetail(range, isNumeric(arguments.key) ? int(arguments.key) : 0), true);
 				break;
+			case "visits":
+				// A point of People and post reads (2026-12-24, owner: "can you show the pages and posts, and people details when a point is clicked?").
+				structAppend(result, logDetail(range, "", {}), true);
+				result.title = "People and post reads";
+				if (len(logFrom()) and compare(ymd(range.to), logFrom()) lt 0) {
+					result.note = "These days have left the visitor log, which starts on " & logFrom() & ": only the totals in the chart are kept.";
+				}
+				break;
 			default:
 				result.note = "Nothing to show for this.";
 		}
@@ -890,6 +898,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var sites = {};
 		var countries = {};
 		var titles = {};
+		var pages = {};
+		var people = {};
 		var visits = 0;
 		var theDay = "";
 		var host = "";
@@ -897,13 +907,13 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var geo = true;
 		structAppend(params, arguments.extraParams, true);
 		try {
-			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, i.CountryCode, i.Country, p.Title
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, v.VisitingHomePage, h.HttpReferrer, i.CountryCode, i.Country, i.City, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef LEFT JOIN Post p ON p.PostId = v.PostRef
 				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
 		} catch (database noGeo) {
 			geo = false;
-			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, '' AS CountryCode, '' AS Country, p.Title
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, v.VisitingHomePage, h.HttpReferrer, '' AS CountryCode, '' AS Country, '' AS City, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN Post p ON p.PostId = v.PostRef
 				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
@@ -915,6 +925,18 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			if (len(trim(q.PostRef ?: ""))) {
 				countPerson(posts, toString(q.PostRef), q.AnonymousUserRef & "|" & theDay, seen, "p");
 				titles[toString(q.PostRef)] = toString(q.Title ?: "");
+			} else {
+				// Pages that aren't posts (2026-12-24): the home page, and the rest (categories, tags, archives, searches).
+				countPerson(pages, isBoolean(q.VisitingHomePage ?: "") and q.VisitingHomePage ? "Home page" : "Another page (a category, tag, archive or search)", q.AnonymousUserRef & "|" & theDay, seen, "g");
+			}
+			// Each visitor (2026-12-24): their visits and where they were; the visitor's own window has the rest.
+			key = toString(q.AnonymousUserRef ?: "");
+			if (len(key)) {
+				if (not structKeyExists(people, key)) {
+					people[key] = { "key": key, "visits": 0, "days": {}, "place": listToArray(trim(toString(q.City ?: "")) & "|" & trim(toString(q.Country ?: "")), "|") };
+				}
+				people[key].visits++;
+				people[key].days[theDay] = true;
 			}
 			// A page of this blog isn't where they came from (as Traffic Sources counts).
 			if (len(host) or not len(trim(q.HttpReferrer ?: ""))) {
@@ -924,7 +946,17 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				countPerson(countries, uCase(q.CountryCode) & "|" & toString(q.Country ?: ""), q.AnonymousUserRef & "|" & theDay, seen, "c");
 			}
 		}
-		var result = { "visits": visits, "posts": [], "sites": itemRows(sites, "site", 0), "countries": itemRows(countries, "country", 2), "note": "" };
+		var result = { "visits": visits, "posts": [], "pages": [], "people": [], "sites": itemRows(sites, "site", 0), "countries": itemRows(countries, "country", 2), "note": "" };
+		for (key in pages) {
+			arrayAppend(result.pages, { "key": key, "name": key, "people": pages[key].people, "visits": pages[key].visits });
+		}
+		arraySort(result.pages, function (a, b) { return b.people - a.people; });
+		for (key in people) {
+			arrayAppend(result.people, { "key": key, "name": arrayToList(people[key].place, ", "), "people": structCount(people[key].days), "visits": people[key].visits });
+		}
+		arraySort(result.people, function (a, b) { return b.visits neq a.visits ? b.visits - a.visits : val(a.key) - val(b.key); });
+		result.peopleCount = arrayLen(result.people);
+		result.people = firstOf(result.people, 25);
 		for (key in posts) {
 			arrayAppend(result.posts, { "key": key, "name": len(titles[key]) ? titles[key] : "(a post that was deleted)", "people": posts[key].people, "visits": posts[key].visits, "next": "post" });
 		}
