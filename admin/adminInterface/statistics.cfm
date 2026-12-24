@@ -5,7 +5,7 @@ likes, subscribers and followers, and when people read (weekday by hour).
 Kendo UI Professional's charts when the blog has the commercial license (owner: "If the users are using Kendo Pro, use the Kendo
 charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zoom plugin (assets/libs/chartjs, MIT), loaded only
 here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart, Shift + drag moves along it (the mouse
-wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
+wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. The value axis fits the days shown (2026-12-24, see fitTop). Enlarge (2026-12-18, owner: "can we zoom into the charts? I
 am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
 its own Reset zoom sits beside Close. The hover popup (2026-12-22) is the window's own: above the plot with an arrow, never over the bars.
 Drill-downs (2026-12-20, owner; in one window since 2026-12-22): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
@@ -228,6 +228,52 @@ $(document).ready(function () {
 		series: [{ name, data, color, dash }]
 	************************************************************************************************ */
 	var draw = {};
+	/* The value axis of a time chart (2026-12-24, owner: "I can't seem to highlight certain areas of the first chart to get an expanded
+	view"): it fits the days shown, so a zoom shows them big, and Reset zoom fits the whole period again. The dashed line (the period
+	before) counts only when it is at most half again as high as the period itself: one busy day before no longer flattens this period.
+	Then its legend says on which days it goes off the top; the popup still gives its numbers. */
+	// The top and the step between labels, always whole and even (2026-12-24): up to 6 in ones, then 10 by 2, 15, 20 and 25 by 5, 30 by 5, 40 to 60 by 10, 80 and 100 by 20...
+	var niceTop = function (v) {
+		if (!(v > 0)) { return { top: 1, unit: 1 }; }
+		if (v * 1.05 <= 6) { return { top: Math.max(1, Math.ceil(v * 1.05)), unit: 1 }; }
+		var s = Math.pow(10, Math.floor(Math.log(v * 1.05) / Math.LN10)), m = [[1, 0.2], [1.5, 0.5], [2, 0.5], [2.5, 0.5], [3, 0.5], [4, 1], [5, 1], [6, 1], [8, 2], [10, 2]];
+		for (var k = 0; k < m.length; k++) { if (m[k][0] * s >= v * 1.05 && m[k][1] * s >= 1) { return { top: Math.round(m[k][0] * s), unit: Math.round(m[k][1] * s) }; } }
+		return { top: 10 * s, unit: 2 * s };
+	};
+	var highest = function (list, stacked, a, b) {
+		var top = 0;
+		for (var i = a; i <= b; i++) {
+			var v = 0;
+			list.forEach(function (s) { var x = Number(s.data[i] || 0); v = stacked ? v + x : Math.max(v, x); });
+			top = Math.max(top, v);
+		}
+		return top;
+	};
+	// a, b: the first and last day shown. Gives the axis's top, and the days the dashed line goes over it.
+	var fitTop = function (labels, series, stacked, a, b) {
+		var main = series.filter(function (s) { return !s.dash; }), before = series.filter(function (s) { return s.dash; });
+		if (!main.length) { main = series; before = []; }
+		var top = highest(main, stacked, a, b), prev = highest(before, false, a, b);
+		if (prev <= top * 1.5) { top = Math.max(top, prev); }
+		var nice = niceTop(top);
+		top = nice.top;
+		var over = [];
+		before.forEach(function (s) { for (var i = a; i <= b; i++) { if (Number(s.data[i] || 0) > top && over.indexOf(labels[i]) < 0) { over.push(labels[i]); } } });
+		return { top: top, unit: nice.unit, over: over };
+	};
+	var offTop = function (series, over) {
+		if (!over.length) { return series; }
+		return series.map(function (s) {
+			if (!s.dash) { return s; }
+			var c = $.extend({}, s);
+			c.name = s.name + " (off the top on " + over.slice(0, 2).join(", ") + (over.length > 2 ? " and " + (over.length - 2) + " more" : "") + ")";
+			return c;
+		});
+	};
+	// After a drag, the selection box is gone even when the mouse is let go outside the chart.
+	$(document).off("mouseup.statsZoom").on("mouseup.statsZoom", function () {
+		setTimeout(function () { if (document.getElementById("statsRoot")) { $(".k-marquee").remove(); } }, 400);
+	});
 	/* The hover popup (2026-12-22, owner: "the information popup often hides the item underneath that I have to click. can you move
 	the popup a bit further away and have a callout with a small arrow > to point to the graph on hover?"). Every chart draws its own
 	popup instead of Kendo's or Chart.js's: it sits above the chart's plot area, clear of every column and point, with an arrow
@@ -334,9 +380,48 @@ $(document).ready(function () {
 			return { labels: labels, title: function (i) { return labels[i]; }, rows: function (i) { return tipRows(series, i); },
 				top: function (i) { return series.reduce(function (m, s) { var v = Number(s.data[i] || 0); return stacked ? m + v : Math.max(m, v); }, 0); } };
 		};
+		// The value axis fits the days shown, again after each zoom or move (see fitTop).
+		var kendoFit = function (o, labels, series, stacked) {
+			var n = labels.length, f = fitTop(labels, series, stacked, 0, n - 1);
+			o.valueAxis.max = f.top; o.valueAxis.majorUnit = f.unit;
+			var refit = function (e) {
+				var chart = e.sender;
+				setTimeout(function () {
+					try {
+						var r = chart.findAxisByName("cat").range(), at = function (v) { return typeof v === "number" ? v : labels.indexOf(v); };
+						var a = Math.max(0, Math.floor(at(r.min))), b = Math.min(n - 1, Math.ceil(at(r.max)) - 1);
+						if (!(b >= a)) { return; }
+						var g = fitTop(labels, series, stacked, a, b), va = $.isArray(chart.options.valueAxis) ? chart.options.valueAxis[0] : chart.options.valueAxis;
+						var ca = $.isArray(chart.options.categoryAxis) ? chart.options.categoryAxis[0] : chart.options.categoryAxis;
+						// The legend names only the days shown where the dashed line goes off the top.
+						var named = offTop(series, g.over), changed = false;
+						(chart.options.series || []).forEach(function (cs, k) { if (named[k] && cs.name !== named[k].name) { cs.name = named[k].name; changed = true; } });
+						if (va.max === g.top && !changed) { return; }
+						va.max = g.top; va.majorUnit = g.unit;
+						ca.min = a; ca.max = b + 1;
+						chart.redraw();
+					} catch (err) { }
+				}, 0);
+			};
+			o.zoomEnd = refit; o.dragEnd = refit;
+			return f.over;
+		};
 		draw.line = function (id, labels, series, onClick) {
 			var o = kendoBase(id, labels, series, false);
-			if (onClick) { o.plotAreaClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), -1); } }; }
+			series = offTop(series, kendoFit(o, labels, series, false));
+			// A click on the plot gives the day; on a point or its line, also which line (2026-12-24, for the search engines).
+			var hitLine = null;
+			if (onClick) {
+				o.seriesClick = function (e) { hitLine = { at: Date.now(), category: e.category, s: series.map(function (x) { return x.name; }).indexOf(e.series.name) }; };
+				o.plotAreaClick = function (e) {
+					if (dragged()) { return; }
+					setTimeout(function () {
+						var s = hitLine && Date.now() - hitLine.at < 500 && hitLine.category === e.category ? hitLine.s : -1;
+						hitLine = null;
+						onClick(labels.indexOf(e.category), s);
+					}, 30);
+				};
+			}
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
 			o.pannable = { lock: "y", key: "shift" };
@@ -346,6 +431,7 @@ $(document).ready(function () {
 		};
 		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = kendoBase(id, labels, series, stacked);
+			kendoFit(o, labels, series, stacked);
 			if (onClick) { o.seriesClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), series.map(function (s) { return s.name; }).indexOf(e.series.name)); } }; }
 			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
@@ -371,6 +457,9 @@ $(document).ready(function () {
 			if (charts[id]) { charts[id].destroy(); }
 			el.empty().append("<canvas></canvas>");
 			charts[id] = new Chart(el.find("canvas")[0], config);
+			charts[id].statsFullTop = config.options && config.options.scales && config.options.scales.y ? config.options.scales.y.max : undefined;
+			charts[id].statsFullUnit = charts[id].statsFullTop !== undefined ? config.options.scales.y.ticks.stepSize : undefined;
+			charts[id].statsFullLabels = config.data.datasets.map(function (ds) { return ds.label; });
 		};
 		// The hover popup (see tipShow): from the hovered elements' own positions on the canvas.
 		var chartJsTip = function (ctx) {
@@ -413,12 +502,31 @@ $(document).ready(function () {
 			o.onClick = function (evt, els, chart) {
 				if (dragged()) { return; }
 				var hit = chart.getElementsAtEventForMode(evt, mode, { intersect: mode === "nearest" }, false);
-				if (hit.length) { onClick(hit[0].index, mode === "nearest" ? hit[0].datasetIndex : -1); }
+				if (!hit.length) { return; }
+				if (mode === "nearest") { onClick(hit[0].index, hit[0].datasetIndex); return; }
+				// A line chart: the day, and which line when a point was hit (2026-12-24, for the search engines).
+				var on = chart.getElementsAtEventForMode(evt, "nearest", { intersect: true }, false).filter(function (h) { return h.index === hit[0].index; });
+				onClick(hit[0].index, on.length ? on[0].datasetIndex : -1);
 			};
 			o.onHover = function (evt, els) { evt.native.target.style.cursor = els.length ? "pointer" : "default"; };
 		};
+		// The value axis fits the days shown, again after each zoom or move (see fitTop); Reset zoom fits the whole period.
+		var chartJsFit = function (o, labels, series, stacked) {
+			var f = fitTop(labels, series, stacked, 0, labels.length - 1);
+			o.scales.y.max = f.top; o.scales.y.ticks.stepSize = f.unit;
+			var refit = function (ctx) {
+				var c = ctx.chart, a = Math.max(0, Math.floor(c.scales.x.min)), b = Math.min(labels.length - 1, Math.ceil(c.scales.x.max));
+				if (!(b >= a)) { return; }
+				var g = fitTop(labels, series, stacked, a, b), named = offTop(series, g.over), changed = false;
+				c.data.datasets.forEach(function (ds, k) { if (named[k] && ds.label !== named[k].name) { ds.label = named[k].name; changed = true; } });
+				if (c.options.scales.y.max !== g.top || changed) { c.options.scales.y.max = g.top; c.options.scales.y.ticks.stepSize = g.unit; c.update("none"); }
+			};
+			o.plugins.zoom.zoom.onZoomComplete = refit; o.plugins.zoom.pan.onPanComplete = refit;
+			return f.over;
+		};
 		draw.line = function (id, labels, series, onClick) {
 			var o = chartJsOptions(labels, true);
+			series = offTop(series, chartJsFit(o, labels, series, false));
 			chartJsClick(o, "index", onClick);
 			o.plugins.legend.display = series.length > 1;
 			chartJsMake(id, { type: "line", data: { labels: labels, datasets: series.map(function (s) {
@@ -427,6 +535,7 @@ $(document).ready(function () {
 		};
 		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = chartJsOptions(labels, true);
+			chartJsFit(o, labels, series, stacked);
 			chartJsClick(o, "nearest", onClick);
 			o.scales.x.stacked = !!stacked;
 			o.scales.y.stacked = !!stacked;
@@ -449,7 +558,17 @@ $(document).ready(function () {
 			}
 			chartJsMake(id, { type: "bar", data: { labels: labels, datasets: [{ label: "Reads", data: values, backgroundColor: barColor, borderWidth: 0, borderRadius: { topRight: 4, bottomRight: 4 }, barPercentage: 0.7 }] }, options: o });
 		};
-		draw.resetZoom = function () { $.each(charts, function (id, c) { if (c && c.resetZoom) { c.resetZoom(); } }); };
+		draw.resetZoom = function () {
+			$.each(charts, function (id, c) {
+				if (!c || !c.resetZoom) { return; }
+				c.resetZoom("none");
+				if (c.statsFullTop !== undefined) {
+					c.options.scales.y.max = c.statsFullTop; c.options.scales.y.ticks.stepSize = c.statsFullUnit;
+					c.data.datasets.forEach(function (ds, k) { if (c.statsFullLabels[k] !== undefined) { ds.label = c.statsFullLabels[k]; } });
+					c.update("none");
+				}
+			});
+		};
 		draw.ready = function (go) {
 			if (window.Chart && window.ChartZoom) { go(); return; }
 			// The libraries are UMD: with an AMD loader on the page they would become modules and not window.Chart, so it is hidden while they load.
@@ -579,6 +698,20 @@ $(document).ready(function () {
 			if (links[e.key]) { body.append('<div class="statsNote"><a href="javascript:createAdminInterfaceWindow(' + links[e.key] + ');">Open them in the admin</a></div>'); }
 		} else {
 			section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items);
+			// A search engine (or all of them): the pages people landed on, linked, and the search words where the address had them.
+			if (r.landing) {
+				var link = function (x) { return x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>" : esc(x.name); };
+				var plain = function (heading, items) {
+					if (!items.length) { return; }
+					var box = $("<div></div>").appendTo(body);
+					box.append('<h4 class="statsDrillHeading">' + esc(heading) + "</h4>");
+					rows($("<div></div>").appendTo(box), items, color("--s1"), heading === "Search words" ? function (x) { return esc(x.name); } : link, function (x) { return x.people; },
+						function (x) { return x.name + ": " + x.people + " people, " + x.visits + " visits"; });
+				};
+				plain("Pages they landed on", r.landing);
+				plain("Search words", r.words || []);
+				if (r.landingNote) { body.append('<div class="statsNote">' + esc(r.landingNote) + "</div>"); }
+			}
 		}
 	}
 
@@ -748,7 +881,7 @@ $(document).ready(function () {
 		var others = list.filter(function (e) { return named.indexOf(e.name) < 0; });
 		var otherTotal = others.reduce(function (s, e) { return s + e.people; }, 0);
 		var series = own.filter(function (o) { return total(o[0]) > 0; }).map(function (o) {
-			return { name: o[0] + " (" + num(total(o[0])) + ")", data: d.buckets.map(function (b) { return (b.engines || {})[o[0]] || 0; }), color: color(o[1]) };
+			return { name: o[0] + " (" + num(total(o[0])) + ")", engine: o[0], data: d.buckets.map(function (b) { return (b.engines || {})[o[0]] || 0; }), color: color(o[1]) };
 		});
 		if (otherTotal > 0) {
 			series.push({ name: "Other engines (" + num(otherTotal) + ")", data: d.buckets.map(function (b) {
@@ -762,7 +895,14 @@ $(document).ready(function () {
 			$("#statsEngineList").empty();
 			return;
 		}
-		draw.line("statsEngines", labels, series);
+		// A point: that engine's day, with the pages people landed on (2026-12-24, owner: "when I click on the search engines point, I
+		// would like to see the pages and potentially search query if possible"); elsewhere on a day, or Other engines: every engine that day.
+		draw.line("statsEngines", labels, series, function (i, s) {
+			var r = rangeOf(d, i);
+			if (!r) { return; }
+			if (s >= 0 && series[s] && series[s].engine) { drill(cardOf("statsEngines"), "engine", series[s].engine, r.from, r.to, r.label); }
+			else { drill(cardOf("statsEngines"), "type", "Search", r.from, r.to, r.label); }
+		});
 		var colorOf = function (name) { var o = own.filter(function (x) { return x[0] === name; })[0]; return color(o ? o[1] : "--sPrev"); };
 		rows("statsEngineList", list, color("--s1"),
 			function (e) { return '<span class="statsDot" style="background:' + colorOf(e.name) + '"></span>' + esc(e.name); },

@@ -688,12 +688,16 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				result.buckets = a.buckets;
 				result.title = arguments.key;
 				result.items = itemRows(a.keys, "site", 0);
+				structAppend(result, landingDetail(range, arguments.key), true);
 				break;
 			case "type":
 				a = aggregate(range, "source", "type", arguments.key);
 				result.buckets = a.buckets;
 				result.title = arguments.key;
 				result.items = itemRows(a.keys, "site", 0);
+				if (arguments.key eq "Search") {
+					structAppend(result, landingDetail(range, ""), true);
+				}
 				break;
 			case "engagement":
 				result.list = engagementList(range, lCase(arguments.key));
@@ -935,6 +939,96 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			result.note = "From the visitor log, which starts on " & logStart & ": earlier days of the period aren't in it.";
 		}
 		return result;
+	}
+
+	private struct function landingDetail(required struct range, required string engine) output="false"
+			hint="Where people from a search engine (empty: any) landed, from the visitor log (2026-12-24, owner: 'when I click on the search engines point, I would like to see the pages and potentially search query if possible'): { landing: [{ name, url, people, visits }], words: [{ name, people, visits }], landingNote }. Search words only where the referring address itself has them: most engines, Google among them, no longer send them." {
+		var params = { since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" } };
+		var adminHome = application.blog.getAdminHome();
+		var logStart = logFrom();
+		var q = "";
+		var seen = {};
+		var pages = {};
+		var names = {};
+		var links = {};
+		var words = {};
+		var visits = 0;
+		var withWords = 0;
+		var theDay = "";
+		var host = "";
+		var key = "";
+		var said = "";
+		var result = { "landing": [], "words": [], "landingNote": "" };
+		q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, v.VisitingHomePage, h.HttpReferrer, p.Title
+			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+			LEFT JOIN Post p ON p.PostId = v.PostRef
+			WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", params, { datasource = application.dsn });
+		cfloop(query="q") {
+			host = adminHome.sourceHost(q.HttpReferrer ?: "");
+			if (len(host) and not (adminHome.sourceType(host) neq "Search" or (len(arguments.engine) and engineName(host) neq arguments.engine))) {
+				visits++;
+				theDay = isDate(q.Date) ? ymd(q.Date) : "";
+				if (len(trim(q.PostRef ?: ""))) {
+					key = "p" & q.PostRef;
+					if (not structKeyExists(names, key)) {
+						names[key] = len(toString(q.Title ?: "")) ? toString(q.Title) : "(a post that was deleted)";
+						links[key] = "";
+						try { links[key] = application.blog.makeLink(postId = q.PostRef); } catch (any noLink) { }
+					}
+				} else if (isBoolean(q.VisitingHomePage ?: "") and q.VisitingHomePage) {
+					key = "home"; names[key] = "Home page"; links[key] = application.baseUrl & "/";
+				} else {
+					key = "other"; names[key] = "Another page (a category, tag, archive or search)"; links[key] = "";
+				}
+				countPerson(pages, key, q.AnonymousUserRef & "|" & theDay, seen, "l");
+				said = searchWords(q.HttpReferrer ?: "");
+				if (len(said)) {
+					withWords++;
+					countPerson(words, said, q.AnonymousUserRef & "|" & theDay, seen, "w");
+				}
+			}
+		}
+		for (key in pages) {
+			arrayAppend(result.landing, { "name": names[key], "url": links[key], "people": pages[key].people, "visits": pages[key].visits });
+		}
+		arraySort(result.landing, function (a, b) { return b.people neq a.people ? b.people - a.people : b.visits - a.visits; });
+		result.landing = firstOf(result.landing, 25);
+		for (key in words) {
+			arrayAppend(result.words, { "name": key, "people": words[key].people, "visits": words[key].visits });
+		}
+		arraySort(result.words, function (a, b) { return b.visits - a.visits; });
+		result.words = firstOf(result.words, 25);
+		if (len(logStart) and compare(ymd(arguments.range.to), logStart) lt 0) {
+			result.landingNote = "The pages people landed on come from the visitor log, which starts on " & logStart & ": these days have left it, so only the totals above are kept.";
+		} else if (not visits) {
+			result.landingNote = "Nothing in the visitor log for this.";
+		} else {
+			result.landingNote = (withWords ? "The search words came with " & withWords & " of these " & visits & " visits." : "No search words came with these " & visits & " visits.")
+				& " Most search engines, Google among them, no longer pass them along." & (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0 ? " The visitor log starts on " & logStart & ": earlier days aren't in the pages." : "");
+		}
+		return result;
+	}
+
+	private string function searchWords(required string referrer) output="false" hint="The search words in a search engine's referring address (q, p, text, query, wd, word, k, searchfor), when it has them; empty otherwise." {
+		var qs = listRest(arguments.referrer, "?");
+		var pair = "";
+		var name = "";
+		var value = "";
+		if (not find("?", arguments.referrer) or not len(qs)) {
+			return "";
+		}
+		qs = listFirst(qs, "##");
+		for (pair in listToArray(qs, "&")) {
+			name = lCase(listFirst(pair, "="));
+			if (listFindNoCase("q,p,text,query,wd,word,k,searchfor", name) and listLen(pair, "=") gt 1) {
+				try { value = urlDecode(listRest(pair, "=")); } catch (any badEncoding) { value = replace(listRest(pair, "="), "+", " ", "all"); }
+				value = trim(reReplace(value, "\s+", " ", "all"));
+				if (len(value)) {
+					return left(value, 120);
+				}
+			}
+		}
+		return "";
 	}
 
 	private void function countPerson(required struct into, required string key, required string person, required struct seen, required string tag) output="false" hint="Adds a visit, and the person once a day." {
