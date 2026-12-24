@@ -85,7 +85,7 @@ component displayName="BlogCfcImporter" output="false" hint="Reads a BlogCFC blo
 		cfloop(query="q") {
 			arrayAppend(pkg.categories, { "key": toString(q.categoryid), "parentKey": "", "fields": {
 				"Category": toString(q.categoryname),
-				"CategoryAlias": len(columnOr(q, "categoryalias", q.currentRow)) ? columnOr(q, "categoryalias", q.currentRow) : application.blog.makeAlias(q.categoryname),
+				"CategoryAlias": len(columnOr(q, "categoryalias", q.currentRow)) ? columnOr(q, "categoryalias", q.currentRow) : application.blog.makeAddress(q.categoryname),
 				"CategoryUuid": toString(q.categoryid), "Date": isoNow() } });
 		}
 
@@ -97,7 +97,7 @@ component displayName="BlogCfcImporter" output="false" hint="Reads a BlogCFC blo
 				"fields": {
 					"PostUuid": toString(q.id),
 					"Title": toString(q.title),
-					"PostAlias": len(columnOr(q, "alias", q.currentRow)) ? columnOr(q, "alias", q.currentRow) : application.blog.makeAlias(q.title),
+					"PostAlias": len(columnOr(q, "alias", q.currentRow)) ? columnOr(q, "alias", q.currentRow) : application.blog.makeAddress(q.title),
 					"Description": describe(columnOr(q, "summary", q.currentRow), q.body),
 					"Body": cleanBody(toString(q.body)),
 					"MoreBody": cleanBody(columnOr(q, "morebody", q.currentRow)),
@@ -135,7 +135,7 @@ component displayName="BlogCfcImporter" output="false" hint="Reads a BlogCFC blo
 			cfloop(query="q") {
 				arrayAppend(pkg.posts, { "key": toString(q.id), "authorKey": "", "enclosureKey": "", "categories": [], "tags": [], "related": [], "assets": [], "oldUrls": [],
 					"fields": { "PostUuid": toString(q.id), "Title": toString(q.title),
-						"PostAlias": len(columnOr(q, "alias", q.currentRow)) ? columnOr(q, "alias", q.currentRow) : application.blog.makeAlias(q.title),
+						"PostAlias": len(columnOr(q, "alias", q.currentRow)) ? columnOr(q, "alias", q.currentRow) : application.blog.makeAddress(q.title),
 						"Description": describe("", q.body), "Body": cleanBody(toString(q.body)),
 						"DatePosted": isoNow(), "BlogSortDate": isoNow(), "Date": isoNow(),
 						"Released": "1", "AllowComment": "0", "IsBlogPost": "0", "IsPage": "1", "Promote": "0", "Remove": "0", "DisplayOnRss": "0" } });

@@ -7,7 +7,7 @@
 			// Get the category from the url.
 			category = URL.optArgs;
 			// Make the category alias
-			categoryAlias = application.blog.makeAlias(URL.optArgs);
+			categoryAlias = application.blog.makeTermAddress("category", URL.optArgs);
 		} else {
 			category = "";
 			categoryAlias = "";

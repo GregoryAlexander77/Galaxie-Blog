@@ -1589,6 +1589,88 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return fitAlias(lCase(arguments.title));
 	}
 
+	// //************************************************************************************************
+	// 		Addresses (5.35): what makeAlias makes of a title, for the address of a new post, page, collection, category or tag.
+	// 		Letters with an accent become the plain letter first (makeAlias dropped them: elephant with an accent was "lphant"), and a
+	// 		title without a letter or digit of ours (Chinese, Russian, Arabic, an emoji) gets its kind and id: post-12. Addresses stay
+	// 		plain ASCII, which every web server and rewrite rule takes. An address that is already in use is never remade here.
+	// 		makeAlias itself is as it was: the names of themes and fonts are made with it on every save, and must not change.
+	// //**************************************************************************************************
+
+	public string function makeAddress(required string title, string kind = "" hint="post, page, collection, category or tag: with an id, the address of a title that has no letter or digit for one.", numeric id = "0") output="false" hint="The address for a title. Empty when the title has no letter or digit and the id isn't known yet." {
+		var made = reReplace(makeAlias(foldLetters(arguments.title)), "^-+", "");
+		if (reFind("[a-z0-9]", made)) {
+			return made;
+		}
+		return len(arguments.kind) and arguments.id gt 0 ? arguments.kind & "-" & int(arguments.id) : "";
+	}
+
+	public string function foldLetters(required string text) output="false" hint="Letters without their accents (e for e-acute, n for n-tilde), and the few that have no plain letter inside written the usual way: ss, ae, oe, o, l, d, th, i." {
+		var folded = createObject("java", "java.text.Normalizer").normalize(javaCast("string", arguments.text), createObject("java", "java.text.Normalizer$Form").valueOf("NFD"));
+		var letters = [[223, "ss"], [7838, "SS"], [230, "ae"], [198, "AE"], [339, "oe"], [338, "OE"], [248, "o"], [216, "O"], [322, "l"], [321, "L"], [273, "d"], [272, "D"], [240, "d"], [208, "D"], [254, "th"], [222, "Th"], [305, "i"]];
+		var letter = "";
+		folded = createObject("java", "java.util.regex.Pattern").compile("\p{M}+").matcher(folded).replaceAll("");
+		for (letter in letters) {
+			folded = replace(folded, chr(letter[1]), letter[2], "all");
+		}
+		return folded;
+	}
+
+	public string function makePostAddress(required string title, required boolean isPage, numeric postId = "0" hint="0 for a post that isn't saved yet: a title without letters of ours then gives an empty address, and the caller asks again with the id.", string current = "" hint="The address it has: kept when it is already the one for this title.") output="false" hint="The address of a post or page, made from its title: one no other post, page or collection of this blog has." {
+		var kind = arguments.isPage ? "page" : "post";
+		var made = makeAddress(arguments.title, kind, arguments.postId);
+		if (not len(made) or (len(arguments.current) and compare(arguments.current, made) eq 0)) {
+			return made;
+		}
+		// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
+		if (arguments.isPage) {
+			made = makeUniqueAlias(made, "page", arguments.postId);
+		}
+		return freePostAlias(made, arguments.postId);
+	}
+
+	public string function freePostAlias(required string alias, numeric postId = "0", string ending = "" hint="Kept at the end, eg. -fr for a translation.") output="false" hint="The alias with its ending, with -2, -3 when another post or page that isn't removed has it, never longer than its column." {
+		var candidate = fitAlias(arguments.alias, 100 - len(arguments.ending)) & arguments.ending;
+		var n = 1;
+		while (postAliasTaken(candidate, arguments.postId)) {
+			n++;
+			candidate = fitAlias(arguments.alias, 100 - len(arguments.ending) - len("-" & n)) & "-" & n & arguments.ending;
+		}
+		return candidate;
+	}
+
+	// These two are functions of their own because Adobe ColdFusion makes a struct written in a while condition only once: the
+	// loop asked for the first address again and again, and never ended.
+	private boolean function postAliasTaken(required string alias, required numeric postId) output="false" {
+		return arrayLen(ormExecuteQuery(
+			"SELECT PostId FROM Post as Post WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# AND Remove = false AND PostAlias = :alias AND PostId != :excludeId",
+			{ "alias": arguments.alias, "excludeId": javaCast("int", arguments.postId) }
+		)) gt 0;
+	}
+
+	private boolean function termAliasTaken(required string entity hint="Category or Tag", required string alias, required numeric id) output="false" {
+		return arrayLen(ormExecuteQuery(
+			"SELECT t.#arguments.entity#Id FROM #arguments.entity# t WHERE t.BlogRef.BlogId = :blogId AND lower(t.#arguments.entity#Alias) = :alias AND t.#arguments.entity#Id != :excludeId",
+			{ "blogId": javaCast("int", application.BlogDbObj.getBlogId()), "alias": lCase(arguments.alias), "excludeId": javaCast("int", arguments.id) }
+		)) gt 0;
+	}
+
+	public string function makeTermAddress(required string kind hint="category or tag", required string name, numeric id = "0") output="false" hint="The address of a category or tag, made from its name: one no other of its kind has. Empty when the name has no letter or digit for it and the id isn't known yet." {
+		var field = arguments.kind eq "category" ? "Category" : "Tag";
+		// 50: a longer category or tag address isn't looked up (includes/helpers/parseses.cfm).
+		var base = makeAddress(arguments.name, arguments.kind, arguments.id);
+		var candidate = fitAlias(base, 50);
+		var n = 1;
+		if (not len(base)) {
+			return "";
+		}
+		while (termAliasTaken(field, candidate, arguments.id)) {
+			n++;
+			candidate = fitAlias(base, 50 - len("-" & n)) & "-" & n;
+		}
+		return candidate;
+	}
+
 	public string function fitAlias(required string alias, numeric maxLength="100") output="false" hint="An address (alias) cut to fit its column (2026-11-20): a long title made a post address longer than PostAlias's 100 characters, and the save failed with an error page. Cuts at the last dash that fits, so no word is broken." {
 		var cut = arguments.alias;
 		if (len(cut) gt arguments.maxLength) {

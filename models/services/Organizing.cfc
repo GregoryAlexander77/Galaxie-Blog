@@ -647,7 +647,7 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 
 	private string function uniqueTermAlias(required string kind, required string name) output="false" {
 		var field = arguments.kind eq "category" ? "Category" : "Tag";
-		var base = left(variables.blog.makeAlias(arguments.name), 60);
+		var base = left(variables.blog.makeAddress(arguments.name), 60);
 		var candidate = "";
 		var n = 1;
 		if (not len(base)) {

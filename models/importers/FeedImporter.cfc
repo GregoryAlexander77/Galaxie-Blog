@@ -154,10 +154,16 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 			}
 			for (local.cat in item.categories) {
 				local.alias = aliasOf("", local.cat);
-				if (not len(local.alias)) {
+				// The key as it always was made, so importing a feed again finds its categories. A name without letters or digits of
+				// ours (Chinese, Russian) is its own key; the import gives it an address.
+				local.catKey = left(application.blog.makeAlias(decodeText(local.cat)), 95);
+				if (not len(local.catKey)) {
+					local.catKey = lCase(trim(decodeText(local.cat)));
+				}
+				if (not len(local.catKey)) {
 					continue;
 				}
-				local.catKey = prefix & "category:" & local.alias;
+				local.catKey = prefix & "category:" & local.catKey;
 				if (not structKeyExists(categories, local.catKey)) {
 					categories[local.catKey] = true;
 					arrayAppend(pkg.categories, { "key": local.catKey, "parentKey": "",
@@ -547,7 +553,7 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 			hint="The slug as Galaxie writes aliases, else one made from the title." {
 		var a = lCase(reReplace(reReplace(trim(arguments.slug), "[^A-Za-z0-9-]+", "-", "all"), "-{2,}", "-", "all"));
 		a = reReplace(a, "^-|-$", "", "all");
-		return len(a) ? left(a, 95) : left(application.blog.makeAlias(decodeText(arguments.title)), 95);
+		return len(a) ? left(a, 95) : left(application.blog.makeAddress(decodeText(arguments.title)), 95);
 	}
 
 	private string function decodeText(

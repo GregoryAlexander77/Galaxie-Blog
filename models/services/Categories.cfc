@@ -587,13 +587,13 @@ component displayName="Categories" output="true" hint="Categories and which post
 		// Create the alias
 		if (not len(arguments.categoryAlias)) {
 			// If the alias was not sent, create a new SES friendly alias using the category
-			newAlias = application.blog.makeAlias(arguments.category);
+			newAlias = variables.blog.makeTermAddress("category", arguments.category);
 		} else {
 			// Check to see if the alias is formatted properly.
 			if (reFind("[^[:alnum:] -]", arguments.categoryAlias)) {
 				// The alias contains something other than letters, numbers, spaces, or hyphens. Create a new alias using the category and continue.
 				// Create a new SES friendly alias using the category
-				newAlias = application.blog.makeAlias(arguments.category);
+				newAlias = variables.blog.makeTermAddress("category", arguments.category);
 			} else {
 				// Use the provided alias
 				newAlias = arguments.categoryAlias;
@@ -652,6 +652,13 @@ component displayName="Categories" output="true" hint="Categories and which post
 				CategoryDbObj.setBlogRef(application.BlogDbObj);
 				// Save it
 				EntitySave(CategoryDbObj);
+			}
+			// A name without letters or digits of ours (Chinese, Russian): category-<id>, now that it has an id.
+			if (not len(newAlias)) {
+				transaction {
+					CategoryDbObj.setCategoryAlias(variables.blog.makeTermAddress("category", arguments.category, CategoryDbObj.getCategoryId()));
+					EntitySave(CategoryDbObj);
+				}
 			}
 			// Return the new Id
 			return CategoryDbObj.getCategoryId();

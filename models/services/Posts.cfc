@@ -2061,11 +2061,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				isPage = true;
 			}
 			// Create a new alias since the title may change. This won't change unless the title was changed.
-			postAlias = application.blog.makeAlias(arguments.title);
-			// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
-			if (isPage) {
-				postAlias = variables.blog.makeUniqueAlias(variables.blog.fitAlias(postAlias), "page");
-			}
+			// Empty for a title without letters or digits of ours (Chinese, Russian): it gets post-<id> once it has an id, below.
+			postAlias = variables.blog.makePostAddress(arguments.title, isPage);
 			// Set the UUID
 			if (len(arguments.postUuid)) {
 				uuid = arguments.postUuid;
@@ -2103,6 +2100,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				PostDbObj.setDate(variables.blog.blogNow());
 				// Save the Post.
 				EntitySave(PostDbObj);
+			}
+			if (not len(postAlias)) {
+				transaction {
+					PostDbObj.setPostAlias(variables.blog.makePostAddress(arguments.title, isPage, PostDbObj.getPostId()));
+					EntitySave(PostDbObj);
+				}
 			}
 			announce("post.created", { "postId": val(PostDbObj.getPostId())});
 			return PostDbObj.getPostId();
@@ -2148,14 +2151,14 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		// If the post has not yet been released, create a new alias since the title may change. Creating a new post link after the post has been released can impact SEO, especially if the post has already been indexed by Google.
 		if (arguments.changeTitleAndLink) {
 			// Sync the alias and title
-			postAlias = application.blog.makeAlias(arguments.title);
-			// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
-			if (isPage) {
-				postAlias = variables.blog.makeUniqueAlias(variables.blog.fitAlias(postAlias), "page", structKeyExists(arguments, "postId") ? val(arguments.postId) : 0);
-			}
+			postAlias = variables.blog.makePostAddress(arguments.title, isPage, val(arguments.postId), getPost[1]["PostAlias"] ?: "");
 		} else {
 			// Use the previous post alias for the link. If there is an error here it generally means that the getPost method did not return a post. Check the arguments for the getPost function above.
-			postAlias = getPost[1]["PostAlias"];
+			postAlias = getPost[1]["PostAlias"] ?: "";
+			// Saved before titles in Chinese, Russian and the like had an address: it gets one, as it can't be opened without.
+			if (not len(postAlias)) {
+				postAlias = variables.blog.makePostAddress(arguments.title, isPage, val(arguments.postId));
+			}
 		}
 		// Handle the post
 		// Fix the tags that may come in with a &lt; and &gt; characters that tinyMce puts in. Most of the directives will be used using the postHeader interface which uses a textaread instead of tiny mce.

@@ -291,7 +291,9 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		copy.setMailed(true);
 		copy.setRemove(false);
 		copy.setNumViews(0);
-		copy.setPostAlias(left(original.getPostAlias() & "-" & lCase(reReplace(target.code, "[^A-Za-z0-9]", "", "all")), 100));
+		// The original's address with the language's code: mon-article-fr. An original without one (a title in Chinese, say, from before
+		// those got an address) lends its id.
+		copy.setPostAlias(application.blog.freePostAlias(len(original.getPostAlias() ?: "") ? original.getPostAlias() : application.blog.makeAddress(original.getTitle() ?: "", isTrue(original.getIsPage() ?: false) ? "page" : "post", original.getPostId()), 0, "-" & lCase(reReplace(target.code, "[^A-Za-z0-9]", "", "all"))));
 		entitySave(copy);
 		ormFlush();
 		// The categories and tags are shared with the original.
