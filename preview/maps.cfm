@@ -18,7 +18,6 @@
 	param name="URL.thumbnail" default="false";
 	// Setting the mapProvider to a blank string will catch most errors when the mapId is not numeric
 	param name="mapProvider" default="";
-	azureMapsKey = application.azureMapsApiKey;
 	// Get the accent color of the selected theme. We will use this to color the map to match the theme.
 	accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:trim(application.blog.themes.getSelectedKendoTheme()),setting:'accentColor');
 	// Manually set the zoom. These maps are quite small and need to zoom out a bit
@@ -44,7 +43,7 @@
 			
 </cfsilent>
 <!--- No Azure Maps key: say so, instead of an empty frame (2026-12-24). --->
-<cfif mapProvider eq 'Azure Maps' and not len(azureMapsKey)>
+<cfif mapProvider eq 'Azure Maps' and not len(application.azureMapsApiKey)>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
@@ -74,30 +73,21 @@
 			<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 			<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
 			<script src="<cfoutput>#application.azureMapsControllerUrl#</cfoutput>"></script>
-			<!-- Add a reference to the Azure Maps Rest Helper JavaScript file. -->
-			<script src="https://samples.azuremaps.com/lib/azure-maps/azure-maps-helper.min.js"></script>
+			<!-- The blog asks for the map, so its key isn't in the page. -->
+			<cfoutput>#application.blog.mapRequests.scriptTag()#</cfoutput>
 
 			<script>
 				var map, datasource;
 
-				<!--- URL for the Azure Maps Route API. --->
-				var routeUrl = '<cfoutput>#application.azureMapsDirectionsApiUrl#</cfoutput>/&query={query}&routeRepresentation=polyline&travelMode=car&view=Auto';
-
 				function getMap() {
 					try {
 						<!--- Initialize a map instance. --->
-						map = new atlas.Map('myMap', {
+						map = new atlas.Map('myMap', galaxieMaps.options({
 							<!--- Azure Maps reverses the order of the geocoordinates used with Bing Maps and uses lon,lat instead of lat,long --->
 							center: [<cfoutput>#listLast(Data[1]["GeoCoordinates"])#,#listFirst(Data[1]["GeoCoordinates"])#</cfoutput>],
 							zoom: <cfoutput>#previewZoomLevel#</cfoutput>,
-							view: 'Auto',
-							style: 'road_shaded_relief',// Note: satellite_with_roads does not work on it's own when using directions
-
-							authOptions: {
-								 authType: 'subscriptionKey',
-								 subscriptionKey: '<cfoutput>#azureMapsKey#</cfoutput>'
-							 }
-						});
+							style: 'road_shaded_relief' // Note: satellite_with_roads does not work on it's own when using directions
+						}));
 
 						<!--- Wait until the map resources are ready. --->
 						map.events.add('ready', function () {
@@ -148,12 +138,8 @@
 								<!--- Padding will essentially zoom out a bit. The default is 50, I am using 100 as I want the destinations on the map to be clearly shown. However, this will cause errors if the map size exceeds the bounds so I am not using it with small map previews. padding: 100 --->
 							});
 
-							<!--- Create the route request with the query using the following format 'startLongitude,startLatitude:endLongitude,endLatitude'. --->
-							var routeRequestURL = routeUrl
-								.replace('{query}', `<cfloop from="1" to="#arrayLen(Data)#" index="i"><cfoutput>${geoCoordinates#i#[1]},${geoCoordinates#i#[0]}<cfif i lt arrayLen(Data)>:</cfif></cfoutput></cfloop>`);  
-
-							<!--- Process the request and render the route result on the map. This method is in the Azure Maps resources that was loaded to the page. --->
-							processRequest(routeRequestURL).then(directions => {
+							<!--- Ask for the road between the stops. The blog knows them by the map's id. --->
+							galaxieMaps.route({ mapId: <cfoutput>#URL.mapId#</cfoutput> }).then(directions => {
 								<!--- Extract the first route from the directions. --->
 								const route = directions.routes[0];
 								<!--- Combine all leg coordinates into a single array. --->
@@ -162,7 +148,7 @@
 								const routeLine = new atlas.data.LineString(routeCoordinates);
 								<!--- Add it to the data source. --->
 								datasource.add(routeLine);
-							});//processRequest
+							}).catch(function (error) { console.log('Error loading the route: ' + error); });
 
 							<!--- Add the controls Create a zoom control. --->
 							map.controls.add(new atlas.control.ZoomControl({
@@ -202,7 +188,7 @@
 			</style>
 		</head>
 
-		<body onload="getMap()">
+		<body onload="galaxieMaps.ready(getMap)">
 			<div id="myMap"></div>
 		</body>
 		
@@ -234,6 +220,8 @@
 			<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 			<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
 			<script src="<cfoutput>#application.azureMapsControllerUrl#</cfoutput>"></script>
+			<!-- The blog asks for the map, so its key isn't in the page. -->
+			<cfoutput>#application.blog.mapRequests.scriptTag()#</cfoutput>
 
 			<script>
 
@@ -253,15 +241,10 @@
 						<cfif len(btmRightPointLon)>var btmRightPointLon = <cfoutput>#btmRightPointLon#</cfoutput>;</cfif>
 
 						<!--- Initialize a map instance. --->
-						map<cfoutput>#mapId#</cfoutput> = new atlas.Map('staticMap<cfoutput>#mapId#</cfoutput>', {
+						map<cfoutput>#mapId#</cfoutput> = new atlas.Map('staticMap<cfoutput>#mapId#</cfoutput>', galaxieMaps.options({
 						<cfif !len(topLeftPointLat)>center: [Number(lon),Number(lat)],// Use the number function to ensure that the coordinates are numeric!
-							zoom: <cfoutput>#previewZoomLevel#</cfoutput>,</cfif>
-							view: 'Auto',
-							authOptions: {
-								 authType: 'subscriptionKey',
-								 subscriptionKey: '<cfoutput>#azureMapsKey#</cfoutput>'
-							 }
-						});
+							zoom: <cfoutput>#previewZoomLevel#</cfoutput></cfif>
+						}));
 
 						<!--- Wait until the map resources are ready. --->
 						map<cfoutput>#mapId#</cfoutput>.events.add('ready', function () {
@@ -346,7 +329,7 @@
 		</head>
 
 		<!-- Load the map using the body -->
-		<body onload="getMap<cfoutput>#mapId#</cfoutput>()">
+		<body onload="galaxieMaps.ready(getMap<cfoutput>#mapId#</cfoutput>)">
 			<div id="staticMap<cfoutput>#mapId#</cfoutput>"></div>
 		</body>
 		

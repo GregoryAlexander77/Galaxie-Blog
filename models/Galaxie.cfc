@@ -111,6 +111,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// The hero's saves for posts and Page Collections alike (2026-12-09): models/services/Heroes.cfc.
 		this.heroes = createObject("component", application.modelsComponentPath & ".services.Heroes").init(this);
 		this.media = createObject("component", application.modelsComponentPath & ".services.Media").init(this);
+		// The blog asks Azure Maps for its readers, so the key stays on the server (2026-12-24): api/maps.cfm.
+		this.mapRequests = createObject("component", application.modelsComponentPath & ".services.MapRequests").init();
 		this.themes = createObject("component", application.modelsComponentPath & ".services.Themes").init(this);
 		this.users = createObject("component", application.modelsComponentPath & ".services.Users").init(this);
 		this.visitors = createObject("component", application.modelsComponentPath & ".services.Visitors").init(this);

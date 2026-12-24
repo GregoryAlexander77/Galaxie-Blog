@@ -792,6 +792,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		any addThisToolboxString = "",
 		any bingMapsApiKey = "",
 		any azureMapsApiKey = "",
+		any mapRequestsPerDay = "",
 		any disqusBlogIdentifier = "",
 		any disqusApiKey = "",
 		any disqusApiSecret = "",
@@ -1095,6 +1096,11 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			// Admin Home (2026-11-11): what goes in each Up next spot (AdminHome.cfc checks each choice).
 			if (len(arguments.upNextPosted)) {
 				application.blog.getAdminHome().saveUpNextOrder(arguments.upNextCard1, arguments.upNextCard2, arguments.upNextCard3);
+			}
+			// Map requests a day (2026-12-24): MapRequests.cfc. Not sent by a Blog Options window opened before the update.
+			if (len(trim(arguments.mapRequestsPerDay))) {
+				application.events.setSetting(0, "mapRequestsPerDay", application.blog.mapRequests.cleanDailyLimit(arguments.mapRequestsPerDay));
+				structDelete(application, "galaxieMapDailyLimit");
 			}
 			// Live Updates (2026-11-07): on or off, and how often pages check (10 seconds to 10 minutes).
 			if (len(arguments.liveUpdatesPosted)) {

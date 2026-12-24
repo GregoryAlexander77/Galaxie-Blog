@@ -3168,6 +3168,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 				<link rel="stylesheet" href="' & application.azureMapsControllerCssUrl & '" type="text/css">
 				<script src="' & application.azureMapsControllerUrl & '"></script>
+				' & application.blog.mapRequests.scriptTag() & '
 				<div id="printoutPanel"></div>
 				<!-- Map container -->
 				<div id="map' & mapId & '" class="entryMap"></div>
@@ -3200,8 +3201,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 					<link rel="stylesheet" href="' & application.azureMapsControllerCssUrl & '" type="text/css">
 					<script src="' & application.azureMapsControllerUrl & '"></script>
-					<!-- Add a reference to the Azure Maps Rest Helper JavaScript file. -->
-					<script src="https://samples.azuremaps.com/lib/azure-maps/azure-maps-helper.min.js"></script>
+					<!-- The blog asks for the map, so its key is not in the page. -->
+					' & application.blog.mapRequests.scriptTag() & '
 					<!-- Map container -->
 					<div id="map' & mapId & '" class="entryMap"></div>
 					');
@@ -3217,7 +3218,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 							}
 						}//function getMap...
 						// Invoke the getMap function
-						getMap' & mapId & '();
+						galaxieMaps.ready(getMap' & mapId & ');
 					</script>
 				');
 				}
@@ -3250,8 +3251,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 					<link rel="stylesheet" href="' & application.azureMapsControllerCssUrl & '" type="text/css">
 					<script src="' & application.azureMapsControllerUrl & '"></script>
-					<!-- Add a reference to the Azure Maps Rest Helper JavaScript file. -->
-					<script src="https://samples.azuremaps.com/lib/azure-maps/azure-maps-helper.min.js"></script>
+					<!-- The blog asks for the map, so its key is not in the page. -->
+					' & application.blog.mapRequests.scriptTag() & '
 					<!-- Map container -->
 					<div id="map' & mapId & '" class="entryMap"></div>
 					');
@@ -3267,7 +3268,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 							}
 						}
 						// Invoke the getMap function
-						getMap' & mapId & '();
+						galaxieMaps.ready(getMap' & mapId & ');
 					</script>
 				');
 				}
@@ -3296,7 +3297,6 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		numeric zoom="12"
 	) output="false" hint="Renders certain parts of a map. This is meant to be able to reuse code as there are multiple map related functions that share the common map elements." {
 			
-		azureMapsKey = application.azureMapsApiKey;
 		
 		/* Notes: 
 		1) This function does not render the beginning or ending script tags. This is by design as the script tags will vary depending upon how many maps are in the query. The script tags will be rendered by the renderEnclosure function.
@@ -3319,15 +3319,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				var lon = ' & longitude & ';
 
 				// Initialize a map instance.
-				map' & mapId & ' = new atlas.Map(''map' & mapId & ''', {
+				map' & mapId & ' = new atlas.Map(''map' & mapId & ''', galaxieMaps.options({
 					center: [Number(lon),Number(lat)],// Use the number function to ensure that the coordinates are numeric!
-					zoom: ' & arguments.zoom & ',
-					view: ''Auto'',
-					authOptions: {
-						 authType: ''subscriptionKey'',
-						 subscriptionKey: ''' & azureMapsKey & '''
-					 }
-				});
+					zoom: ' & arguments.zoom & '
+				}));
 
 				// Wait until the map resources are ready.
 				map' & mapId & '.events.add(''ready'', function () {
@@ -3411,22 +3406,13 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				// Script for routing map ' & arguments.mapId & '
 				// ***********************************************************************
 
-				// URL for the Azure Maps Route API.
-				var routeUrl = ''' & application.azureMapsDirectionsApiUrl & '&query={query}&routeRepresentation=polyline&travelMode=car&view=Auto'';
-
 				// Initialize a map instance.
-				map = new atlas.Map(''map' & arguments.mapId & ''', {
+				map = new atlas.Map(''map' & arguments.mapId & ''', galaxieMaps.options({
 					// Azure Maps reverses the order of the geocoordinates used with Bing Maps and uses lon,lat instead of lat,long
 					center: [' & listLast(Data[1]["GeoCoordinates"]) & ',' & listFirst(Data[1]["GeoCoordinates"]) & '],
 					zoom: 12,
-					view: ''Auto'',
-					style: ''road_shaded_relief'',// Note: satellite_with_roads does not work on it''s own when using directions
-
-					authOptions: {
-						 authType: ''subscriptionKey'',
-						 subscriptionKey: ''' & azureMapsKey & '''
-					 }
-				});
+					style: ''road_shaded_relief'' // Note: satellite_with_roads does not work on it''s own when using directions
+				}));
 
 				// Wait until the map resources are ready.
 				map.events.add(''ready'', function () {
@@ -3495,19 +3481,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 						padding: 100
 					});
 
-					// Create the route request with the query using the following format ''startLongitude,startLatitude:endLongitude,endLatitude''.
-					var routeRequestURL = routeUrl
-						.replace(''{query}'', `');
-				for (i = 1; i <= arrayLen(Data); i++) {
-					writeOutput('${geoCoordinates' & i & '[1]},${geoCoordinates' & i & '[0]}');
-					if (i lt arrayLen(Data)) {
-						writeOutput(':');
-					}
-				}
-				writeOutput('`);  
-
-					// Process the request and render the route result on the map. This method is in the Azure Maps resources that was loaded to the page.
-					processRequest(routeRequestURL).then(directions => {
+					// Ask for the road between the stops. The blog knows them by the map''s id.
+					galaxieMaps.route({ mapId: ' & val(arguments.mapId) & ' }).then(directions => {
 						// Extract the first route from the directions.
 						const route = directions.routes[0];
 						// Combine all leg coordinates into a single array.
@@ -3516,7 +3491,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 						const routeLine = new atlas.data.LineString(routeCoordinates);
 						// Add it to the data source.
 						datasource.add(routeLine);
-					});//processRequest
+					}).catch(function (error) { console.log(''Error loading the route: '' + error); });
 
 					// Add the controls
 					// Create a zoom control.
