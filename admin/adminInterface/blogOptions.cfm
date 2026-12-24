@@ -925,10 +925,11 @@
 			<td class="#blockClass#"><input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="#encodeForHtmlAttribute(googleAnalyticsString)#" class="k-textbox" style="width: 50%" /></td>
 		  </tr>
 		</cfif>
-		  <!--- Why it can stay empty (2026-12-23, owner): Galaxie has its own Statistics (window 138). --->
+		  <!--- Why it can stay empty (2026-12-23, owner): Galaxie has its own Statistics (window 138). The words (2026-12-24, owner: "add that
+		  google analytics is optional, but there are privacy issues and it consumes extra resources that may slow down the site"). --->
 		  <tr>
 			<td colspan="2" class="#blockClass#" style="padding: 8px 12px;">
-				<div class="k-form-hint">This is optional. Galaxie has its own Statistics, so you can leave it empty. Google also uses the data it collects from your readers for its own purposes, and its script adds weight to every page. <a href="https://galaxieblog.org/statistics-and-visitor-paths##google-analytics" target="_blank" rel="noopener">Why you don't need Google Analytics</a></div>
+				<div class="k-form-hint">Optional. Galaxie has its own Statistics, so you don't need Google Analytics. It sends information about your visitors to Google, may require a cookie consent notice in some countries, and loads extra scripts that can slow your pages. <a href="https://galaxieblog.org/statistics-and-visitor-paths##google-analytics" target="_blank" rel="noopener">Why you don't need Google Analytics</a></div>
 			</td>
 		  </tr>
 		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
