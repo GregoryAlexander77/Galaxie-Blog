@@ -84,6 +84,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 <script>
 	<!--- Add a sign-up (owner, 10-16): for someone who signed up by phone, by email or in person. ProxyController.cfc's adminAddRsvp. --->
 	$(document).ready(function() {
+		$("#eventRsvpAddHow").kendoDropDownList();
 		$("#eventRsvpAdd").on("click", function() {
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Adding the sign-up.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
@@ -237,7 +238,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="eventRsvpAddHow">How:</label></td>
-		<td class="#blockClass#"><select id="eventRsvpAddHow" class="k-textbox" style="width: 60%;"><cfloop array="#rsvpEvent.locations#" index="thisPlace"><option value="#thisPlace.locationOptionId#">#encodeForHtml(thisPlace.label)#</option></cfloop></select></td>
+		<td class="#blockClass#"><select id="eventRsvpAddHow" style="width: 60%;"><cfloop array="#rsvpEvent.locations#" index="thisPlace"><option value="#thisPlace.locationOptionId#">#encodeForHtml(thisPlace.label)#</option></cfloop></select></td>
 	</tr>
 	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

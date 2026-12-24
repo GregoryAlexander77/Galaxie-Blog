@@ -23,7 +23,7 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 	#docs .dcGroups label:nth-child(even) { background: rgba(128,128,128,.07); }
 	#docs .dcGroups small { display: block; opacity: .75; }
 	#docs .dcAdd { display: none; padding: 10px 12px; margin: 8px 0; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; }
-	#docs .dcAdd select { width: 100%; box-sizing: border-box; padding: 5px; }
+	#docs .fmPanel div.dcField { margin: 0 0 12px; } #docs .fmPanel div.dcField label { display: block; margin: 0 0 4px; }
 	#docs .dcProblem { color: #c41a10; font-weight: 600; min-height: 1.3em; margin: 8px 0 0; }
 	#docs .fmDetails table { width: 100%; border-collapse: collapse; } #docs .fmDetails td { padding: 5px 4px; border-bottom: 1px solid rgba(128,128,128,.2); vertical-align: top; }
 	#docs .fmDetails td a { white-space: nowrap; margin-right: 8px; }
@@ -110,7 +110,7 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 
 	/* ---------- The panels inside the window ---------- */
 	function openPanel(html, wide) { root.find(".fmPanel").toggleClass("dcWide", !!wide).html(html).find(".fmNo").on("click", closePanel); root.find(".fmModal").addClass("fmOpen"); return root.find(".fmPanel").trigger("focus"); }   // in focus, so Escape closes the panel and not the window
-	function closePanel() { root.find(".fmModal").removeClass("fmOpen"); root.find(".fmPanel").empty(); root[0].focus({ preventScroll: true }); }
+	function closePanel() { root.find(".fmModal").removeClass("fmOpen"); kendo.destroy(root.find(".fmPanel")); root.find(".fmPanel").empty(); root[0].focus({ preventScroll: true }); }
 	function buttons(yes, no) { return "<div class='fmButtons'><button type='button' class='k-button fmNo'>" + (no || "Cancel") + "</button>" + (yes ? "<button type='button' class='k-button k-primary fmYes'>" + esc(yes) + "</button>" : "") + "</div>"; }
 	function confirmPanel(title, html, yes, onYes) {
 		var p = openPanel("<h4>" + esc(title) + "</h4><p>" + html + "</p>" + buttons(yes));
@@ -457,13 +457,17 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 					var add = holder.find(".dcAdd"), options = "";
 					if (add.is(":visible")) { add.hide(); return; }
 					$.each(r.work, function (i, w) { options += "<option value='" + i + "'>" + esc(w.value + " (" + (w.kind === "roles" ? "app role" : "group") + (w.source ? ", " + w.source : "") + ")") + "</option>"; });
+					kendo.destroy(add);
 					add.html("<p>People are in it as long as their Windows or Microsoft account is. It becomes one of your member groups.</p>"
-						+ (options ? "<label class='dcField'>Groups people have signed in with<br><select class='dcSeen'><option value=''>Pick one, or type it below</option>" + options + "</select></label>" : "<p class='dcRest'>Nobody has signed in with a work account that gives groups yet, so type the name.</p>")
-						+ "<label class='dcField'>Group, as the work account names it (Microsoft sends a group's ID unless the app is set to send names)<input type='text' class='k-textbox dcValue' maxlength='255'></label><label class='dcField'>This is <select class='dcKind' style='width:auto'><option value='groups'>a group</option><option value='roles'>an app role (Microsoft)</option></select></label>"
+						+ (options ? "<div class='dcField'><label for='dcSeen'>Groups people have signed in with</label><select id='dcSeen' class='dcSeen' style='width:100%'><option value=''>Pick one, or type it below</option>" + options + "</select></div>" : "<p class='dcRest'>Nobody has signed in with a work account that gives groups yet, so type the name.</p>")
+						+ "<label class='dcField'>Group, as the work account names it (Microsoft sends a group's ID unless the app is set to send names)<input type='text' class='k-textbox dcValue' maxlength='255'></label><div class='dcField'><label for='dcKind'>This is</label><select id='dcKind' class='dcKind' style='width:240px;max-width:100%'><option value='groups'>a group</option><option value='roles'>an app role (Microsoft)</option></select></div>"
 						+ "<label class='dcField'>Name to show here<input type='text' class='k-textbox dcName' maxlength='100'></label><button type='button' class='k-button k-primary dcSave'>Add group</button>").show();
-					add.find(".dcSeen").on("change", function () { var w = r.work[this.value]; if (!w) { return; } add.find(".dcValue").val(w.value); add.find(".dcKind").val(w.kind); add.find(".dcName").val(w.isId ? "" : w.value); if (w.isId) { add.find(".dcName").attr("placeholder", "This one is an ID: give it a name you'll know").trigger("focus"); } });
+					// The change of a Kendo dropdown also reaches its select, so these listen there.
+					var kind = add.find(".dcKind").kendoDropDownList().data("kendoDropDownList");
+					add.find(".dcSeen").kendoDropDownList();
+					add.find(".dcSeen").on("change", function () { var w = r.work[this.value]; if (!w) { return; } add.find(".dcValue").val(w.value); kind.value(w.kind); add.find(".dcName").val(w.isId ? "" : w.value); if (w.isId) { add.find(".dcName").attr("placeholder", "This one is an ID: give it a name you'll know").trigger("focus"); } });
 					add.find(".dcSave").on("click", function () {
-						call("addWorkGroup", { kind: add.find(".dcKind").val(), value: add.find(".dcValue").val(), name: add.find(".dcName").val() }, function (a) {
+						call("addWorkGroup", { kind: kind.value(), value: add.find(".dcValue").val(), name: add.find(".dcName").val() }, function (a) {
 							if (!a.success) { holder.find(".dcProblem").text(a.message); return; }
 							holder.find(".dcProblem").text(""); picked.push(Number(a.id)); add.hide();
 							call("accessChoices", {}, function (again) { if (again.success) { r = again; drawGroups(); } });

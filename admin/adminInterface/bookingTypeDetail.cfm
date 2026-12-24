@@ -44,6 +44,7 @@ its refund window are in the Price section (2026-10-15). --->
 		});
 		$("#bookingTypeStartInterval").kendoDropDownList();
 		$("#bookingTypePricingUnit").kendoDropDownList();
+		$("#bookingTypeMemberGroup, #bookingTypeMemberGroupUntil").kendoDropDownList();
 		$("#bookingTypeWebForm").kendoDropDownList({
 			dataSource: <cfoutput>#serializeJson(bookingTypeForms)#</cfoutput>,
 			dataTextField: "title",
@@ -384,11 +385,11 @@ its refund window are in the Price section (2026-10-15). --->
 	<tr>
 		<td class="#blockClass#" align="right"><label for="bookingTypeMemberGroup">Member group:</label></td>
 		<td class="#blockClass#">
-			<select id="bookingTypeMemberGroup" style="width: 260px;">
+			<select id="bookingTypeMemberGroup" style="width: 260px; max-width: 100%;">
 				<option value="0">None</option>
 				<cfloop array="#bookingTypeGroups#" index="bookingTypeGroup"><option value="#bookingTypeGroup.groupId#"<cfif bookingTypeGroup.groupId eq bookingTypeGroupAccess.groupId> selected</cfif>>#encodeForHtml(bookingTypeGroup.name)#</option></cfloop>
 			</select>
-			<select id="bookingTypeMemberGroupUntil" style="width: 220px;">
+			<select id="bookingTypeMemberGroupUntil" style="width: 220px; max-width: 100%;">
 				<option value="always"<cfif bookingTypeGroupAccess.until eq "always"> selected</cfif>>No end</option>
 				<option value="end"<cfif bookingTypeGroupAccess.until eq "end"> selected</cfif>>Until the booking ends</option>
 				<cfloop list="7,30,90,365" index="bookingTypeDays"><option value="days:#bookingTypeDays#"<cfif bookingTypeGroupAccess.until eq "days:" & bookingTypeDays> selected</cfif>>#bookingTypeDays# days after it ends</option></cfloop>

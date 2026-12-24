@@ -349,6 +349,7 @@
 			});
 			<!--- Payments: a searchable currency list (2026-10-14). --->
 			$("#paymentCurrency").kendoDropDownList({ filter: "contains" });
+			$("#visitorPathsMaskDays").kendoDropDownList();
 
 		});//..document.ready
 	</script>
@@ -2021,8 +2022,8 @@
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td class="#blockClass#" align="right"><label for="visitorPathsMaskDays">Mask IP addresses after:</label></td>
-			<td class="#blockClass#"><select id="visitorPathsMaskDays" name="visitorPathsMaskDays"><cfloop list="0,7,30,90,180,365" index="maskChoice"><option value="#maskChoice#"<cfif visitorPathSettings.maskDays eq maskChoice> selected</cfif>>#maskChoice eq 0 ? "Never" : maskChoice & " days"#</option></cfloop></select><span class="k-form-hint"> without a visit</span></td>
+			<td class="#blockClass#" align="right"><label for="visitorPathsMaskDays">Mask IP addresses:</label></td>
+			<td class="#blockClass#"><select id="visitorPathsMaskDays" name="visitorPathsMaskDays" style="width: 300px; max-width: 95%;"><cfloop list="0,7,30,90,180,365" index="maskChoice"><option value="#maskChoice#"<cfif visitorPathSettings.maskDays eq maskChoice> selected</cfif>>#maskChoice eq 0 ? "Never" : "After " & maskChoice & " days without a visit"#</option></cfloop></select></td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

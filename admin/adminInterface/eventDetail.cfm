@@ -86,6 +86,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 		$("#eventStartTime, #eventEndTime").kendoTimePicker({ format: "h:mm tt", parseFormats: ["HH:mm", "h:mm tt"], interval: 15 });
 		$("#eventTimeZone").kendoDropDownList({ dataSource: eventZones, dataTextField: "text", dataValueField: "value", filter: "contains" });
 		$("#eventStatus").kendoDropDownList();
+		$("#eventMemberGroup, #eventMemberGroupUntil").kendoDropDownList();
 		<!--- A location added from here joins the list, checked (locationDetail.cfm triggers this on save). --->
 		$(document).off("galaxieLocationSaved.event").on("galaxieLocationSaved.event", function(e, savedLocation) {
 			if (!$("#eventLocationList").length || $("#eventLocationList input.eventLocation[value='" + savedLocation.locationOptionId + "']").length) { return; }
@@ -448,11 +449,11 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 	<tr>
 		<td class="#blockClass#" align="right"><label for="eventMemberGroup">Member group:</label></td>
 		<td class="#blockClass#">
-			<select id="eventMemberGroup" style="width: 260px;">
+			<select id="eventMemberGroup" style="width: 260px; max-width: 100%;">
 				<option value="0">None</option>
 				<cfloop array="#eventGroups#" index="eventGroup"><option value="#eventGroup.groupId#"<cfif eventGroup.groupId eq eventGroupAccess.groupId> selected</cfif>>#encodeForHtml(eventGroup.name)#</option></cfloop>
 			</select>
-			<select id="eventMemberGroupUntil" style="width: 220px;">
+			<select id="eventMemberGroupUntil" style="width: 220px; max-width: 100%;">
 				<option value="always"<cfif eventGroupAccess.until eq "always"> selected</cfif>>No end</option>
 				<option value="end"<cfif eventGroupAccess.until eq "end"> selected</cfif>>Until the event ends</option>
 				<cfloop list="7,30,90,365" index="eventDays"><option value="days:#eventDays#"<cfif eventGroupAccess.until eq "days:" & eventDays> selected</cfif>>#eventDays# days after it ends</option></cfloop>
