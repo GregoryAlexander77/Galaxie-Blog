@@ -116,6 +116,18 @@ component output="false" hint="Approving a release from the blog's admin before 
 		return len(relaxedUntil()) gt 0;
 	}
 
+	public boolean function useRelaxedFor(required string what) output="false" hint="Quick mode for something else that asks for a second step (2026-12-24: the Sites window's Send, for a new key). True when it was on: it is now used, for update approvals too, logged, and the admins are told, as decide() does." {
+		cflock(name = "galaxieReleaseRelaxed_#application.applicationName#", type = "exclusive", timeout = 10) {
+			if (not relaxed()) {
+				return false;
+			}
+			useRelaxed();
+		}
+		cflog(file="galaxieRelease", type="information", text=(request.galaxieLogSite ?: "") & "#session.userName ?: '?'# #cgi.remote_addr# #arguments.what# (quick mode, no second step; quick mode now used)");
+		sendReleaseNotice("quickUsed", "Quick mode was used", (session.userName ?: "Someone") & " " & arguments.what & " without a code or passkey. Quick mode is off now, for approving an update too.");
+		return true;
+	}
+
 	public void function ensureCapability() output="false" hint="Makes the Approve Releases capability when the blog doesn't have it yet and gives it to the Administrator role, once, as Documents.cfc ensureCapability does. The admin home calls it while the switch is on. Never throws." {
 		var capability = "";
 		var admins = [];

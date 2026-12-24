@@ -280,6 +280,8 @@ component output="false" {
 			case "send":
 				return sendByHand(val(arguments.data.postId ?: 0), isBoolean(arguments.data.again ?: "") and arguments.data.again,
 					isArray(arguments.data.networks ?: "") ? arguments.data.networks : networksOn(), isStruct(arguments.data.typed ?: "") ? arguments.data.typed : {});
+			case "keepToken":
+				return keepToken(toString(arguments.data.network ?: ""), toString(arguments.data.field ?: ""), toString(arguments.data.value ?: ""));
 			case "clearHistory":
 				arguments.plugin.setSetting("history", "[]");
 				return { "success": true, "message": "The list is cleared." };
@@ -600,6 +602,22 @@ component output="false" {
 		}
 		if (arrayLen(problems)) {
 			return { "success": false, "message": "Saved, but: " & arrayToList(problems, " ") };
+		}
+		return { "success": true, "message": "Saved." };
+	}
+
+	/**
+	 * @hint Saves one network's token or password that was just checked, and nothing else (2026-12-24, the Sites window's keys table).
+	 */
+	private struct function keepToken(required string key, required string field, required string value) {
+		var network = isNetwork(arguments.key) ? networkFor(arguments.key) : {};
+		if (structIsEmpty(network) or not arrayFind(network.secrets, arguments.field) or not len(arguments.value)) {
+			return { "success": false, "message": "There's no such token." };
+		}
+		variables.plugin.setSecret(arguments.key & "." & arguments.field, left(arguments.value, 2000));
+		variables.plugin.setSetting(arguments.key & ".account", "");
+		if (arguments.key eq "linkedin" and arguments.field eq "token") {
+			forgetLinkedInConnection();
 		}
 		return { "success": true, "message": "Saved." };
 	}

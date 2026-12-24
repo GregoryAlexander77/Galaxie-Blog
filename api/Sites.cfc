@@ -60,10 +60,10 @@ component displayName="Sites" extends="ApiBase" output="false" hint="The status 
 		return answer({ "success": true, "message": ran.checked ? "Checked #ran.checked# site#ran.checked eq 1 ? '' : 's'#." : "A check is already running. Try again in a minute." });
 	}
 
-	remote string function saveSite(string csrfToken = "", string id = "", string name = "", string url = "", string home = "", string server = "", string channel = "live", string token = "") returnformat="plain" output="false" {
+	remote string function saveSite(string csrfToken = "", string id = "", string name = "", string url = "", string home = "", string server = "", string channel = "live", string token = "", string keysToken = "") returnformat="plain" output="false" {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }
-		return answer(watch().saveSite(reReplace(arguments.id, "[^a-z0-9]", "", "all"), arguments.name, arguments.url, arguments.home, arguments.server, arguments.channel, arguments.token));
+		return answer(watch().saveSite(reReplace(arguments.id, "[^a-z0-9]", "", "all"), arguments.name, arguments.url, arguments.home, arguments.server, arguments.channel, arguments.token, arguments.keysToken));
 	}
 
 	remote string function removeSite(string csrfToken = "", string id = "") returnformat="plain" output="false" {
@@ -117,6 +117,44 @@ component displayName="Sites" extends="ApiBase" output="false" hint="The status 
 			twoStep().forgetFresh("sites");
 		}
 		return answer(result);
+	}
+
+	// Each site's optional keys (2026-12-24, SitesWatch.cfc getKeys and sendKey).
+
+	remote string function getKeys(string csrfToken = "", string test = "") returnformat="plain" output="false" hint="The keys table: set, missing or failing, and the last four characters. Never a key." {
+		var stop = gate(arguments.csrfToken);
+		var out = {};
+		if (len(stop)) { return stop; }
+		cfsetting(requestTimeout = 900);
+		out = watch().getKeys(arguments.test eq "yes");
+		out["success"] = true;
+		out["quickUntil"] = releaseApproval().relaxedUntil();
+		return answer(out);
+	}
+
+	remote string function replaceKey(string csrfToken = "", string key = "", string newKey = "", string siteIds = "") returnformat="plain" output="false" hint="Sends a new key to the sites ticked. Needs a fresh second step each time ({ fresh: true } asks for it), or quick mode (releaseApprovalRelaxedUntil), which this uses up. The key isn't kept, logged or sent back." {
+		var stop = gate(arguments.csrfToken);
+		var problem = "";
+		if (len(stop)) { return stop; }
+		if (cgi.request_method neq "POST") {
+			return answer({ "success": false, "message": "Send the key with POST, so it isn't part of an address." });
+		}
+		problem = watch().checkKeySend(arguments.key, arguments.newKey, arguments.siteIds);
+		if (len(problem)) {
+			return answer({ "success": false, "message": problem });
+		}
+		// Used up before anything is sent, whatever the sites answer.
+		if (twoStep().isFresh("sites")) {
+			twoStep().forgetFresh("sites");
+		} else if (not releaseApproval().useRelaxedFor("sent a new key from the Sites window")) {
+			return answer({ "success": false, "fresh": true, "message": "Confirm it's you first." });
+		}
+		cfsetting(requestTimeout = 900);
+		return answer(watch().sendKey(arguments.key, arguments.newKey, arguments.siteIds, session.userName ?: "?"));
+	}
+
+	private any function releaseApproval() output="false" {
+		return createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init();
 	}
 
 	remote string function freshCode(string csrfToken = "", string code = "") returnformat="plain" output="false" {
