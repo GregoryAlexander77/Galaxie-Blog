@@ -50,6 +50,8 @@ the search box (#wordingSearch) is too, at the top of the window. --->
 		#wordingTable .wdGroup .wdSee { flex-basis: auto; white-space: nowrap; }
 		#wordingTable .wdGroupBar h3:last-child { margin-right: 0; }
 	}
+	#wordingTable .wdWhere { display: block; font-size: 13px; margin-top: 3px; }
+	#wordingTable .wdWhere.wdNote { opacity: .75; font-style: italic; }
 	.wdSuggestion { line-height: 1.35; padding: 3px 0; white-space: normal; }
 	.wdSuggestion small { display: block; font-size: 12px; opacity: .65; word-break: break-all; }
 	.wdBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -78,6 +80,7 @@ the search box (#wordingSearch) is too, at the top of the window. --->
 $(function () {
 	var choices = <cfoutput>#serializeJson(wdChoices)#</cfoutput>;
 	var apiUrl = "<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc";
+	var previewUrl = "<cfoutput>#application.baseUrl#</cfoutput>/admin/emailPreview.cfm";
 	var token = "<cfoutput>#csrfToken#</cfoutput>";
 	var formLabels = { text: "", zero: "None", one: "One", two: "Two", few: "A few", many: "Many", other: "Others" };
 	var rows = [], errors = {}, body = $("#wordingRows"), status = $("#wordingStatus"), language = "";
@@ -97,8 +100,26 @@ $(function () {
 		"Contact and comment forms": "contact", "Documents": "documents", "Download window": "home", "Events": "events", "Footer": "home", "Web forms": "forms", "Menus": "home",
 		"Sign-in": "signin", "Page not found": "notFound", "Posts and pages": "post", "Search": "search", "Sharing": "share", "Shop": "shop", "Subscribe": "subscribe"
 	};
-	var places = {};
+	var places = {}, notes = {};
+	// The few phrases whose own place isn't their group's.
+	var keyPlaces = { "nav.home": "post", "nav.blog": "post", "post.continueReading": "home", "subscribe.podText": "home", "subscribe.feedsTitle": "home", "subscribe.everyPost": "home", "cards.relatedPages": "post", "cards.relatedPosts": "post" };
 	function placeOf(name) { return Object.prototype.hasOwnProperty.call(groupPlaces, name) && pick(places, groupPlaces[name]) || ""; }
+	// Under a phrase (step 2): See it opens the page with that phrase highlighted (?showText=, Application.cfc showTextRequest, only for
+	// someone signed in who can open this window); a phrase that only shows at times has a note instead (lang/notes.json); an email's
+	// phrase opens the email with sample values (admin/emailPreview.cfm, which never sends anything).
+	function whereHtml(row) {
+		var name = groupOf(row), address, note = Object.prototype.hasOwnProperty.call(notes, row.key) ? notes[row.key] : "", parts;
+		if (row.file === "email") {
+			return '<a class="wdWhere" target="_blank" rel="noopener" href="' + esc(previewUrl + "?key=" + encodeURIComponent(row.key) + "&lang=" + encodeURIComponent(language)) + '" aria-label="' + esc("Preview the email with \u201c" + textOf(row) + "\u201d (opens a new tab)") + '">Preview the email</a>';
+		}
+		if (note) { return '<span class="wdWhere wdNote">' + esc(note) + '</span>'; }
+		address = Object.prototype.hasOwnProperty.call(keyPlaces, row.key) ? pick(places, keyPlaces[row.key]) || "" : placeOf(name);
+		if (!address) { return ""; }
+		parts = address.split("#");
+		address = parts.shift();
+		address += (address.indexOf("?") < 0 ? "?" : "&") + "showText=" + encodeURIComponent(row.key) + (parts.length ? "#" + parts.join("#") : "");
+		return '<a class="wdWhere" target="_blank" rel="noopener" href="' + esc(address) + '" aria-label="' + esc("See \u201c" + textOf(row) + "\u201d on the page (opens a new tab)") + '">See it on the page</a>';
+	}
 	function groupOf(row) {
 		var part = row.key.split(".")[0], words;
 		if (row.file === "email") { return "Emails"; }
@@ -219,7 +240,7 @@ $(function () {
 					+ '<input class="k-textbox wdInput' + ((f.draft != null ? f.draft : f.custom) ? ' wdChanged' : '') + '" id="' + id + '" data-row="' + i + '" data-form="' + j + '" value="' + esc(f.draft != null ? f.draft : f.custom) + '" placeholder="' + esc(f.original) + '" maxlength="1990"' + (formLabels[f.form] ? '' : ' aria-label="Your wording for ' + esc(row.key) + '"') + '></div>'
 					+ (error ? '<span class="wdError">' + esc(error) + '</span>' : '');
 			});
-			return '<tr' + (position % 2 ? '' : ' class="wdOdd"') + '><td>' + left + '<span class="wdKey">' + esc(row.key) + '</span></td><td>' + right + '</td><td><button type="button" class="k-button wdReset" data-row="' + i + '">Original</button></td></tr>';
+			return '<tr' + (position % 2 ? '' : ' class="wdOdd"') + '><td>' + left + '<span class="wdKey">' + esc(row.key) + '</span>' + whereHtml(row) + '</td><td>' + right + '</td><td><button type="button" class="k-button wdReset" data-row="' + i + '">Original</button></td></tr>';
 	}
 	function edits() {
 		var list = [];
@@ -249,6 +270,7 @@ $(function () {
 				if (!response || !pick(response, "success")) { body.html('<tr><td colspan="3">' + esc((response && pick(response, "errorMessage")) || "The wording could not be loaded.") + '</td></tr>'); return; }
 				rows = normalize(pick(response, "rows"));
 				places = pick(response, "places") || {};
+				notes = pick(response, "notes") || {};
 				suggest();
 				draw();
 			},

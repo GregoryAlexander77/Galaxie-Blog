@@ -75,6 +75,18 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 		return rows;
 	}
 
+	public struct function getNotes() output="false" hint="When readers see a phrase that only shows at times (a message, an error), for the Wording editor: { key: note }, from lang/notes.json. A key without a note has none." {
+		var file = expandPath(application.baseUrl & "/lang/") & "/notes.json";
+		var notes = {};
+		if (isNull(variables.notes)) {
+			if (fileExists(file)) {
+				notes = deserializeJson(fileRead(file, "utf-8"));
+			}
+			variables.notes = notes;
+		}
+		return variables.notes;
+	}
+
 	public struct function getPlaces(required string language) output="false" hint="Where readers see each group of phrases, for the Wording editor's See it links: { place: address }, in that language's pages. A place is left out when the blog has none (no shop, no sign-in), and all of them for a language that isn't shown to readers." {
 		var places = {};
 		var entry = {};
@@ -82,6 +94,7 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 		var code = "";
 		var home = "";
 		var share = "";
+		var commented = "";
 		for (one in application.blog.getTranslations().getLanguages()) {
 			if (structIsEmpty(entry) and storeCode(one.code) eq storeCode(arguments.language)) {
 				entry = one;
@@ -106,7 +119,12 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 			places["post"] = home;
 		}
 		if (not application.includeDisqus) {
-			places["comments"] = postAddress(entry, "(p.IsPage IS NULL OR p.IsPage = #application.sqlFalse#) AND p.AllowComment = #application.sqlTrue#");
+			// A post with comments shows more of the phrases than one without.
+			commented = commentedPosts();
+			places["comments"] = len(commented) ? postAddress(entry, "p.AllowComment = #application.sqlTrue# AND p.PostId IN (#commented#)") : "";
+			if (not len(places.comments)) {
+				places["comments"] = postAddress(entry, "(p.IsPage IS NULL OR p.IsPage = #application.sqlFalse#) AND p.AllowComment = #application.sqlTrue#");
+			}
 		}
 		try {
 			share = application.blog.sharing.getSettings();
@@ -138,6 +156,19 @@ component displayName="Wording" output="false" hint="The blog owner's own wordin
 			}
 		}
 		return places;
+	}
+
+	private string function commentedPosts() output="false" hint="The ids of posts with approved comments, the latest commented first (50 at most), for a list in SQL; empty when there are none." {
+		var ids = "";
+		var id = "";
+		try {
+			for (id in ormExecuteQuery("SELECT Comment.PostRef.PostId FROM Comment as Comment WHERE Comment.Approved = true AND Comment.PostRef.BlogRef.BlogId = :blogId GROUP BY Comment.PostRef.PostId ORDER BY MAX(Comment.CommentId) DESC", { blogId: javaCast("int", blogId()) }, false, { maxResults: 50 })) {
+				ids = listAppend(ids, val(id));
+			}
+		} catch (any cfcatch) {
+			return "";
+		}
+		return ids;
 	}
 
 	private string function offerAddress(required struct entry, required string setting hint="shopOffer or bookingOffer: what makes a page a shop or a booking page.", required string marker hint="What the editor's Insert menu puts in a post.") output="false" hint="The shop or booking page in a language, or else a post with a product or a booking in it." {

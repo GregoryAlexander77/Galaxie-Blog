@@ -629,7 +629,21 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public string function t(required string key, struct values = {}, string language = "") output="false" hint="The text for key in the page's language (Language.cfc t()): application.blog.t('comments.count', {count: 3})." {
+		if (structKeyExists(request, "galaxieShowText") and request.galaxieShowText eq arguments.key) {
+			return markText(getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage()));
+		}
 		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function markText(required string text) output="false" hint="The phrase the Wording editor asked to see (?showText=, Application.cfc showTextRequest), between two characters that can't be seen. They come through HTML, attribute and JavaScript encoding, where a tag would not; assets/js/galaxieShowText.js takes them out and highlights what was between them." {
+		return chr(8291) & arguments.text & chr(8292);
+	}
+
+	public string function getShowTextScript() output="false" hint="The script that highlights the phrase, on a page asked for with ?showText= only." {
+		var phrase = getLanguage().getTextFor(getPageLanguage(), request.galaxieShowText);
+		// A phrase that isn't filled in with anything also comes from the api (the shop's labels, a message): the script marks it there.
+		phrase = structKeyExists(phrase, request.galaxieShowText) and isSimpleValue(phrase[request.galaxieShowText]) and not find("{", phrase[request.galaxieShowText]) ? phrase[request.galaxieShowText] : "";
+		return '<script src="' & application.baseUrl & '/assets/js/galaxieShowText.js?v=' & encodeForUrl(getVersion()) & '" data-key="' & encodeForHtmlAttribute(request.galaxieShowText) & '" data-phrase="' & encodeForHtmlAttribute(phrase) & '"></script>';
 	}
 
 	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, and the words of the sign-in, shop, booking and form scripts that aren't the English they have themselves, in the page's language) and window.galaxieT(key, values), which works as t() does." {
@@ -638,16 +652,32 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		var key = "";
 		var json = [];
 		var script = "";
+		var form = "";
+		var showing = structKeyExists(request, "galaxieShowText");
 		// The same for every page in a language, so it is made once per language and kept (the text files are read once too).
 		if (not structKeyExists(variables, "pageTextScriptKept")) {
 			variables.pageTextScriptKept = {};
 		}
-		if (structKeyExists(variables.pageTextScriptKept, pageLanguage)) {
+		if (not showing and structKeyExists(variables.pageTextScriptKept, pageLanguage)) {
 			return variables.pageTextScriptKept[pageLanguage];
 		}
 		words = getLanguage().getTextFor(pageLanguage, "js.,comments.");
 		// Signing in, My account, the shop, bookings, events, forms and documents: their scripts have the English, so only other words are sent.
 		structAppend(words, getLanguage().getChangedTextFor(pageLanguage, "signin.,account.,shop.,booking.,rsvp.,forms.,documents.,member.somethingWrong"), true);
+		// The Wording editor's See it (?showText=): the one phrase marked, for the scripts that write it too. Never kept.
+		if (showing) {
+			if (reFindNoCase("^(js|comments|signin|account|shop|booking|rsvp|forms|documents|member)\.", request.galaxieShowText)) {
+				words[request.galaxieShowText] = getLanguage().getTextFor(pageLanguage, request.galaxieShowText)[request.galaxieShowText];
+				if (isStruct(words[request.galaxieShowText])) {
+					words[request.galaxieShowText] = duplicate(words[request.galaxieShowText]);
+					for (form in words[request.galaxieShowText]) {
+						words[request.galaxieShowText][form] = markText(words[request.galaxieShowText][form]);
+					}
+				} else {
+					words[request.galaxieShowText] = markText(words[request.galaxieShowText]);
+				}
+			}
+		}
 		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
 		for (key in words) {
 			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));
@@ -656,6 +686,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			& 'window.galaxieT=function(k,v){var e=window.galaxieText[k];v=v||{};if(e==null){return k;}'
 			& 'if(typeof e==="object"){var n=Number(v.count);e=(n===0&&e.zero!=null)?e.zero:(e[new Intl.PluralRules(document.documentElement.lang||"en").select(n)]||e.other||e.one||"");}'
 			& 'return String(e).replace(/\{(\w+)\}/g,function(m,x){return v[x]!=null?v[x]:m;});};</script>';
+		if (showing) {
+			return script & getShowTextScript();
+		}
 		if (structCount(variables.pageTextScriptKept) lt 100) {
 			variables.pageTextScriptKept[pageLanguage] = script;
 		}
@@ -680,8 +713,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// Only the words that differ from the English: Kendo has those itself, or its own language file may have better.
 		for (key in ["calendar.months", "calendar.monthsShort", "calendar.days", "calendar.daysShort", "calendar.daysMin", "calendar.previous", "calendar.next", "pager.first", "pager.previous", "pager.next", "pager.last", "pager.morePages", "window.maximize", "window.minimize", "window.restore", "window.refresh", "window.pin", "window.unpin", "form.close", "list.noData", "list.clear", "list.remove"]) {
-			said = t(key, {}, pageLanguage);
-			if (compare(said, t(key, {}, "en")) eq 0) {
+			// Not through t(): this script is kept, so it never holds a phrase marked for the Wording editor.
+			said = getLanguage().t(key, {}, pageLanguage);
+			if (compare(said, getLanguage().t(key, {}, "en")) eq 0) {
 				continue;
 			}
 			if (structKeyExists(lists, key)) {

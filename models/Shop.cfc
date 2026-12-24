@@ -1056,7 +1056,7 @@ public void function sendOrderEmails(required numeric shopOrderId) output="false
 	} catch (any cfcatch) {cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Shop order #arguments.shopOrderId#: the owner's email failed: #cfcatch.message#");}
 }
 
-private string function orderEmailHtml(required struct order, required boolean withDownloads, required string language) output="false" hint="What was ordered, the download links and the address, for an email." {
+public string function orderEmailHtml(required struct order, required boolean withDownloads, required string language) output="false" hint="What was ordered, the download links and the address, for an email." {
 	var html = arguments.order.itemsHtml;
 	var d = "";
 	if (arguments.withDownloads and arrayLen(arguments.order.downloads)) {
@@ -1160,7 +1160,7 @@ public string function statusLabel(required string status, boolean needsShipping
 	return arguments.status;
 }
 
-private string function itemsTable(required struct order, required string language) output="false" hint="An order's products and amounts as a small table, for emails and windows." {
+public string function itemsTable(required struct order, required string language) output="false" hint="An order's products and amounts as a small table, for emails and windows." {
 	var o = arguments.order;
 	var html = '<table cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px">';
 	var item = "";

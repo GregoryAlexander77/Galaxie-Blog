@@ -525,6 +525,24 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 	}
 
+	// ?showText=comments.reply (5.35), from the Wording editor (Languages window): the page marks that one phrase, and
+	// assets/js/galaxieShowText.js scrolls to it and highlights it. Only for someone signed in who may open that window, and only for
+	// this request: request.galaxieShowText is what models/Galaxie.cfc t() looks for, and nothing made with it is cached
+	// (includes/helpers/galaxieCache.cfm). For anyone else the address does nothing.
+	private void function showTextRequest() output="false" {
+		var key = isSimpleValue(url.showText) ? trim(url.showText) : "";
+		try {
+			if (cgi.request_method neq "GET" or listLast(cgi.script_name, ".") neq "cfm" or not reFind("^[A-Za-z0-9_.-]{1,100}$", key)
+				or not application.Udf.isLoggedIn() or not application.blog.users.windowOpens("160") or not application.blog.getLanguage().has(key, "en")) {
+				return;
+			}
+		} catch (any cfcatch) {
+			return;
+		}
+		request.galaxieShowText = key;
+		cfheader(name="Cache-Control", value="private, no-store");
+	}
+
 	private void function stopFileProbes() output="true" {
 		// Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
 		// /blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does.
@@ -712,6 +730,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// The page's language (5.35): /fr/... on a blog that offers French, or ?lang=fr on the windows and feeds. Before the custom feeds,
 		// so /fr/rss.cfm is the French feed.
 		languageRequest();
+
+		// The Wording editor's See it links (5.35, ?showText=key), for an administrator only.
+		if (structKeyExists(url, "showText")) {
+			showTextRequest();
+		}
 
 		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
 		customFeedRequest();
