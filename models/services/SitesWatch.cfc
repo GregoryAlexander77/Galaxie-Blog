@@ -6,8 +6,8 @@
 	shows them, with the sites that need a look at the top, and the blog's email gets one message when a site goes down and one
 	when it comes back.
 
-	Off unless switched on: sitesPage=yes under [default] in config/galaxie.ini.cfm. Nothing runs, and the Sites tile isn't shown,
-	without it. The check runs from a cfschedule task (galaxieSitesWatch<blogId>) that exists only while the list has a site.
+	Off unless switched on in the Sites window (setEnabled, 2026-12-24), which writes sitesPage=yes under [default] in
+	config/galaxie.ini.cfm, the one place it's kept. Nothing runs without it. The check runs from a cfschedule task (galaxieSitesWatch<blogId>) that exists only while the list has a site.
 
 	Kept in two files in config/, which is never served (config/Application.cfc answers 404): sitesWatch.json.cfm, the list, with
 	each sites token encrypted by a key in galaxie.ini.cfm ([sites] encryptionKey), so a copy of the list alone can't use them;
@@ -33,6 +33,25 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		} catch (any e) {
 			return false;
 		}
+	}
+
+	public struct function setEnabled(required boolean on) output="false" hint="Writes sitesPage=yes or no, and reads it back: a server that can't write the file says so. Off also removes the 5-minute task; the list is kept, and on again brings its task back. { success, message }" {
+		var problem = "";
+		try {
+			setProfileString(application.blogIniPath, "default", "sitesPage", arguments.on ? "yes" : "no");
+		} catch (any e) {
+			problem = e.message;
+		}
+		if (enabled() neq arguments.on) {
+			cflog(file = "galaxieBlogErrors", type = "error", text = (request.galaxieLogSite ?: "") & "Sites: sitesPage could not be written to galaxie.ini.cfm. #problem#");
+			return { "success": false, "message": "Nothing was changed: the server can't write to config/galaxie.ini.cfm. Let the account that ColdFusion or Lucee runs as change that file, then save again. Or put sitesPage=#arguments.on ? 'yes' : 'no'# under [default] in it yourself." };
+		}
+		if (not arguments.on) {
+			removeTask();
+		} else if (arrayLen(readList().sites)) {
+			ensureTask();
+		}
+		return { "success": true, "message": arguments.on ? "Switched on." : "Switched off. Your list is kept for when you switch it on again." };
 	}
 
 	// ********************************************************************************************
@@ -105,6 +124,25 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		}
 		ensureTask();
 		return { "success": true, "message": found ? "#siteName# is saved." : "#siteName# is on the list. Press Check now to see it.", "id": site.id };
+	}
+
+	public struct function addThisBlog() output="false" hint="This blog on its own list, with nothing to type: its title as the short name, and its address. { success, message, id }" {
+		var address = reReplace(trim(application.blogHostUrl), "/+$", "");
+		var name = "";
+		var site = {};
+		for (site in readList().sites) {
+			if (site.url eq address) {
+				return { "success": false, "message": "This blog is already on the list, as #site.name#." };
+			}
+		}
+		// A site's name has only letters, digits, dots, dashes and underscores: Gregory's Blog becomes Gregorys-Blog.
+		name = reReplace(application.BlogDbObj.getBlogTitle() ?: "", "['#chr(8217)#]", "", "all");
+		name = reReplace(reReplace(name, "[^A-Za-z0-9._-]+", "-", "all"), "^[._-]+", "");
+		name = reReplace(left(name, 60), "[._-]+$", "");
+		if (not len(name)) {
+			name = reReplace(reReplaceNoCase(address, "^https?://([^/:]+).*$", "\1"), "[^A-Za-z0-9.-]", "", "all");
+		}
+		return saveSite(name = name, url = address);
 	}
 
 	public struct function removeSite(required string id) output="false" {

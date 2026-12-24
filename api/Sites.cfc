@@ -1,6 +1,6 @@
 /*
-	The Sites window (151, admin/adminInterface/sites.cfm, multi-site management step 5, 2026-12-22): what it calls. Only when
-	sitesPage=yes is in config/galaxie.ini.cfm. Every call needs a signed-in Administrator and the page's CSRF token. See
+	The Sites window (151, admin/adminInterface/sites.cfm, multi-site management step 5, 2026-12-22): what it calls. All but
+	setEnabled need the feature on (sitesPage=yes in config/galaxie.ini.cfm). Every call needs a signed-in Administrator and the page's CSRF token. See
 	models/services/SitesWatch.cfc.
 */
 component displayName="Sites" extends="ApiBase" output="false" hint="The status page for many sites (2026-12-22)." {
@@ -13,18 +13,33 @@ component displayName="Sites" extends="ApiBase" output="false" hint="The status 
 		return serializeJSON(arguments.response);
 	}
 
-	private string function gate(required string csrfToken) output="false" hint="Empty when the call may go on, otherwise the answer to send." {
+	private string function gate(required string csrfToken, boolean needsOn = true) output="false" hint="Empty when the call may go on, otherwise the answer to send. needsOn=false only for the switch itself." {
 		secureFunction("EditServerSetting");
 		if (not listFindNoCase(session.roles ?: "", "Administrator")) {
 			return answer({ "success": false, "message": "Only an Administrator can use the Sites window." });
 		}
-		if (not watch().enabled()) {
-			return answer({ "success": false, "message": "The Sites window isn't switched on for this blog (sitesPage=yes in config/galaxie.ini.cfm)." });
+		if (arguments.needsOn and not watch().enabled()) {
+			return answer({ "success": false, "message": "The Sites window isn't switched on for this blog. Open Sites in Admin, Tools to switch it on." });
 		}
 		if (not len(arguments.csrfToken) or not verifyCsrfToken(arguments.csrfToken)) {
 			return answer({ "success": false, "message": "Your session ran out. Sign in again and try once more." });
 		}
 		return "";
+	}
+
+	remote string function setEnabled(string csrfToken = "", string on = "") returnformat="plain" output="false" hint="Switches the Sites window on (yes) or off (no) for this blog (2026-12-24)." {
+		var stop = gate(arguments.csrfToken, false);
+		if (len(stop)) { return stop; }
+		if (not listFind("yes,no", arguments.on)) {
+			return answer({ "success": false, "message": "Say yes or no." });
+		}
+		return answer(watch().setEnabled(arguments.on eq "yes"));
+	}
+
+	remote string function addThisBlog(string csrfToken = "") returnformat="plain" output="false" hint="Puts this blog on its own list, with its name and address (2026-12-24)." {
+		var stop = gate(arguments.csrfToken);
+		if (len(stop)) { return stop; }
+		return answer(watch().addThisBlog());
 	}
 
 	remote string function getState(string csrfToken = "") returnformat="plain" output="false" {

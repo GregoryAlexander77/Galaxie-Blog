@@ -484,15 +484,12 @@ at most once a day, one at a time, in the background. --->
 		imageList = listAppend(imageList, "/images/icons/fileManager.gif");
 	}
 	// Sites (2026-12-22, multi-site management step 5): every Galaxie site on one screen (window 151, admin/adminInterface/sites.cfm), in Tools.
-	// Administrators only, and only with sitesPage=yes in config/galaxie.ini.cfm (models/services/SitesWatch.cfc).
+	// Every Administrator sees it (2026-12-24, owner); the window itself switches the feature on and off.
 	if (application.blog.users.windowOpens(151)) {
-		try { sitesTileOn = createObject("component", application.modelsComponentPath & ".services.SitesWatch").init().enabled(); } catch (any e) { sitesTileOn = false; }
-		if (sitesTileOn) {
-			iconList = listAppend(iconList, 'Sites');
-			titleList = listAppend(titleList, 'Sites');
-			linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(151);");
-			imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
-		}
+		iconList = listAppend(iconList, 'Sites');
+		titleList = listAppend(titleList, 'Sites');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(151);");
+		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
 	}
 	// Get any new recent comments and prompt the user if they want to review them.
 	recentCommentCount = application.blog.comments.getRecentCommentCount();
@@ -815,7 +812,7 @@ for the passkey prompt above. --->
 							}
 						}
 						// Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes.
-						homeIconHints = { Documents: "Files for your readers to download, and who can open them", Files: "Upload, download and back up the blog's files", ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
+						homeIconHints = { Documents: "Files for your readers to download, and who can open them", Files: "Upload, download and back up the blog's files", ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", Sites: "Look after several Galaxie sites from this blog", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
 						// Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
 						// owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
 						// with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
@@ -1079,7 +1076,7 @@ for the passkey prompt above. --->
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
 							Languages: "languages language translations translate translation french spanish german multilingual hreflang switcher", BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles site social accounts follow social icons rel me",
 							Integrations: "extensions connections services api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
-							BlogUpdate: "update upgrade version database", Sites: "sites multi-site servers status down up memory monitor", ImportData: "backup export import download restore wordpress",
+							BlogUpdate: "update upgrade version database", Sites: "sites multi-site multisite several sites servers status down up memory monitor", ImportData: "backup export import download restore wordpress",
 							RefreshSite: "refresh cache clear reinit reload", Documents: "documents document files downloads download pdf word excel share shared private groups members access who downloaded", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",
 							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",
 							AdminLog: "admin log sign ins", MemberLog: "member log", VisitorLog: "visitors visits traffic",
