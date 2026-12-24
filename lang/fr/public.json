@@ -206,6 +206,7 @@
 	"members.signInUnavailable": "La connexion n’est pas disponible sur ce site pour le moment.",
 	"cards.by": "par",
 	"media.mapPreview": "Aperçu de la carte",
+	"media.mapNeedsKey": "Cette carte a besoin d'une clé Azure Maps. Le propriétaire du site peut l'ajouter dans Blog Options, sous Azure Maps Library.",
 	"subscribe.requestReceived": "Nous avons bien reçu votre demande. Surveillez votre boîte e-mail : nous allons vous envoyer un lien pour confirmer votre abonnement.",
 	"subscribe.already": "Vous êtes déjà abonné.",
 	"subscribe.checkEmail": "Veuillez vérifier votre adresse e-mail.",

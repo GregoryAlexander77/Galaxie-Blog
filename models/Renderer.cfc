@@ -3105,6 +3105,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 								
 	}
 				
+	public string function renderMapNeedsKey() output="false" hint="The note shown where a map would be, on a blog with no Azure Maps key. Used by renderMap and preview/maps.cfm." {
+
+		return '<div class="mapNeedsKey" role="note" style="box-sizing: border-box; width: 100%; padding: 24px; text-align: center; border: 1px dashed currentColor;">' & encodeForHtml(application.blog.t("media.mapNeedsKey")) & '</div>';
+
+	}
+
 	public string function renderMap(
 		required string kendoTheme hint="Required to determine the polygon colors",
 		required array getMap hint="Pass in the getMap query",
@@ -3113,6 +3119,11 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		numeric currentRow="1"
 	) output="false" hint="Renders the enclosure map at the top of a post" {
 			
+		// Without an Azure Maps key there is no map to draw. Say so, instead of leaving an empty box (2026-12-24).
+		if (not len(application.azureMapsApiKey)) {
+			return renderMapNeedsKey();
+		}
+
 		// Set the vars.
 		mapId = getMap[1]["MapId"];
 		mapProvider = getMap[1]["MapProvider"];

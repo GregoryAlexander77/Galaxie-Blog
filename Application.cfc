@@ -1686,7 +1686,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.addThisApiKey = application.BlogOptionDbObj.getAddThisApiKey();
 
 		// Optional Azure Map API (used for Azure Maps)
-		application.azureMapsApiKey = application.BlogOptionDbObj.getAzureMapsApiKey();
+		// It's null in a database from before the setting existed, and a null would leave the variable undefined and break every page with a map (2026-12-24).
+		if (isNull(application.BlogOptionDbObj.getAzureMapsApiKey())) {
+			application.azureMapsApiKey = "";
+		} else {
+			application.azureMapsApiKey = trim(application.BlogOptionDbObj.getAzureMapsApiKey());
+		}
 		// Optional Bing Map API. This will retire on June 2025
 		application.bingMapsApiKey = application.BlogOptionDbObj.getBingMapsApiKey();
 

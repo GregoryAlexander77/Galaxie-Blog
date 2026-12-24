@@ -43,7 +43,16 @@
 </cfscript>
 			
 </cfsilent>
-<cfif mapProvider eq 'Azure Maps'>
+<!--- No Azure Maps key: say so, instead of an empty frame (2026-12-24). --->
+<cfif mapProvider eq 'Azure Maps' and not len(azureMapsKey)>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+	</head>
+	<body style="margin: 0; background: #fff; color: #333; font: 16px/1.5 system-ui, sans-serif;">
+		<cfoutput>#RendererObj.renderMapNeedsKey()#</cfoutput>
+	</body>
+<cfelseif mapProvider eq 'Azure Maps'>
 	<cfif URL.mapType eq 'route'>
 		<cfsilent>
 			<!--- Get route data --->
