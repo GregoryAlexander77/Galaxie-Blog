@@ -205,7 +205,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 				idle();
 				if (r && r.fresh) {
 					button.prop("disabled", false);
-					stateNote("Confirm it's you.", "Enter a code from your authenticator app or use a passkey, below, to " + (decision === "approved" ? "approve" : "cancel") + " the update. Nothing has been changed yet.");
+					stateNote("One more step, below.", "The update isn't " + (decision === "approved" ? "approved" : "cancelled") + " until it's done. Nothing has been changed yet.");
 					askFresh(function () { decide(decision, button); });
 					return;
 				}
