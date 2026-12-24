@@ -955,7 +955,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			arrayAppend(result.people, { "key": key, "name": arrayToList(people[key].place, ", "), "people": structCount(people[key].days), "visits": people[key].visits });
 		}
 		arraySort(result.people, function (a, b) { return b.visits neq a.visits ? b.visits - a.visits : val(a.key) - val(b.key); });
-		result.peopleCount = arrayLen(result.people);
+		result["peopleCount"] = arrayLen(result.people);
 		result.people = firstOf(result.people, 25);
 		for (key in posts) {
 			arrayAppend(result.posts, { "key": key, "name": len(titles[key]) ? titles[key] : "(a post that was deleted)", "people": posts[key].people, "visits": posts[key].visits, "next": "post" });
