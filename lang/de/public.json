@@ -206,6 +206,7 @@
 	"members.signInUnavailable": "Die Anmeldung ist auf dieser Website derzeit nicht verfügbar.",
 	"cards.by": "von",
 	"media.mapPreview": "Kartenvorschau",
+	"media.mapNeedsKey": "Diese Karte braucht einen Azure-Maps-Schlüssel. Der Inhaber der Website kann ihn in den Blog Options unter Azure Maps Library eintragen.",
 	"subscribe.requestReceived": "Wir haben Ihre Anfrage erhalten. Bitte achten Sie auf Ihr E-Mail-Postfach; wir senden Ihnen einen Link zur Bestätigung Ihres Abonnements.",
 	"subscribe.already": "Sie haben bereits ein Abonnement.",
 	"subscribe.checkEmail": "Bitte überprüfen Sie Ihre E-Mail-Adresse.",

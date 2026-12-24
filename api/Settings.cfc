@@ -1050,7 +1050,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			/* The running site's copies (2026-10-20): GreenSock decides whether scenes move, and the Azure Maps key whether the map windows
 			open, without waiting for the blog to restart. */
 			application.includeGsap = includeGsap;
-			application.azureMapsApiKey = arguments.azureMapsApiKey;
+			application.azureMapsApiKey = trim(arguments.azureMapsApiKey);
 			// Visitor Logging takes effect now, not after a reinit (2026-10-28).
 			application.logVisitors = enableVisitorLog;
 
