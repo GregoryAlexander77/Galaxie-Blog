@@ -382,7 +382,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					// Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking.
 					application.blog.posts.sendPostEmailToSubscribers(postId=local.releasedPostId);
 					response[ "emailSent" ] = true;
-				} else if (promptToEmailToSubscribers) {
+				} else if (promptToEmailToSubscribers and application.blog.isProductionSite()) {
+					// Not on a development site, which never emails its subscribers (2026-12-23, owner): no question, and nothing is sent.
 					// Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled.
 					response[ "promptToEmailSubscriber" ] = true;
 					response[ "postId" ] = local.releasedPostId;
@@ -467,7 +468,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking.
 				application.blog.posts.sendPostEmailToSubscribers(postId=arguments.postId);
 				response[ "emailSent" ] = true;
-			} else if (promptToEmailToSubscribers) {
+			} else if (promptToEmailToSubscribers and application.blog.isProductionSite()) {
+				// Not on a development site, which never emails its subscribers (2026-12-23, owner): no question, and nothing is sent.
 				// Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled.
 				response[ "promptToEmailSubscriber" ] = true;
 			}

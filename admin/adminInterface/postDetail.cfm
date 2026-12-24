@@ -87,6 +87,8 @@
 		try {
 			postIsTranslation = application.blog.languagesOn() and not application.blog.getTranslations().sendsSubscriberEmail(val(getPost[1]['PostId']));
 		} catch (any translationError) {}
+		// A development site (Is Production unchecked in Blog Settings) doesn't ask about emailing the subscribers (2026-12-23, owner).
+		blogIsProduction = application.blog.isProductionSite();
 		postWasMailed = isBoolean(getPost[1]["Mailed"]) and getPost[1]["Mailed"];
 		blogNowAtLoad = application.blog.blogNow();
 		// Was this already mailed?
@@ -671,6 +673,11 @@
 			<!--- Blog Options, Subscriber Email = send automatically: email it the first time it is saved as released, without asking. --->
 			if (releasedPostEmailMode == "auto"){
 				postDetails('update', !postWasMailed);
+				return;
+			}
+			<!--- A development site never emails its subscribers, so don't ask: save it without an email (2026-12-23, owner). --->
+			if (!<cfoutput>#blogIsProduction ? "true" : "false"#</cfoutput>){
+				postDetails('update', false);
 				return;
 			}
 			<!--- Otherwise ask, every time a released post is saved (the title says so when it was emailed before). --->
