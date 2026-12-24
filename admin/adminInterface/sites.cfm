@@ -35,6 +35,10 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 	/* A narrow window (700 pixels, 2026-12-22): the table scrolls sideways instead of squeezing Health, and the buttons stack. */
 	#sw .swTable, #sw .swScroll { overflow-x: auto; }
 	#sw .swUrl { overflow-wrap: anywhere; }
+	#sw table.swKeyTable td { white-space: nowrap; }
+	#sw .swKeyForm { display: none; max-width: 48em; }
+	#sw .swKeyForm .swField { margin: 0 0 12px; }
+	#sw .swKeySites label { display: block; margin: 2px 0; }
 	#sw table.swSites td.swHealth { min-width: 14em; }
 	#sw table.swSites td.swActions .k-button { display: block; margin: 0 0 6px; white-space: nowrap; }
 </style>
@@ -63,6 +67,7 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 		<label>Server <span class="swDim">(any name you like for the server it's on, the same for every site there)</span><br><input type="text" class="k-textbox swServer" maxlength="60" placeholder="GA"></label>
 		<div class="swField"><label for="swChannel">Channel</label><select id="swChannel" class="swChannel" style="width: 100%; max-width: 34em;"><option value="early">early: takes a build first</option><option value="live" selected>live: takes promoted builds</option><option value="hold">hold: not updated for now</option></select></div>
 		<label>Sites token <span class="swDim swTokenNote">(optional: shows its build, errors and memory. Make it on that site: Admin, Integrations, a new API token with only Site status)</span><br><input type="text" class="k-textbox swToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
+		<label>Keys token <span class="swDim swKeysTokenNote"></span><br><input type="text" class="k-textbox swKeysToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
 		<p class="swButtons">
 			<button type="button" class="k-button k-primary swSave">Save</button>
 			<button type="button" class="k-button swCancel">Cancel</button>
@@ -84,7 +89,7 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 		<button type="button" class="k-button swAgentAdd"><i class="fontAwesomeIcon fas fa-plus"></i> Add a server</button></p>
 	<div class="swAgentToken" style="display:none"><blockquote class="k-notification-warning"><p><b>Copy this token now</b>, it isn't shown again. It's the password that server's agent uses to ask this blog for jobs. Put it on that server like this (more in tools/release/README.md, Remote jobs):</p><pre class="swTokenText" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre></blockquote></div>
 	<div class="swFresh" style="display:none">
-		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> Applying a build or rolling back needs a new code from your authenticator app, or your passkey, each time.</p>
+		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> <span class="swFreshWhy">Applying a build or rolling back</span> needs a new code from your authenticator app, or your passkey, each time.</p>
 		<p class="swNoStep" style="display:none"><b>You have no second step yet.</b> Set up an authenticator app or a passkey for your account first (your profile, Two-step sign-in), then try again.</p>
 		<p><label>Code from your authenticator app<br><input type="text" class="k-textbox swCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="width: 10em"></label></p>
 		<p class="swButtons"><button type="button" class="k-button swCodeButton">Confirm with the code</button><button type="button" class="k-button swKeyButton"><i class="fontAwesomeIcon fas fa-fingerprint"></i> Use a passkey</button><button type="button" class="k-button swFreshCancel">Cancel</button></p></blockquote>
@@ -92,6 +97,28 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 	<h4>Jobs</h4>
 	<p class="swDim">What you've asked the servers to do, newest first, with what each one answered.</p>
 	<div class="swJobs"></div>
+
+	<h4 class="swKeysTitle">Keys</h4>
+	<p class="swDim"><b>Optional.</b> See which keys each site has (maps, social media, sign-in and others), which sites share one, and replace a key on several sites at once. No site's keys are kept here, and a saved key can never be read back, only replaced.</p>
+	<p class="swButtons"><button type="button" class="k-button swKeysShow"><i class="fontAwesomeIcon fas fa-key"></i> Show the keys</button><button type="button" class="k-button swKeysTest" style="display:none" title="Each site tries its keys, at most once every 5 minutes. Nothing is posted."><i class="fontAwesomeIcon fas fa-check"></i> Test the keys</button><button type="button" class="k-button swKeysReplace" style="display:none"><i class="fontAwesomeIcon fas fa-pen"></i> Replace a key</button></p>
+	<div class="swKeys"></div>
+	<div class="swForm swKeyForm">
+		<div class="swField"><label for="swKeyPick">Key</label><input id="swKeyPick" class="swKeyPick" style="width: 100%; max-width: 34em;"><div class="swDim swKeyNote"></div></div>
+		<label>The new key<br><input type="text" class="k-textbox swKeyValue" maxlength="1000" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="width: 100%; max-width: 34em"></label>
+		<div class="swField swKeySites"></div>
+		<p class="swDim">The key goes to each site you tick and isn't kept here. A site tries the new key first, where there's a test, and keeps its old one if it doesn't work.</p>
+		<p class="swQuick swWarn" style="display:none"></p>
+		<p class="swButtons"><button type="button" class="k-button k-primary swKeySend">Send</button><button type="button" class="k-button swKeyCancel">Cancel</button></p>
+	</div>
+	<div class="swKeyResults"></div>
+	<details class="swKeyHow"><summary>How a site allows key changes from here</summary>
+		<p>To see a site's keys, its sites token is enough. To change them, that site has to agree first. It's off until you do both of these. This blog itself needs neither.</p>
+		<ol>
+			<li>On that site's server, put <code>acceptKeyChanges=yes</code> under <code>[sites]</code> in <code>config/galaxie.ini.cfm</code> (add the line <code>[sites]</code> if it isn't there).</li>
+			<li>On that site, make a new API token (Admin, Integrations) with only <b>Keys</b>, working as an Administrator. Then press Edit on its row above and paste it as the Keys token. It ends after 90 days unless you choose otherwise.</li>
+		</ol>
+		<p>Take the line out, or revoke the token, and that site can't be changed from here any more.</p>
+	</details>
 
 	<h4>Promoted builds</h4>
 	<p class="swDim"><b>Optional.</b> A promoted build is one that's ready for live sites. Give the address of the list of them (releases.txt), and a site that's behind the newest one is shown at the top.</p>
@@ -185,14 +212,16 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 			root.find(".swId").val(s ? s.id : ""); root.find(".swName").val(s ? s.name : ""); root.find(".swUrl").val(s ? s.url : ""); root.find(".swHome").val(s ? s.home : "");
 			root.find(".swServer").val(s ? s.server : ""); channel.value(s ? s.channel : "live"); root.find(".swToken").val("");
 			root.find(".swTokenNote").text(s && s.hasToken ? "(a token is kept: leave this empty to keep it)" : "(optional: shows its build, errors and memory. Make it on that site: Admin, Integrations, a new API token with only Site status)");
-			root.find(".swForm").show(); root.find(".swName").trigger("focus");
+			root.find(".swKeysToken").val("");
+			root.find(".swKeysTokenNote").text(s && s.hasKeysToken ? "(a token is kept: leave this empty to keep it)" : "(optional: lets you replace its keys from here. See Keys, below)");
+			root.find(".swForm").not(".swKeyForm").show(); root.find(".swName").trigger("focus");
 		}
 		root.on("click", ".swAdd", function () { form(null); });
 		root.on("click", ".swAddThis", function () {
 			busy("Adding this blog...");
 			post("addThisBlog").then(function (r) { idle(); show(r.message, r.success); load(); }, failed);
 		});
-		root.find(".swCancel").on("click", function () { root.find(".swForm").hide(); });
+		root.find(".swCancel").on("click", function () { root.find(".swForm").not(".swKeyForm").hide(); });
 		root.on("click", ".swEdit", function () { form(sites[+$(this).attr("data-i")]); });
 		root.on("click", ".swRemove", function () {
 			var s = sites[+$(this).attr("data-i")];
@@ -207,8 +236,8 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 		root.find(".swSave").on("click", function () {
 			busy("Saving...");
 			post("saveSite", { id: root.find(".swId").val(), name: root.find(".swName").val(), url: root.find(".swUrl").val(), home: root.find(".swHome").val(),
-				server: root.find(".swServer").val(), channel: channel.value(), token: root.find(".swToken").val() }).then(function (r) {
-				idle(); show(r.message, r.success); if (r.success) { root.find(".swForm").hide(); root.find(".swToken").val(""); load(); }
+				server: root.find(".swServer").val(), channel: channel.value(), token: root.find(".swToken").val(), keysToken: root.find(".swKeysToken").val() }).then(function (r) {
+				idle(); show(r.message, r.success); if (r.success) { root.find(".swForm").not(".swKeyForm").hide(); root.find(".swToken, .swKeysToken").val(""); load(); if (keyState) { loadKeys(""); } }
 			}, failed);
 		});
 		root.find(".swCheck").on("click", function () {
@@ -260,9 +289,14 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 			busy("Queueing the job...");
 			post("queueJob", { agentId: agents[i].id, site: site, action: action, tag: tag || "" }).then(function (r) {
 				idle();
-				if (r && r.fresh) { afterFresh = function () { queue(i, site, action, tag); }; root.find(".swFresh").show(); root.find(".swCode").trigger("focus"); return; }
+				if (r && r.fresh) { askFresh(root.find(".swAgentToken"), "Applying a build or rolling back", function () { queue(i, site, action, tag); }); return; }
 				show(r.message, r.success); loadAgents();
 			}, failed);
+		}
+		// One box for both: it goes under what asked for it.
+		function askFresh(after, why, go) {
+			afterFresh = go; root.find(".swFreshWhy").text(why);
+			root.find(".swFresh").insertAfter(after).show()[0].scrollIntoView({ block: "nearest" }); root.find(".swCode").trigger("focus");
 		}
 		function passedFresh(r) { idle(); if (r && r.success) { root.find(".swFresh").hide(); root.find(".swCode").val(""); if (afterFresh) { afterFresh(); afterFresh = null; } } else { show((r && r.message) || "That didn't work.", false); } }
 		root.on("click", ".swJob", function () {
@@ -291,6 +325,86 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 			}, failed);
 		});
 		root.find(".swFreshCancel").on("click", function () { afterFresh = null; root.find(".swFresh").hide(); });
+		// ---- Keys
+		var keyState = null, keyPick = root.find(".swKeyPick").kendoDropDownList({ dataTextField: "label", dataValueField: "id", optionLabel: { id: "", label: "Pick a key" }, dataSource: [], change: drawKeySites }).data("kendoDropDownList");
+		function keySaid(text) { root.find(".swKeyResults").html($('<blockquote class="k-notification-error"></blockquote>').append($("<p></p>").text(text))); }
+		function keyInfo(id) { return $.grep(keyState ? keyState.keys : [], function (k) { return k.id === id; })[0]; }
+		function sharedWith(id, site) {
+			var mine = (site.keys[id] || {}).fingerprint;
+			return mine ? $.map(keyState.sites, function (s) { return s.id !== site.id && (s.keys[id] || {}).fingerprint === mine ? s.name : null; }) : [];
+		}
+		function keyCell(k, site) {
+			var c = site.keys[k.id], same, out;
+			if (!c) { return '<td class="swDim">not known</td>'; }
+			if (c.state === "missing") { return '<td class="swDim">missing</td>'; }
+			out = c.state === "failing" ? '<span class="swBad" title="' + esc(c.problem).replace(/"/g, "&quot;") + '">failing</span>' : '<span class="swGood"' + (c.testedAt ? ' title="Tested ' + esc(when(c.testedAt)) + '"' : '') + '>set</span>';
+			out += c.shown ? '<br>' + esc(c.shown.replace(/^ID /, "")) : (c.ends ? ' ' + esc(c.ends) : '');
+			same = sharedWith(k.id, site);
+			if (same.length) { out += '<br><span class="swWarn" title="' + esc(same.join(", ")).replace(/"/g, "&quot;") + '">same as ' + esc(same.slice(0, 2).join(", ")) + (same.length > 2 ? " and " + (same.length - 2) + " more" : "") + '</span>'; }
+			return '<td>' + out + '</td>';
+		}
+		function drawKeys() {
+			var used = [], unused = [], html;
+			$.each(keyState.keys, function (i, k) {
+				($.grep(keyState.sites, function (s) { return s.keys[k.id] && s.keys[k.id].state !== "missing"; }).length ? used : unused).push(k);
+			});
+			html = '<div class="swScroll"><table class="swSites swKeyTable"><tr><th>Site</th>' + $.map(used, function (k) { return '<th>' + esc(k.label) + '</th>'; }).join("") + (used.length ? '' : '<th></th>') + '</tr>';
+			$.each(keyState.sites, function (i, s) {
+				html += '<tr><td>' + esc(s.name) + (s.thisBlog && s.name !== "This blog" ? '<br><span class="swDim">this blog</span>' : '') + (s.note ? '<br><span class="swDim">' + esc(s.note) + '</span>' : '') + '</td>'
+					+ (s.problem ? '<td colspan="' + Math.max(1, used.length) + '"><span class="swWarn">' + esc(s.problem) + '</span></td>' : (used.length ? $.map(used, function (k) { return keyCell(k, s); }).join("") : '<td class="swDim">no keys yet</td>')) + '</tr>';
+			});
+			html += '</table></div>';
+			if (unused.length) { html += '<p class="swDim">Not set on any site: ' + esc($.map(unused, function (k) { return k.label; }).join(", ")) + '.</p>'; }
+			root.find(".swKeys").html(html);
+			root.find(".swKeysTest, .swKeysReplace").show();
+			root.find(".swQuick").toggle(!!keyState.quickUntil).text(keyState.quickUntil ? "Quick mode is on until " + keyState.quickUntil + ", so Send won't ask for a code or passkey. That uses it up, for approving an update too." : "");
+		}
+		function drawKeySites() {
+			var id = keyPick.value(), k = keyInfo(id), box = root.find(".swKeySites").empty(), note = root.find(".swKeyNote").text("");
+			if (!k) { return; }
+			note.text(k.test ? "Each site tries the new key before it saves it." : "There's no test for this key, so it's saved as you paste it. Try it on each site afterwards.");
+			box.append("<b>Sites</b>");
+			$.each(keyState.sites, function (i, s) {
+				var c = s.keys[id] || {};
+				box.append($("<label></label>").append($('<input type="checkbox" class="swKeySite">').val(s.id).prop("disabled", !s.mayChange), " ", document.createTextNode(s.name),
+					$('<span class="swDim"></span>').text(s.mayChange ? (c.state && c.state !== "missing" ? ": now " + (c.ends || c.state) : ": has none yet") : ": " + s.whyNot)));
+			});
+		}
+		function loadKeys(test) {
+			busy(test ? "Each site is testing its keys. This can take a minute..." : "Asking each site...");
+			return post("getKeys", { test: test }).then(function (r) {
+				idle();
+				if (!r || !r.success) { keySaid((r && r.message) || "That didn't work."); return; }
+				var picked = keyPick.value();
+				keyState = r; drawKeys();
+				keyPick.setDataSource($.grep(r.keys, function (k) { return k.replace; })); keyPick.value(picked); drawKeySites();
+			}, failed);
+		}
+		function sendKey(id, value, ids) {
+			busy("Sending the key to each site...");
+			post("replaceKey", { key: id, newKey: value, siteIds: ids }).then(function (r) {
+				idle();
+				if (r && r.fresh) { askFresh(root.find(".swKeyForm"), "Replacing a key", function () { sendKey(id, value, ids); }); return; }
+				if (!r || !r.results) { keySaid((r && r.message) || "That didn't work."); return; }
+				root.find(".swKeyValue").val(""); root.find(".swKeyForm").hide();
+				var list = $("<ul></ul>");
+				$.each(r.results, function (i, x) { list.append($("<li></li>").append($("<b></b>").text(x.name), ": ", $("<span></span>").addClass(x.success ? "swGood" : "swBad").text(x.success ? (x.result === "tested" ? "replaced and tested" : "saved") : (x.result === "kept" ? "old key kept" : "not replaced")), ". ", document.createTextNode(x.message))); });
+				root.find(".swKeyResults").empty().append($("<blockquote></blockquote>").addClass(r.success ? "k-notification-success" : "k-notification-warning").append($("<p></p>").append($("<b></b>").text(r.message)), list));
+				loadKeys("");
+			}, function () { idle(); keySaid("The server could not be reached, or it took too long. Press Show the keys to see which sites have the new key."); });
+		}
+		root.find(".swKeysShow").on("click", function () { root.find(".swKeyResults").empty(); loadKeys(""); });
+		root.find(".swKeysTest").on("click", function () { root.find(".swKeyResults").empty(); loadKeys("yes"); });
+		root.find(".swKeysReplace").on("click", function () { root.find(".swKeyForm").show()[0].scrollIntoView({ block: "nearest" }); });
+		root.find(".swKeyCancel").on("click", function () { afterFresh = null; root.find(".swFresh, .swKeyForm").hide(); root.find(".swKeyValue").val(""); });
+		root.find(".swKeySend").on("click", function () {
+			var ids = root.find(".swKeySite:checked").map(function () { return this.value; }).get().join(","), value = $.trim(root.find(".swKeyValue").val());
+			root.find(".swKeyResults").empty();
+			if (!keyPick.value()) { keySaid("Pick the key to replace."); return; }
+			if (!value) { keySaid("Paste the new key first."); return; }
+			if (!ids) { keySaid("Tick at least one site."); return; }
+			sendKey(keyPick.value(), value, ids);
+		});
 		root.find(".swCodeButton").on("click", function () { busy("Checking the code..."); post("freshCode", { code: root.find(".swCode").val() }).then(passedFresh, failed); });
 		root.find(".swCode").on("keydown", function (ev) { if (ev.key === "Enter") { root.find(".swCodeButton").trigger("click"); } });
 		root.find(".swKeyButton").on("click", function () {

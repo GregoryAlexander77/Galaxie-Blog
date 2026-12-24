@@ -38,7 +38,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.keepChangesDays = 90;
 	// The changes that can be tried first with ?dryRun=1 (2026-12-10): every check runs, nothing changes, nothing is logged or counted.
 	variables.dryRunHandlers = "routeDraftCreate,routeDraftUpdate,routeTermCreate,routeTermUpdate,routePostTerms,routeCollectionCreate,routeCollectionUpdate,routeCollectionPagesAdd,routeCollectionPagesRemove,routeCollectionOrder,routeHomeOrder,routeRequestCreate";
-	variables.scopeList = "sites,comments,changes,stats,errors,visitors,visitors:ip,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
+	variables.scopeList = "sites,comments,changes,stats,errors,visitors,visitors:ip,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write,keys:write";
 	// The log of changes made with tokens (AiAction) is kept this long.
 	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
@@ -198,6 +198,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				] },
 			{ "path": "/requests/{id}", "method": "DELETE", "handler": "routeRequestWithdraw", "scope": "requests", "about": "Withdraws a request that is still waiting.", "options": [] },
 			{ "path": "/status", "handler": "routeStatus", "scope": "sites", "about": "How this site is doing, for multi-site management: its build, Galaxie and database versions, the server software, errors in the last 24 hours and the newest one, the last time it could not start, and memory.", "options": [] },
+			{ "path": "/keys", "handler": "routeKeys", "scope": "sites", "about": "This site's optional keys, for multi-site management: which are set, missing or failing their last test, and the last four characters. Never a key.", "options": [ { "name": "test", "about": "1 tests the keys that have a test first, at most once every 5 minutes." } ] },
+			{ "path": "/keys/{alias}", "method": "POST", "handler": "routeKeyReplace", "scope": "keys:write", "about": "Replaces one of this site's keys. The new one is tested first where that's possible, and the old one stays if it fails. Only when acceptKeyChanges=yes is under [sites] in this site's config/galaxie.ini.cfm, and the token works as an Administrator.", "options": [ { "name": "newKey", "about": "Required. The new key." } ] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -688,6 +690,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			{ "name": "tags:write", "group": "change", "label": "Tags", "about": "Add and rename them, and set a post's tags. Deleting and merging wait for your yes.", "write": true },
 			{ "name": "collections:write", "group": "change", "label": "Page collections", "about": "Add and rename them, and put pages in and take them out. Deleting and menu changes wait for your yes.", "write": true },
 			{ "name": "order:write", "group": "change", "label": "Order", "about": "The order of the home page and of each collection. Putting a page on the home page waits for your yes.", "write": true },
+			{ "name": "keys:write", "group": "change", "label": "Keys", "about": "Replace this blog's keys (maps, social media, sign-in) from another blog's Sites window. Choose an Administrator as its user. Works only with acceptKeyChanges=yes under [sites] in config/galaxie.ini.cfm.", "write": true },
 			{ "name": "publish:request", "group": "ask", "label": "Ask to publish", "about": "Publish, schedule, take down or re-address a post.", "write": true },
 			{ "name": "delete:request", "group": "ask", "label": "Ask to delete", "about": "Posts and pages.", "write": true }
 		];
@@ -1225,6 +1228,52 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return arguments.response;
 	}
 
+	private any function siteKeys() output="false" {
+		return createObject("component", application.modelsComponentPath & ".services.SiteKeys").init();
+	}
+
+	public struct function routeKeys(required struct response, required struct params, required struct query) output="false" hint="2026-12-24, the Sites window's keys table." {
+		var tested = {};
+		var state = {};
+		if (queryValue(arguments.query, "test") eq "1") {
+			cfsetting(requestTimeout = 300);
+			tested = siteKeys().testAll();
+		}
+		state = siteKeys().getState();
+		if (not structIsEmpty(tested)) {
+			state["tested"] = tested;
+		}
+		arguments.response.body = { "data": state };
+		return arguments.response;
+	}
+
+	public struct function routeKeyReplace(required struct response, required struct params, required struct query) output="false" hint="2026-12-24: the new key is never logged or sent back." {
+		var keys = siteKeys();
+		var actor = arguments.params.actor;
+		var item = keys.findKey(arguments.params.alias);
+		var done = {};
+		arguments.response.audit = { "target": left("key " & arguments.params.alias, 100) };
+		if (not keys.acceptsChanges()) {
+			return problem(arguments.response, 403, "key_changes_off", "This site doesn't let other sites change its keys. To allow it, put acceptKeyChanges=yes under [sites] in its config/galaxie.ini.cfm.");
+		}
+		if (not listFindNoCase(actor.roles ?: "", "Administrator") or not listFindNoCase(actor.capabilities ?: "", "EditServerSetting")) {
+			return problem(arguments.response, 403, "not_allowed", "The Keys token has to work as an Administrator of this site who may change its server settings.");
+		}
+		cfsetting(requestTimeout = 120);
+		try {
+			done = keys.replaceKey(arguments.params.alias, bodyValue(arguments.params.body, "newKey"), "the token " & left(toString(arguments.params.token.name ?: ""), 100));
+		} catch (any keyError) {
+			// Not the message: it could hold the key.
+			return problem(arguments.response, 500, "server_error", "The key couldn't be replaced. See that site's error log.");
+		}
+		arguments.response.audit["summary"] = (structIsEmpty(item) ? "" : item.label & ": ") & done.message;
+		if (not done.success) {
+			return problem(arguments.response, 422, done.result eq "kept" ? "key_kept" : "bad_key", done.message);
+		}
+		arguments.response.body = { "data": { "key": arguments.params.alias, "result": done.result, "message": done.message } };
+		return arguments.response;
+	}
+
 	public struct function routeError(required struct response, required struct params, required struct query) output="false" {
 		var row = entityLoadByPK("ErrorLog", javaCast("int", val(arguments.params.alias)));
 		var visitor = "";
@@ -1322,6 +1371,10 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		variables.redactPatternCache = list;
 		return list;
+	}
+
+	public void function forgetKnownSecrets() output="false" hint="After a key is replaced (SiteKeys.cfc, 2026-12-24): the list of secrets to take out of the error log is read again, with the new key, not up to 5 minutes later." {
+		structDelete(variables, "knownSecretsCache");
 	}
 
 	private array function knownSecrets() output="false" hint="The blog's own saved secrets in plain text (the database and mail passwords, the encryption phrase, map, Disqus and Stripe keys, webhook, sign-in and plugin secrets), longest first, so redactSecrets takes them out wherever they appear. Kept for 5 minutes." {

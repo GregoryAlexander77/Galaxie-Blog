@@ -150,6 +150,34 @@ list (Promoted builds, `releases.txt`) is shown first. A site that fails two che
 address gets one message then, and one when it's back. The list and the last results are in `config/sitesWatch.json.cfm` and
 `config/sitesWatchState.json.cfm`, which are never served.
 
+### Each site's keys
+
+**Keys**, in the Sites window, shows a table of every site's optional keys: Azure Maps, Google Analytics, social media tokens,
+sign-in secrets, Stripe and the mail password. Each is set, missing or failing its last test, with the last four characters of
+a secret one, and sites that share a key are marked. The sites token (Site status) is enough for the table. **Test the keys**
+makes each site try its own, at most once every 5 minutes.
+
+**Replace a key** sends a new one to the sites you tick, over https only. Each site tries it first, where there is a test, and
+keeps its old key if it doesn't work. The new key isn't kept on this blog or written to a log. Send needs a code from your
+authenticator app or your passkey each time. Quick mode (`releaseApprovalRelaxedUntil`) skips that once, and is then used up for
+approving an update too. Stripe's keys, X's four keys, LinkedIn's client secret, the mail password and public ids can only be
+changed on the site itself.
+
+A site accepts new keys only after you, on that site:
+
+1. put this in its `config/galaxie.ini.cfm`:
+
+   ```
+   [sites]
+   acceptKeyChanges=yes
+   ```
+
+2. make an API token with only **Keys**, working as an Administrator, and paste it as that site's Keys token in the Sites window
+   (Edit). It ends after 90 days unless you choose otherwise.
+
+What was replaced, and by whom, is in the `galaxieSiteKeys` log on both blogs, and in the site's own log of changes made with
+tokens. Never the key.
+
 ### Remote jobs: check, apply or roll back from the Sites window
 
 Each server can run an agent that picks up jobs from the Sites window: check a release, apply it, or roll back. It is off

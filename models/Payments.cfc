@@ -79,6 +79,15 @@ public struct function getStripeKeys() output="false"
 	return keys;
 }
 
+public string function getSecretKeyFor(required string mode hint="test or live") output="false"
+		hint="Server use only (SiteKeys.cfc, 2026-12-24; never send this to the browser): one mode's secret key, or an empty string." {
+	var entity = loadEntity();
+	if (isNull(entity)) {
+		return "";
+	}
+	return decryptSecret(valueOrEmpty(arguments.mode eq "live" ? entity.getStripeLiveSecretKey() : entity.getStripeTestSecretKey()));
+}
+
 public struct function getStatus() output="false"
 		hint="Whether online payment can be taken in the current mode: { ready, testMode, missing[] } - missing names what still has to be entered." {
 	var settings = getSettings();

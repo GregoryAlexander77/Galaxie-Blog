@@ -71,7 +71,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		return readList().releasesUrl;
 	}
 
-	public struct function saveSite(string id = "", required string name, required string url, string home = "", string server = "", string channel = "live", string token = "") output="false" hint="Adds a site, or changes one (id). An empty token keeps the one already kept. { success, message, id }" {
+	public struct function saveSite(string id = "", required string name, required string url, string home = "", string server = "", string channel = "live", string token = "", string keysToken = "") output="false" hint="Adds a site, or changes one (id). An empty token keeps the one already kept. { success, message, id }" {
 		var list = {};
 		var site = {};
 		var found = 0;
@@ -94,6 +94,9 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		if (len(trim(arguments.token)) and not reFind("^[A-Za-z0-9._~+/=-]{16,200}$", trim(arguments.token))) {
 			return { "success": false, "message": "That doesn't look like a Galaxie API token." };
 		}
+		if (len(trim(arguments.keysToken)) and not reFind("^glx_[a-f0-9]{64}$", trim(arguments.keysToken))) {
+			return { "success": false, "message": "The Keys token doesn't look like a Galaxie API token." };
+		}
 		cflock(name = lockName(), type = "exclusive", timeout = 20) {
 			list = readList();
 			for (i = 1; i lte arrayLen(list.sites); i++) {
@@ -106,7 +109,12 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			if (len(arguments.id) and not found) {
 				return { "success": false, "message": "That site isn't on the list any more." };
 			}
-			site = found ? list.sites[found] : { "id": "s" & lCase(left(replace(createUUID(), "-", "", "all"), 12)), "token": "", "added": isoNow() };
+			site = found ? list.sites[found] : { "id": "s" & lCase(left(replace(createUUID(), "-", "", "all"), 12)), "token": "", "keysToken": "", "added": isoNow() };
+			// A new address: its Keys token has to be pasted again, so a key never follows a changed address by itself.
+			if (found and site.url neq address and len(site.keysToken)) {
+				site["keysToken"] = "";
+				local.tokenGone = true;
+			}
 			site["name"] = siteName;
 			site["url"] = address;
 			site["home"] = homeAddress;
@@ -114,6 +122,9 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			site["channel"] = arguments.channel;
 			if (len(trim(arguments.token))) {
 				site["token"] = "enc1:" & encrypt(trim(arguments.token), encryptionKey(), "AES/CBC/PKCS5Padding", "Base64");
+			}
+			if (len(trim(arguments.keysToken))) {
+				site["keysToken"] = "enc1:" & encrypt(trim(arguments.keysToken), encryptionKey(), "AES/CBC/PKCS5Padding", "Base64");
 			}
 			if (found) {
 				list.sites[found] = site;
@@ -123,7 +134,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			writeList(list);
 		}
 		ensureTask();
-		return { "success": true, "message": found ? "#siteName# is saved." : "#siteName# is on the list. Press Check now to see it.", "id": site.id };
+		return { "success": true, "message": found ? "#siteName# is saved." & (structKeyExists(local, "tokenGone") and not len(trim(arguments.keysToken)) ? " Its address changed, so paste its Keys token again." : "") : "#siteName# is on the list. Press Check now to see it.", "id": site.id };
 	}
 
 	public struct function addThisBlog() output="false" hint="This blog on its own list, with nothing to type: its title as the short name, and its address. { success, message, id }" {
@@ -394,7 +405,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		var key = "";
 		for (site in list.sites) {
 			found = structKeyExists(state.sites, site.id) ? state.sites[site.id] : {};
-			row = { "id": site.id, "name": site.name, "url": site.url, "home": site.home, "server": site.server, "channel": site.channel, "hasToken": len(site.token) gt 0, "check": found };
+			row = { "id": site.id, "name": site.name, "url": site.url, "home": site.home, "server": site.server, "channel": site.channel, "hasToken": len(site.token) gt 0, "hasKeysToken": len(site.keysToken ?: "") gt 0, "check": found };
 			row["rank"] = not structKeyExists(found, "checkedAt") ? 5 : (not found.up ? 0 : (found.slow ? 1 : ((found.behind ?: false) ? 2 : (len(found.statusProblem) ? 3 : (val(found.status.errors24 ?: 0) gt 20 ? 3 : 4)))));
 			arrayAppend(rows, row);
 			key = len(site.server) ? site.server : "(no server named)";
@@ -414,6 +425,200 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 			servers[key]["perSiteMB"] = isNumeric(servers[key].usedMB) ? round(servers[key].usedMB / servers[key].sites) : "";
 		}
 		return { "sites": rows, "servers": servers, "lastRun": state.lastRun, "releasesUrl": list.releasesUrl, "taskName": taskName(), "taskOk": arrayLen(list.sites) eq 0 or taskExists() };
+	}
+
+	// ********************************************************************************************
+	//	Each site's optional keys (2026-12-24): a table of what is set, and replacing one on the sites ticked
+	//	Every site answers for itself (its SiteKeys.cfc, over /keys). No key is kept here: a new one is only passed on, while
+	//	the request runs, and nothing here ever holds a site's keys, only their last four characters and fingerprints, on screen.
+	// ********************************************************************************************
+
+	private any function siteKeys() output="false" {
+		return createObject("component", application.modelsComponentPath & ".services.SiteKeys").init();
+	}
+
+	private boolean function isThisBlog(required string address) output="false" {
+		return compareNoCase(reReplace(arguments.address, "/+$", ""), reReplace(trim(application.blogHostUrl), "/+$", "")) eq 0;
+	}
+
+	private boolean function safeForKeys(required string address) output="false" hint="A key only goes over https, or to this same computer." {
+		return reFindNoCase("^https://", arguments.address) gt 0 or reFindNoCase("^http://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$)", arguments.address) gt 0;
+	}
+
+	private array function keySites() output="false" hint="This blog first, then the sites on the list." {
+		var out = [];
+		var site = {};
+		var here = { "id": "this", "name": "This blog", "url": reReplace(trim(application.blogHostUrl), "/+$", "") };
+		for (site in readList().sites) {
+			if (isThisBlog(site.url)) {
+				here = site;
+			} else {
+				arrayAppend(out, site);
+			}
+		}
+		arrayPrepend(out, here);
+		return out;
+	}
+
+	public struct function getKeys(boolean test = false) output="false" hint="{ keys: [{ id, label, public, test, replace }], sites: [{ id, name, thisBlog, problem, mayChange, whyNot, note, keys }] }. test: each site tests its keys first (at most once every 5 minutes)." {
+		var out = { "keys": [], "sites": [] };
+		var item = {};
+		var site = {};
+		var row = {};
+		var state = {};
+		for (item in siteKeys().catalog()) {
+			arrayAppend(out.keys, { "id": item.id, "label": item.label, "public": javaCast("boolean", item.public), "test": javaCast("boolean", item.test), "replace": javaCast("boolean", item.replace) });
+		}
+		for (site in keySites()) {
+			row = { "id": site.id, "name": site.name, "thisBlog": javaCast("boolean", isThisBlog(site.url)), "problem": "", "mayChange": false, "whyNot": "", "note": "", "keys": {} };
+			if (row.thisBlog) {
+				local.tested = arguments.test ? siteKeys().testAll() : { "message": "" };
+				state = siteKeys().getState();
+				state["tested"] = local.tested;
+				state["acceptsChanges"] = true;
+			} else {
+				state = askForKeys(site, arguments.test);
+			}
+			if (structKeyExists(state, "problem")) {
+				row["problem"] = state.problem;
+			} else {
+				if (structKeyExists(state, "tested") and isStruct(state.tested)) {
+					row["note"] = left(toString(state.tested.message ?: ""), 200);
+				}
+				for (item in (isArray(state.keys ?: "") ? state.keys : [])) {
+					if (isStruct(item) and structKeyExists(item, "id")) {
+						// Only what the table needs, whatever the site sent.
+						row.keys[left(toString(item.id), 40)] = { "state": listFind("set,missing,failing", item.state ?: "") ? item.state : "missing", "ends": left(toString(item.ends ?: ""), 7), "shown": left(toString(item.shown ?: ""), 210),
+							"fingerprint": left(toString(item.fingerprint ?: ""), 65), "testedAt": left(toString(item.testedAt ?: ""), 20), "problem": left(toString(item.problem ?: ""), 300) };
+					}
+				}
+			}
+			if (not row.thisBlog) {
+				if (len(row.problem)) {
+					row["whyNot"] = "its keys can't be read";
+				} else if (not (isBoolean(state.acceptsChanges ?: "") and state.acceptsChanges)) {
+					row["whyNot"] = "it doesn't accept key changes yet";
+				} else if (not len(site.keysToken ?: "")) {
+					row["whyNot"] = "it has no Keys token here yet";
+				}
+			}
+			row["mayChange"] = javaCast("boolean", not len(row.whyNot));
+			arrayAppend(out.sites, row);
+		}
+		return out;
+	}
+
+	private struct function askForKeys(required struct site, required boolean test) output="false" hint="What a site says about its keys, or { problem }." {
+		var token = siteToken(arguments.site);
+		var answer = {};
+		var data = {};
+		var code = 0;
+		if (not len(token)) {
+			return { "problem": "no sites token (Edit, above)" };
+		}
+		if (not safeForKeys(arguments.site.url)) {
+			return { "problem": "its address isn't https" };
+		}
+		try {
+			cfhttp(method = "get", url = arguments.site.url & "/api/v1/index.cfm?route=/keys" & (arguments.test ? "&test=1" : ""), timeout = arguments.test ? 180 : 20, redirect = false, throwOnError = false, result = "answer") {
+				cfhttpparam(type = "header", name = "Authorization", value = "Bearer " & token);
+				cfhttpparam(type = "header", name = "User-Agent", value = "Mozilla/5.0 (compatible; Galaxie-Sites/1)");
+			}
+			code = val(left(answer.statusCode ?: "", 3));
+			if (code eq 200) {
+				data = deserializeJSON(toString(answer.fileContent));
+				if (isStruct(data) and isStruct(data.data ?: "") and isArray(data.data.keys ?: "")) {
+					return data.data;
+				}
+			}
+		} catch (any e) {
+			return { "problem": "it doesn't answer" };
+		}
+		if (listFind("401,403", code)) {
+			return { "problem": "it refused the sites token (#code#)" };
+		}
+		if (code eq 404) {
+			return { "problem": "its build is too old for this" };
+		}
+		return { "problem": code ? "it answers #code#" : "it doesn't answer" };
+	}
+
+	public string function checkKeySend(required string key, required string value, required string siteIds) output="false" hint="Empty when a new key may be sent, otherwise why not. Before the second step, so a slip doesn't use it up." {
+		var item = siteKeys().findKey(arguments.key);
+		if (structIsEmpty(item)) {
+			return "Pick the key to replace.";
+		}
+		if (not arrayLen(pickedSites(arguments.siteIds))) {
+			return "Tick at least one site.";
+		}
+		return siteKeys().checkValue(item, arguments.value);
+	}
+
+	private array function pickedSites(required string siteIds) output="false" {
+		var out = [];
+		var site = {};
+		for (site in keySites()) {
+			if (listFind(arguments.siteIds, site.id)) {
+				arrayAppend(out, site);
+			}
+		}
+		return out;
+	}
+
+	public struct function sendKey(required string key, required string value, required string siteIds, required string by) output="false" hint="Sends a new key to the sites picked, one after another. { success, message, results: [{ name, success, result, message }] }. The caller has checked checkKeySend and the second step." {
+		var out = { "success": true, "message": "", "results": [] };
+		var site = {};
+		var done = {};
+		var good = 0;
+		for (site in pickedSites(arguments.siteIds)) {
+			try {
+				done = isThisBlog(site.url) ? siteKeys().replaceKey(arguments.key, arguments.value, arguments.by) : sendKeyTo(site, arguments.key, trim(arguments.value));
+			} catch (any e) {
+				done = { "success": false, "result": "refused", "message": "Something went wrong on this blog, so look at that site's key before you rely on it." };
+			}
+			good = good + (done.success ? 1 : 0);
+			arrayAppend(out.results, { "name": site.name, "success": javaCast("boolean", done.success), "result": done.result, "message": left(replace(done.message, trim(arguments.value), "(key)", "all"), 500) });
+			cflog(file = "galaxieSiteKeys", type = done.success ? "information" : "warning", text = (request.galaxieLogSite ?: "") & "Sites window, #arguments.by#: #arguments.key# to #site.name#: #done.result#");
+		}
+		out["success"] = good eq arrayLen(out.results);
+		if (good) {
+			out["message"] = "Replaced on #good# of #arrayLen(out.results)# site#arrayLen(out.results) eq 1 ? '' : 's'#." & (out.success ? "" : " The rest kept the old key, unless the line below says otherwise.");
+		} else {
+			out["message"] = "The key wasn't replaced on any site. Each kept its old one, unless its line below says otherwise.";
+		}
+		return out;
+	}
+
+	private struct function sendKeyTo(required struct site, required string key, required string value) output="false" {
+		var token = siteToken(arguments.site, "keysToken");
+		var answer = {};
+		var data = {};
+		var code = 0;
+		if (not safeForKeys(arguments.site.url)) {
+			return { "success": false, "result": "refused", "message": "Not sent: its address isn't https." };
+		}
+		if (not len(token)) {
+			return { "success": false, "result": "refused", "message": "Not sent: there's no Keys token for it (Edit, above)." };
+		}
+		try {
+			cfhttp(method = "post", url = arguments.site.url & "/api/v1/index.cfm?route=/keys/" & arguments.key, timeout = 90, redirect = false, throwOnError = false, charset = "utf-8", result = "answer") {
+				cfhttpparam(type = "header", name = "Authorization", value = "Bearer " & token);
+				cfhttpparam(type = "header", name = "User-Agent", value = "Mozilla/5.0 (compatible; Galaxie-Sites/1)");
+				// Not named "value": Application.cfc rejectBadInput on Lucee then takes it for the method name, and refuses a long one.
+				cfhttpparam(type = "formfield", name = "newKey", value = arguments.value);
+			}
+			code = val(left(answer.statusCode ?: "", 3));
+			data = isJSON(toString(answer.fileContent ?: "")) ? deserializeJSON(toString(answer.fileContent)) : {};
+		} catch (any e) {
+			code = 0;
+		}
+		if (code eq 200 and isStruct(data) and isStruct(data.data ?: "")) {
+			return { "success": true, "result": listFind("tested,saved", data.data.result ?: "") ? data.data.result : "saved", "message": left(toString(data.data.message ?: "Saved."), 400) };
+		}
+		if (code and isStruct(data) and isStruct(data.error ?: "")) {
+			return { "success": false, "result": (data.error.code ?: "") eq "key_kept" ? "kept" : "refused", "message": left(toString(data.error.message ?: ""), 400) };
+		}
+		return { "success": false, "result": "refused", "message": code ? "It answered #code#. Its key wasn't replaced." : "It didn't answer in time, so it isn't known whether its key was replaced. Press Show the keys to see." };
 	}
 
 	// ********************************************************************************************
@@ -734,7 +939,7 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		if (structKeyExists(data, "sites") and isArray(data.sites)) {
 			for (site in data.sites) {
 				if (isStruct(site) and structKeyExists(site, "id") and structKeyExists(site, "name") and structKeyExists(site, "url")) {
-					arrayAppend(out.sites, { "id": toString(site.id), "name": toString(site.name), "url": toString(site.url), "home": toString(site.home ?: ""), "server": toString(site.server ?: ""), "channel": toString(site.channel ?: "live"), "token": toString(site.token ?: ""), "added": toString(site.added ?: "") });
+					arrayAppend(out.sites, { "id": toString(site.id), "name": toString(site.name), "url": toString(site.url), "home": toString(site.home ?: ""), "server": toString(site.server ?: ""), "channel": toString(site.channel ?: "live"), "token": toString(site.token ?: ""), "keysToken": toString(site.keysToken ?: ""), "added": toString(site.added ?: "") });
 				}
 			}
 		}
@@ -783,12 +988,13 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		fileMove(temp, arguments.path);
 	}
 
-	private string function siteToken(required struct site) output="false" {
-		if (left(arguments.site.token, 5) neq "enc1:") {
+	private string function siteToken(required struct site, string which = "token") output="false" hint="The site's sites token, or its Keys token (which = keysToken), or empty." {
+		var kept = structKeyExists(arguments.site, arguments.which) ? arguments.site[arguments.which] : "";
+		if (left(kept, 5) neq "enc1:") {
 			return "";
 		}
 		try {
-			return decrypt(mid(arguments.site.token, 6, len(arguments.site.token)), encryptionKey(), "AES/CBC/PKCS5Padding", "Base64");
+			return decrypt(mid(kept, 6, len(kept)), encryptionKey(), "AES/CBC/PKCS5Padding", "Base64");
 		} catch (any e) {
 			return "";
 		}
