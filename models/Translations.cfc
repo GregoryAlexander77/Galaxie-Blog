@@ -47,6 +47,20 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		return false;
 	}
 
+	public boolean function hasExtra() output="false" hint="True when the blog has any language besides the main one, shown to readers or not: a language can be prepared before it is shown (2026-12-23)." {
+		return arrayLen(loadLanguages()) gt 1;
+	}
+
+	public boolean function hasHidden() output="false" hint="True when one of the blog's languages isn't shown to readers (Shown unchecked in the Languages window)." {
+		var language = "";
+		for (language in loadLanguages()) {
+			if (not language.isMain and not language.active) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public struct function getMain() output="false" hint="The main language's entry (see getLanguages)." {
 		return loadLanguages()[1];
 	}
@@ -76,13 +90,13 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		return "/" & lCase(arguments.code);
 	}
 
-	public string function fromPath(required string path hint="The part of the address after index.cfm, eg. /fr/2026/12/19/mon-article") output="false" hint="The language code the address starts with (/fr/...), when it is an active language of the blog other than the main one; empty otherwise." {
+	public string function fromPath(required string path hint="The part of the address after index.cfm, eg. /fr/2026/12/19/mon-article", boolean hiddenToo = false hint="For a signed-in preview: a language readers don't see yet too.") output="false" hint="The language code the address starts with (/fr/...), when it is an active language of the blog other than the main one; empty otherwise." {
 		var first = listFirst(arguments.path, "/");
 		var language = {};
-		if (not isOn() or not len(first) or len(first) gt 20 or not reFind(variables.codePattern, first)) {
+		if (not (arguments.hiddenToo ? hasExtra() : isOn()) or not len(first) or len(first) gt 20 or not reFind(variables.codePattern, first)) {
 			return "";
 		}
-		language = findLanguage(first);
+		language = findLanguage(first, not arguments.hiddenToo);
 		if (structIsEmpty(language) or language.isMain) {
 			return "";
 		}

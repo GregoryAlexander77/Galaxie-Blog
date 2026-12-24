@@ -400,6 +400,31 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getTranslations().isOn();
 	}
 
+	public boolean function hasExtraLanguages() output="false" hint="True when the blog has any language besides its main one, shown to readers or not. For the editor's translations, and for the lists that must leave a hidden language's posts out." {
+		return getTranslations().hasExtra();
+	}
+
+	public boolean function postIsHidden(required any postId) output="false" hint="True for a post in a language that isn't shown to readers (Shown unchecked in the Languages window): released or not, no visitor, feed, search engine or network gets it." {
+		var code = "";
+		if (not getTranslations().hasHidden()) {
+			return false;
+		}
+		code = getTranslations().getPostLanguage(val(arguments.postId));
+		return len(code) gt 0 and structIsEmpty(getTranslations().findLanguage(code));
+	}
+
+	public string function shownLanguagesHql(string alias = "Post") output="false" hint="An HQL condition that leaves out the posts of languages not shown to readers. Empty, so nothing extra, on a blog without a hidden language." {
+		var codes = "";
+		var language = "";
+		if (not getTranslations().hasHidden() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
+			return "";
+		}
+		for (language in getTranslations().getLanguages()) {
+			codes = listAppend(codes, "'" & reReplace(language.code, "[^A-Za-z0-9-]", "", "all") & "'");
+		}
+		return " AND (#arguments.alias#.Language IS NULL OR #arguments.alias#.Language = '' OR #arguments.alias#.Language IN (#codes#)) ";
+	}
+
 	public string function getPageLanguageCode() output="false" hint="The page's language as it is kept on a post: the code of a translation (fr), or empty on a page in the main language." {
 		return request.galaxieLanguage ?: "";
 	}
@@ -480,13 +505,13 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return isEnglish(arguments.language) ? dateFormat(arguments.value, arguments.englishMask) : formatPageDate(arguments.value, arguments.style, arguments.language);
 	}
 
-	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
+	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.", boolean hiddenToo = false hint="For a post's own address: it has its prefix before its language is shown, so it doesn't change when it is.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
 		var prefix = "";
 		var base = "";
 		if (not len(arguments.language)) {
 			arguments.language = getPageLanguageCode();
 		}
-		if (not len(arguments.language) or arguments.language eq "main" or not languagesOn()) {
+		if (not len(arguments.language) or arguments.language eq "main" or not (arguments.hiddenToo ? hasExtraLanguages() : languagesOn())) {
 			return arguments.link;
 		}
 		prefix = getTranslations().prefixFor(arguments.language);
@@ -588,7 +613,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	public string function postLanguageHql(string alias = "Post") output="false" hint="An HQL condition for lists in the page's language (5.35): ' AND Post.Language = ''fr'' ', or for the main language the posts with no language. Empty on a blog with one language. The codes are checked when a language is saved (Translations.cfc), so they are safe to write into the query." {
 		var code = "";
-		if (not languagesOn() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
+		if (not hasExtraLanguages() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
 			return "";
 		}
 		code = reReplace(getPageLanguageCode(), "[^A-Za-z0-9-]", "", "all");
@@ -1535,7 +1560,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// A translation's address has its language's prefix (/fr/2026/12/19/mon-article, 5.35).
 		if (len(returnStr)) {
-			returnStr = addLanguagePrefix(returnStr, arguments.language);
+			returnStr = addLanguagePrefix(returnStr, arguments.language, true);
 		}
 		// Create comments if necessary
 		if (len(arguments.commentId)) {
@@ -1554,7 +1579,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var commentLink = "";
 		// With more than one language, the post's own language decides its address (/fr/...), as in every other link (5.35).
-		if (len(arguments.postId) and languagesOn()) {
+		if (len(arguments.postId) and hasExtraLanguages()) {
 			return makeLink(postId=arguments.postId, commentId=arguments.commentId);
 		}
 		commentLink = instance.blogUrl & "/" 

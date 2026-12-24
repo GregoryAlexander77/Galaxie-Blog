@@ -85,7 +85,7 @@
 		// A translation is never emailed (5.35, Translations.cfc sendsSubscriberEmail), so Submit doesn't ask about it either.
 		postIsTranslation = false;
 		try {
-			postIsTranslation = application.blog.languagesOn() and not application.blog.getTranslations().sendsSubscriberEmail(val(getPost[1]['PostId']));
+			postIsTranslation = application.blog.hasExtraLanguages() and not application.blog.getTranslations().sendsSubscriberEmail(val(getPost[1]['PostId']));
 		} catch (any translationError) {}
 		// A test site (Is Production unchecked in Blog Settings) offers a test copy to the blog's own address instead, when it has one,
 		// and never says that subscribers are emailed (2026-12-23, owner).
@@ -1228,8 +1228,8 @@
 		</td>
 	  </tr>
 	</cfif>
-	<!--- The post's language and its translations (5.35): only on a blog with more than one language. --->
-	<cfif application.blog.languagesOn() and isNumeric(URL.optArgs)><cfinclude template="postTranslations.cfm"></cfif>
+	<!--- The post's language and its translations (5.35): only on a blog with more than one language, shown to readers or not. --->
+	<cfif application.blog.hasExtraLanguages() and isNumeric(URL.optArgs)><cfinclude template="postTranslations.cfm"></cfif>
 	<!--- Forms shown below this post's text, chosen under "Show on" in the form editor (2026-10-13), so nobody wonders where they come from. --->
 	<cfif structKeyExists(application, "webForms") and isNumeric(URL.optArgs)>
 		<cfset postWebFormPlacements = application.webForms.getPlacementsForPost(val(URL.optArgs))>

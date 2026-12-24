@@ -98,6 +98,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Category.CategoryId ");
 			}
@@ -175,6 +176,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					Post.Released = true
 					AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Category.CategoryId ");
 			}

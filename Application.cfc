@@ -482,12 +482,15 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var code = "";
 		var rest = "";
 		var language = {};
+		var previewHidden = false;
 		if (isAdminRequest() or not structKeyExists(application, "blog")) {
 			return;
 		}
 		try {
 			translations = application.blog.getTranslations();
-			if (not translations.isOn()) {
+			// An editor's preview (See it as visitors do, ?showPendingPosts) opens a language that isn't shown to readers yet.
+			previewHidden = structKeyExists(url, "showPendingPosts") and translations.hasHidden() and application.Udf.isLoggedIn();
+			if (not translations.isOn() and not previewHidden) {
 				return;
 			}
 		} catch (any cfcatch) {
@@ -495,7 +498,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 		if (listLast(cgi.script_name, "/") eq "index.cfm") {
 			afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), "^.*?index\.cfm", ""), "^/*", "/");
-			code = translations.fromPath(afterPage);
+			code = translations.fromPath(afterPage, previewHidden);
 			if (len(code)) {
 				rest = translations.stripPrefix(afterPage, code);
 				request.galaxieLanguagePath = rest;
@@ -503,7 +506,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 		// A component is called with the language in a header (blogJsContent.cfm): Adobe ColdFusion takes ?lang= for an argument of the function.
 		if (not len(code) and (len(url.lang ?: "") or len(cgi.http_x_galaxie_language)) and len(url.lang ?: "") le 20 and len(cgi.http_x_galaxie_language) le 20) {
-			language = translations.findLanguage(len(url.lang ?: "") ? url.lang : cgi.http_x_galaxie_language);
+			language = translations.findLanguage(len(url.lang ?: "") ? url.lang : cgi.http_x_galaxie_language, not previewHidden);
 			if (not structIsEmpty(language) and not language.isMain) {
 				code = language.code;
 			}

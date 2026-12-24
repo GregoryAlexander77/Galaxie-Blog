@@ -140,6 +140,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Tag.TagId ");
 			}
@@ -220,6 +221,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					AND Post.Remove = ");
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Tag.TagId ");
 			}

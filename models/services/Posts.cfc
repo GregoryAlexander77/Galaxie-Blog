@@ -57,8 +57,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var posted = "";
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT DISTINCT
-				new Map (DatePosted as DatePosted)
-				FROM Post
+				new Map (Post.DatePosted as DatePosted)
+				FROM Post as Post
 				WHERE
 				DatePosted >= ");
 			cfqueryparam(value=dtMonth, cfsqltype="cf_sql_timestamp");
@@ -66,7 +66,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value=dtEndOfMonth, cfsqltype="cf_sql_timestamp");
 			writeOutput(" AND (IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" OR IsPage IS NULL) ");
+			writeOutput(" OR IsPage IS NULL) #variables.blog.shownLanguagesHql()# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Prepare the list.
@@ -1933,7 +1933,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfqueryparam(value=left(arguments.params.byAlias,100), cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			// Languages (5.35): as in getPostFromWhere.cfm, so the pages of a list count the same posts.
-			if (variables.blog.languagesOn() and not structKeyExists(arguments.params,"byEntry") and not structKeyExists(arguments.params,"anyLanguage")) {
+			if (variables.blog.hasExtraLanguages() and not structKeyExists(arguments.params,"byEntry") and not structKeyExists(arguments.params,"anyLanguage")) {
 				if (len(variables.blog.getPageLanguageCode())) {
 					writeOutput(" AND Post.Language = ");
 					cfqueryparam(value=variables.blog.getPageLanguageCode(), cfsqltype="cf_sql_varchar", maxlength="20");
@@ -2034,7 +2034,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				row = ormExecuteQuery("SELECT new map(Released as Released, Remove as Remove, DatePosted as DatePosted, IsPage as IsPage) FROM Post WHERE PostId = :postId", { postId: javaCast("int", arguments.postId) });
 				if (arrayLen(row)) {
 					state.isPage = isBoolean(row[1]["IsPage"] ?: false) and row[1]["IsPage"];
-					state.live = (isBoolean(row[1]["Released"] ?: false) and row[1]["Released"]) and not (isBoolean(row[1]["Remove"] ?: false) and row[1]["Remove"]) and isDate(row[1]["DatePosted"] ?: "") and dateCompare(row[1]["DatePosted"], variables.blog.blogNow()) lte 0;
+					state.live = (isBoolean(row[1]["Released"] ?: false) and row[1]["Released"]) and not (isBoolean(row[1]["Remove"] ?: false) and row[1]["Remove"]) and isDate(row[1]["DatePosted"] ?: "") and dateCompare(row[1]["DatePosted"], variables.blog.blogNow()) lte 0
+						// In a language readers don't see yet, it isn't live: nothing is announced, shared or sent.
+						and not variables.blog.postIsHidden(arguments.postId);
 				}
 			}
 		} catch (any cfcatch) {
@@ -2373,7 +2375,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		variables.blog.flushGalaxieCache(type='post', postId='#arguments.postId#');
 		// It's live now: tell the search engines (2026-11-11).
 		variables.blog.indexNowAfter(arguments.postId);
-		announce("post.published", { "postId": val(arguments.postId), "isPage": postLiveState(arguments.postId).isPage });
+		announce(variables.blog.postIsHidden(arguments.postId) ? "post.updated" : "post.published", { "postId": val(arguments.postId), "isPage": postLiveState(arguments.postId).isPage });
 		return PostDbObj.getPostId();
 	}
 
@@ -3577,7 +3579,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		variables.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
 		variables.blog.indexNowAfter(val(arguments.postId), before, not arguments.released);
 		state = postLiveState(val(arguments.postId));
-		announce(arguments.released ? "post.published" : "post.unpublished", { "postId": val(arguments.postId), "isPage": state.isPage });
+		// A language readers don't see yet: nothing went live.
+		announce(arguments.released ? (variables.blog.postIsHidden(arguments.postId) ? "post.updated" : "post.published") : "post.unpublished", { "postId": val(arguments.postId), "isPage": state.isPage });
 		response.success = true;
 		return response;
 	}

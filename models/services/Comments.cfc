@@ -1160,7 +1160,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND (Comment.Approved = ");
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 			writeOutput(" OR Comment.Approved IS NULL) ");
-			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# #variables.blog.shownLanguagesHql()#
 				ORDER BY Comment.DatePosted DESC ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }

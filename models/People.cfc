@@ -73,7 +73,7 @@ public struct function getCard(required string ref, boolean includeEmail = false
 			return {};
 		}
 		posts = queryExecute("
-			SELECT COUNT(*) AS PostCount FROM Post WHERE UserRef = :id AND Released = #application.sqlTrue# AND Remove = #application.sqlFalse# AND IsPage = #application.sqlFalse#",
+			SELECT COUNT(*) AS PostCount FROM Post WHERE UserRef = :id AND Released = #application.sqlTrue# AND Remove = #application.sqlFalse# AND IsPage = #application.sqlFalse# #application.blog.shownLanguagesHql("Post")#",
 			{ id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 		card = {
 			ref: arguments.ref, kind: "user", id: id,

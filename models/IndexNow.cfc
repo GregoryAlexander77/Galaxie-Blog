@@ -115,7 +115,8 @@ private struct function liveState(required numeric postId) output="false" {
 	var live = false;
 	if (not q.recordCount or not len(q.PostAlias)) { return { live: false, url: "" }; }
 	live = isBoolean(q.Released) and q.Released and not (isBoolean(q.Remove) and q.Remove)
-		and (not isDate(q.DatePosted) or q.DatePosted lte application.blog.blogNow());
+		and (not isDate(q.DatePosted) or q.DatePosted lte application.blog.blogNow())
+		and not application.blog.postIsHidden(arguments.postId);
 	return { live: live, url: application.blog.makeLink(isPage = q.IsPage, postAlias = q.PostAlias, datePosted = q.DatePosted) };
 }
 
