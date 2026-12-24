@@ -404,7 +404,19 @@ $(document).ready(function () {
 		draw.line = function (id, labels, series, onClick) {
 			var o = kendoBase(id, labels, series, false);
 			series = offTop(series, kendoFit(o, labels, series, false));
-			if (onClick) { o.plotAreaClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), -1); } }; }
+			// A click on the plot gives the day; on a point or its line, also which line (2026-12-24, for the search engines).
+			var hitLine = null;
+			if (onClick) {
+				o.seriesClick = function (e) { hitLine = { at: Date.now(), category: e.category, s: series.map(function (x) { return x.name; }).indexOf(e.series.name) }; };
+				o.plotAreaClick = function (e) {
+					if (dragged()) { return; }
+					setTimeout(function () {
+						var s = hitLine && Date.now() - hitLine.at < 500 && hitLine.category === e.category ? hitLine.s : -1;
+						hitLine = null;
+						onClick(labels.indexOf(e.category), s);
+					}, 30);
+				};
+			}
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
 			o.pannable = { lock: "y", key: "shift" };
@@ -483,7 +495,11 @@ $(document).ready(function () {
 			o.onClick = function (evt, els, chart) {
 				if (dragged()) { return; }
 				var hit = chart.getElementsAtEventForMode(evt, mode, { intersect: mode === "nearest" }, false);
-				if (hit.length) { onClick(hit[0].index, mode === "nearest" ? hit[0].datasetIndex : -1); }
+				if (!hit.length) { return; }
+				if (mode === "nearest") { onClick(hit[0].index, hit[0].datasetIndex); return; }
+				// A line chart: the day, and which line when a point was hit (2026-12-24, for the search engines).
+				var on = chart.getElementsAtEventForMode(evt, "nearest", { intersect: true }, false).filter(function (h) { return h.index === hit[0].index; });
+				onClick(hit[0].index, on.length ? on[0].datasetIndex : -1);
 			};
 			o.onHover = function (evt, els) { evt.native.target.style.cursor = els.length ? "pointer" : "default"; };
 		};
@@ -670,6 +686,20 @@ $(document).ready(function () {
 			if (links[e.key]) { body.append('<div class="statsNote"><a href="javascript:createAdminInterfaceWindow(' + links[e.key] + ');">Open them in the admin</a></div>'); }
 		} else {
 			section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items);
+			// A search engine (or all of them): the pages people landed on, linked, and the search words where the address had them.
+			if (r.landing) {
+				var link = function (x) { return x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>" : esc(x.name); };
+				var plain = function (heading, items) {
+					if (!items.length) { return; }
+					var box = $("<div></div>").appendTo(body);
+					box.append('<h4 class="statsDrillHeading">' + esc(heading) + "</h4>");
+					rows($("<div></div>").appendTo(box), items, color("--s1"), heading === "Search words" ? function (x) { return esc(x.name); } : link, function (x) { return x.people; },
+						function (x) { return x.name + ": " + x.people + " people, " + x.visits + " visits"; });
+				};
+				plain("Pages they landed on", r.landing);
+				plain("Search words", r.words || []);
+				if (r.landingNote) { body.append('<div class="statsNote">' + esc(r.landingNote) + "</div>"); }
+			}
 		}
 	}
 
@@ -839,7 +869,7 @@ $(document).ready(function () {
 		var others = list.filter(function (e) { return named.indexOf(e.name) < 0; });
 		var otherTotal = others.reduce(function (s, e) { return s + e.people; }, 0);
 		var series = own.filter(function (o) { return total(o[0]) > 0; }).map(function (o) {
-			return { name: o[0] + " (" + num(total(o[0])) + ")", data: d.buckets.map(function (b) { return (b.engines || {})[o[0]] || 0; }), color: color(o[1]) };
+			return { name: o[0] + " (" + num(total(o[0])) + ")", engine: o[0], data: d.buckets.map(function (b) { return (b.engines || {})[o[0]] || 0; }), color: color(o[1]) };
 		});
 		if (otherTotal > 0) {
 			series.push({ name: "Other engines (" + num(otherTotal) + ")", data: d.buckets.map(function (b) {
@@ -853,7 +883,14 @@ $(document).ready(function () {
 			$("#statsEngineList").empty();
 			return;
 		}
-		draw.line("statsEngines", labels, series);
+		// A point: that engine's day, with the pages people landed on (2026-12-24, owner: "when I click on the search engines point, I
+		// would like to see the pages and potentially search query if possible"); elsewhere on a day, or Other engines: every engine that day.
+		draw.line("statsEngines", labels, series, function (i, s) {
+			var r = rangeOf(d, i);
+			if (!r) { return; }
+			if (s >= 0 && series[s] && series[s].engine) { drill(cardOf("statsEngines"), "engine", series[s].engine, r.from, r.to, r.label); }
+			else { drill(cardOf("statsEngines"), "type", "Search", r.from, r.to, r.label); }
+		});
 		var colorOf = function (name) { var o = own.filter(function (x) { return x[0] === name; })[0]; return color(o ? o[1] : "--sPrev"); };
 		rows("statsEngineList", list, color("--s1"),
 			function (e) { return '<span class="statsDot" style="background:' + colorOf(e.name) + '"></span>' + esc(e.name); },
