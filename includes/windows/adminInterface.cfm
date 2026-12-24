@@ -1317,8 +1317,8 @@ and only when releaseUpdater=yes is in config/galaxie.ini.cfm. See models/servic
 <cfcase value=141>
 	<cfinclude template="../../admin/adminInterface/releaseApproval.cfm">
 </cfcase>
-<!--- 151 Sites (2026-12-22, multi-site management step 5): every Galaxie site on one screen. Administrators, and only with sitesPage=yes in
-config/galaxie.ini.cfm. See models/services/SitesWatch.cfc. --->
+<!--- 151 Sites (2026-12-22, multi-site management step 5): every Galaxie site on one screen. Administrators; the window switches it on
+(sitesPage in config/galaxie.ini.cfm). See models/services/SitesWatch.cfc. --->
 <cfcase value=151>
 	<cfinclude template="../../admin/adminInterface/sites.cfm">
 </cfcase>

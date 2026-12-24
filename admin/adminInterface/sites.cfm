@@ -2,8 +2,8 @@
 Galaxie site on the list, on any server, with what its last check found: up and the home page's time, the build and database
 version, errors in the last 24 hours and the newest one, and memory. Sites that are down, slow, behind the newest promoted build
 or can't be read are at the top. The check runs every 5 minutes (api/sitesWatch.cfm) and the blog's email address gets one message
-when a site goes down and one when it comes back. Administrators only, and only with sitesPage=yes in config/galaxie.ini.cfm.
-See models/services/SitesWatch.cfc and api/Sites.cfc. --->
+when a site goes down and one when it comes back. Administrators only. Off until an Administrator switches it on here (2026-12-24),
+which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the first steps. See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 <cfsilent>
 <cfset swObj = createObject("component", application.modelsComponentPath & ".services.SitesWatch").init()>
 <cfset swOn = swObj.enabled()>
@@ -27,6 +27,10 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	#sw .swForm input[type=text] { width: 100%; max-width: 34em; }
 	#sw .swResult { display: none; }
 	#sw h4 { margin: 18px 0 6px; }
+	#sw .swSteps li { margin: 0 0 12px; max-width: 48em; }
+	#sw .swSteps .k-button { margin: 6px 8px 0 0; }
+	#sw .swLink { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+	#sw .swOffLine { margin-top: 24px; }
 	#sw .swError { max-width: 28em; overflow-wrap: anywhere; }
 	/* A narrow window (700 pixels, 2026-12-22): the table scrolls sideways instead of squeezing Health, and the buttons stack. */
 	#sw .swTable, #sw .swScroll { overflow-x: auto; }
@@ -39,9 +43,12 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 <cfif not swMay>
 	<blockquote class="k-notification-info"><p>The Sites window is for Administrators.</p></blockquote>
 <cfelseif not swOn>
-	<blockquote class="k-notification-info"><p>The Sites window shows every Galaxie site you look after, on any server, on one screen. It's switched off. To use it on this blog, add <code>sitesPage=yes</code> under <code>[default]</code> in config/galaxie.ini.cfm.</p></blockquote>
+	<blockquote class="swSwitchResult" style="display: none"><p></p></blockquote>
+	<p><label><input type="checkbox" class="swOnBox"> <b>Look after several Galaxie sites from this blog</b></label></p>
+	<p class="swDim">Adds a status page for all your Galaxie sites, on any server, checked every 5 minutes, with an email when one goes down. Nothing changes on the other sites.</p>
+	<p class="swButtons"><button type="button" class="k-button k-primary swOnSave">Save</button></p>
 <cfelse>
-	<p class="swButtons">
+	<p class="swButtons swTop">
 		<button type="button" class="k-button k-primary swCheck"><i class="fontAwesomeIcon fas fa-sync"></i> Check now</button>
 		<button type="button" class="k-button swAdd"><i class="fontAwesomeIcon fas fa-plus"></i> Add a site</button>
 		<span class="swDim swLastRun"></span>
@@ -50,12 +57,12 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 
 	<div class="swForm">
 		<input type="hidden" class="swId" value="">
-		<label>Name<br><input type="text" class="k-textbox swName" maxlength="60" placeholder="savewoodcreek"></label>
+		<label>Name<br><input type="text" class="k-textbox swName" maxlength="60" placeholder="savewoodcreek"><br><span class="swDim">A short name: letters, digits, dots, dashes and underscores.</span></label>
 		<label>The blog's address<br><input type="text" class="k-textbox swUrl" maxlength="300" placeholder="https://www.savewoodcreek.org/blog"></label>
-		<label>Front page to time, if it isn't the blog's (a site around the blog)<br><input type="text" class="k-textbox swHome" maxlength="300" placeholder="https://www.savewoodcreek.org/"></label>
-		<label>Server<br><input type="text" class="k-textbox swServer" maxlength="60" placeholder="GA"></label>
+		<label>Front page <span class="swDim">(only when the blog is part of a bigger site: the address of that site's front page, which is then the page that's checked)</span><br><input type="text" class="k-textbox swHome" maxlength="300" placeholder="https://www.savewoodcreek.org/"></label>
+		<label>Server <span class="swDim">(any name you like for the server it's on, the same for every site there)</span><br><input type="text" class="k-textbox swServer" maxlength="60" placeholder="GA"></label>
 		<div class="swField"><label for="swChannel">Channel</label><select id="swChannel" class="swChannel" style="width: 100%; max-width: 34em;"><option value="early">early: takes a build first</option><option value="live" selected>live: takes promoted builds</option><option value="hold">hold: not updated for now</option></select></div>
-		<label>Sites token <span class="swDim swTokenNote">(made on that site: Integrations, a new API token with Site status only)</span><br><input type="text" class="k-textbox swToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
+		<label>Sites token <span class="swDim swTokenNote">(optional: shows its build, errors and memory. Make it on that site: Admin, Integrations, a new API token with only Site status)</span><br><input type="text" class="k-textbox swToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
 		<p class="swButtons">
 			<button type="button" class="k-button k-primary swSave">Save</button>
 			<button type="button" class="k-button swCancel">Cancel</button>
@@ -65,31 +72,58 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	<div class="swTable"><p class="swDim">Loading...</p></div>
 
 	<h4>Memory by server</h4>
-	<p class="swDim">The sites on a server share one Java heap, so the server's figure is exact. A site's own figure is what the heap grew by while it started, an estimate.</p>
+	<p class="swDim">The sites on a server share its ColdFusion or Lucee memory, so the server's figure is exact. A site's own figure is an estimate: how much the memory grew while that site started.</p>
 	<div class="swServers"></div>
 
 	<h4>Servers and remote jobs</h4>
-	<p class="swDim">A server with an agent (<code>galaxie-release agent</code>, every minute) fetches jobs from here: check a site, apply a build, or roll back. Each server decides what a job may do for each site (<code>remote = off</code>, <code>check</code> or <code>apply</code> in its sites.conf) and applies only a build signed with your key. Applying and rolling back ask you to confirm it's you.</p>
-	<p><label>Build for Check a build and Apply a build <input type="text" class="k-textbox swJobTag" maxlength="60" placeholder="build-20261222c" style="width: 14em"></label></p>
+	<p class="swDim"><b>Optional.</b> Check, update or roll back your sites from here, instead of signing in to each server. The status page above works without it.</p>
+	<p class="swDim">Each server runs a small program, its agent, that asks this blog every minute whether there's a job for it. Nothing happens until you allow it on that server, site by site, in its list of sites (the file <code>sites.conf</code>: <code>remote = check</code> lets a job only check a build, <code>remote = apply</code> also lets it update and roll back). A server applies only builds you've signed, and updating or rolling back asks you to confirm it's you. How to set it up: tools/release/README.md, Remote jobs.</p>
+	<p><label>The build to check or apply <input type="text" class="k-textbox swJobTag" maxlength="60" placeholder="build-20261222c" style="width: 14em"></label></p>
 	<div class="swAgents"><p class="swDim">Loading...</p></div>
 	<p class="swButtons"><input type="text" class="k-textbox swAgentName" maxlength="40" placeholder="GA" style="width: 10em">
-		<button type="button" class="k-button swAgentAdd"><i class="fontAwesomeIcon fas fa-plus"></i> Add a server's agent</button></p>
-	<div class="swAgentToken" style="display:none"><blockquote class="k-notification-warning"><p><b>Copy this token now</b>, it isn't shown again. On that server (tools/release/README.md, Remote jobs):</p><pre class="swTokenText" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre></blockquote></div>
+		<button type="button" class="k-button swAgentAdd"><i class="fontAwesomeIcon fas fa-plus"></i> Add a server</button></p>
+	<div class="swAgentToken" style="display:none"><blockquote class="k-notification-warning"><p><b>Copy this token now</b>, it isn't shown again. It's the password that server's agent uses to ask this blog for jobs. Put it on that server like this (more in tools/release/README.md, Remote jobs):</p><pre class="swTokenText" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre></blockquote></div>
 	<div class="swFresh" style="display:none">
-		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> Applying a build or rolling back on a server needs a fresh second step.</p>
+		<blockquote class="k-notification-warning"><p><b>Confirm it's you.</b> Applying a build or rolling back needs a new code from your authenticator app, or your passkey, each time.</p>
 		<p class="swNoStep" style="display:none"><b>You have no second step yet.</b> Set up an authenticator app or a passkey for your account first (your profile, Two-step sign-in), then try again.</p>
 		<p><label>Code from your authenticator app<br><input type="text" class="k-textbox swCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="width: 10em"></label></p>
 		<p class="swButtons"><button type="button" class="k-button swCodeButton">Confirm with the code</button><button type="button" class="k-button swKeyButton"><i class="fontAwesomeIcon fas fa-fingerprint"></i> Use a passkey</button><button type="button" class="k-button swFreshCancel">Cancel</button></p></blockquote>
 	</div>
 	<h4>Jobs</h4>
+	<p class="swDim">What you've asked the servers to do, newest first, with what each one answered.</p>
 	<div class="swJobs"></div>
 
 	<h4>Promoted builds</h4>
-	<p class="swDim">The list of builds that live sites may take (releases.txt). With it, a site behind the newest promoted build shows at the top.</p>
+	<p class="swDim"><b>Optional.</b> A promoted build is one that's ready for live sites. Give the address of the list of them (releases.txt), and a site that's behind the newest one is shown at the top.</p>
 	<p><input type="text" class="k-textbox swReleases" style="width: 100%; max-width: 34em" maxlength="300" placeholder="https://updates.galaxieblog.org/releases.txt">
 		<button type="button" class="k-button swReleasesSave" style="margin-left: 6px">Save</button></p>
+
+	<p class="swOffLine"><button type="button" class="swLink swOff">Switch off</button></p>
+	<blockquote class="k-notification-warning swOffAsk" style="display: none"><p><b>Switch off the Sites window?</b> The 5-minute check and its emails stop, and servers get no jobs from here. Your list is kept, and the other sites aren't changed.</p>
+		<p class="swButtons"><button type="button" class="k-button swOffYes">Switch off</button><button type="button" class="k-button swOffNo">Cancel</button></p></blockquote>
+	<blockquote class="swSwitchResult" style="display: none"><p></p></blockquote>
 </cfif>
 </div>
+<cfif swMay>
+<script>
+	// On and off (2026-12-24): saved in config/galaxie.ini.cfm by api/Sites.cfc setEnabled, and then the window loads again.
+	(function () {
+		var root = $("##sw");
+		function said(text) { root.find(".swSwitchResult").attr("class", "swSwitchResult k-notification-error").show().find("p").text(text); }
+		function save(on) {
+			var buttons = root.find(".swOnSave, .swOffYes").prop("disabled", true);
+			$.ajax({ type: "post", url: "#application.baseUrl#/api/Sites.cfc?method=setEnabled", dataType: "json", data: { csrfToken: "#csrfToken#", on: on ? "yes" : "no" } }).then(function (r) {
+				buttons.prop("disabled", false);
+				if (r && r.success) { $("##sitesWindow").data("kendoWindow").refresh(); } else { said((r && r.message) || "That didn't work."); }
+			}, function () { buttons.prop("disabled", false); said("The server could not be reached."); });
+		}
+		root.find(".swOnSave").on("click", function () { save(root.find(".swOnBox").prop("checked")); });
+		root.find(".swOff").on("click", function () { root.find(".swOffAsk").show()[0].scrollIntoView({ block: "nearest" }); root.find(".swOffNo").trigger("focus"); });
+		root.find(".swOffNo").on("click", function () { root.find(".swOffAsk").hide(); root.find(".swOff").trigger("focus"); });
+		root.find(".swOffYes").on("click", function () { save(false); });
+	})();
+</script>
+</cfif>
 <cfif swMay and swOn>
 <script>
 	(function () {
@@ -119,8 +153,13 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 			root.find(".swLastRun").text((state.lastRun ? "Last checked " + when(state.lastRun) + "." : "Not checked yet.") + (state.taskOk ? " Checked every 5 minutes." : " The 5-minute check couldn't be scheduled on this server (see the error log), so only Check now runs it."))
 				.toggleClass("swWarn", !state.taskOk);
 			root.find(".swReleases").val(state.releasesUrl || "");
+			root.find(".swTop").toggle(sites.length > 0);
 			if (!sites.length) {
-				root.find(".swTable").html('<blockquote class="k-notification-info"><p>No sites yet. Add each Galaxie site you look after, this one too. For the build, errors and memory, make a sites token on each site (Integrations, a new API token with only Site status) and paste it here. Without a token only the home page is checked.</p></blockquote>');
+				root.find(".swTable").html('<h4>First steps</h4><ol class="swSteps">'
+					+ '<li><b>Add this blog.</b><br><button type="button" class="k-button k-primary swAddThis">Add this blog</button></li>'
+					+ '<li><b>Add your other Galaxie sites:</b> their address, and the server they\'re on (any name you like, e.g. GA).<br><button type="button" class="k-button swAdd">Add a site</button></li>'
+					+ '<li><b>Optional:</b> for a site\'s build, errors and memory, make a "sites token" on that site (Admin, Integrations, a new API token with only Site status) and paste it into the site\'s row here (Edit). Without one, only its home page is checked.</li>'
+					+ '<li><b>Optional:</b> to check, update or roll back sites from here, set up each server\'s agent (Servers and remote jobs, below). It stays off until that server allows it, and applies only builds you\'ve signed.</li></ol>');
 			} else {
 				html = '<table class="swSites"><tr><th>Site</th><th>Health</th><th>Build</th><th>Errors, 24 hours</th><th>Memory</th><th></th></tr>';
 				for (i = 0; i < sites.length; i++) {
@@ -145,10 +184,14 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		function form(s) {
 			root.find(".swId").val(s ? s.id : ""); root.find(".swName").val(s ? s.name : ""); root.find(".swUrl").val(s ? s.url : ""); root.find(".swHome").val(s ? s.home : "");
 			root.find(".swServer").val(s ? s.server : ""); channel.value(s ? s.channel : "live"); root.find(".swToken").val("");
-			root.find(".swTokenNote").text(s && s.hasToken ? "(a token is kept: leave this empty to keep it)" : "(made on that site: Integrations, a new API token with Site status only)");
+			root.find(".swTokenNote").text(s && s.hasToken ? "(a token is kept: leave this empty to keep it)" : "(optional: shows its build, errors and memory. Make it on that site: Admin, Integrations, a new API token with only Site status)");
 			root.find(".swForm").show(); root.find(".swName").trigger("focus");
 		}
-		root.find(".swAdd").on("click", function () { form(null); });
+		root.on("click", ".swAdd", function () { form(null); });
+		root.on("click", ".swAddThis", function () {
+			busy("Adding this blog...");
+			post("addThisBlog").then(function (r) { idle(); show(r.message, r.success); load(); }, failed);
+		});
 		root.find(".swCancel").on("click", function () { root.find(".swForm").hide(); });
 		root.on("click", ".swEdit", function () { form(sites[+$(this).attr("data-i")]); });
 		root.on("click", ".swRemove", function () {
@@ -183,7 +226,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		function renderAgents(r) {
 			var html = "", i, j, a, st, jb;
 			agents = r.agents || [];
-			if (!agents.length) { html = '<p class="swDim">No agents yet.</p>'; }
+			if (!agents.length) { html = '<p class="swDim">No servers yet. Give one a name below to get the token its agent needs.</p>'; }
 			for (i = 0; i < agents.length; i++) {
 				a = agents[i];
 				html += '<div style="margin: 0 0 12px"><b>' + esc(a.server) + '</b> <span class="' + (a.late ? 'swWarn' : 'swDim') + '">' + (a.lastSeen ? 'last heard from ' + esc(when(a.lastSeen)) + (a.late ? ': more than 5 minutes ago' : '') : 'not heard from yet') + '</span>'
@@ -192,7 +235,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 					html += '<div class="swScroll"><table class="swSites"><tr><th>Site</th><th>Release</th><th>Channel</th><th>Remote jobs</th><th></th></tr>';
 					for (j = 0; j < a.sites.length; j++) {
 						st = a.sites[j];
-						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim swUrl">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + esc(st.remote) + '</td><td class="swActions">'
+						html += '<tr><td>' + esc(st.name) + '<br><span class="swDim swUrl">' + esc(st.url) + '</span></td><td>' + esc(st.release) + '</td><td>' + esc(st.channel) + '</td><td>' + (st.remote === "apply" ? "check, apply and roll back" : (st.remote === "check" ? "check only" : "off")) + '</td><td class="swActions">'
 							+ (st.remote !== "off" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="check">Check a build</button>' : '<span class="swDim">off on that server</span>')
 							+ (st.remote === "apply" ? '<button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="apply">Apply a build</button><button type="button" class="k-button swJob" data-i="' + i + '" data-site="' + esc(st.name) + '" data-action="rollback">Roll back</button>' : '')
 							+ '</td></tr>';

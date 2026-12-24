@@ -135,7 +135,9 @@ without approval, "by sites apply, after the post-checks failed") and the run st
 ### Every site on one screen: the Sites window
 
 One blog, usually galaxieblog.org, can watch every Galaxie site you look after, on any server: Admin, Tools, **Sites**
-(Administrators only). It's off until `sitesPage=yes` is under `[default]` in that blog's `config/galaxie.ini.cfm`.
+(Administrators only). It's off until you tick **Look after several Galaxie sites from this blog** there and save, which
+writes `sitesPage=yes` under `[default]` in that blog's `config/galaxie.ini.cfm`. Switch off, at the bottom of the window,
+stops the checks and keeps the list. **Add this blog** puts the blog itself on the list with one click.
 
 Add each site with its address, its server and its channel. For more than up or down, make a sites token on that site
 (Integrations, a new API token with only Site status) and paste it in: the window then shows its build, Galaxie and database
