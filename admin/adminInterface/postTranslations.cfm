@@ -29,6 +29,15 @@ translation sends no email to subscribers. Needs getPost, thisContentClass, smal
 		arrayAppend(ptChips, ptChip);
 	}
 	ptAnyHidden = ptTranslations.hasHidden();
+	// Versions in a language that was removed from the Languages window: readers don't see them, and here they can be opened (and deleted).
+	ptAnyRemoved = false;
+	for (ptSibling in ptSiblings) {
+		if (not ptSibling.isMain and structIsEmpty(ptTranslations.findLanguage(ptSibling.language, false))) {
+			ptAnyRemoved = true;
+			arrayAppend(ptChips, { code: ptSibling.language, name: ptSibling.language & " (not in your languages)", hidden: false, postId: ptSibling.postId,
+				state: ptSibling.removed ? "removed" : (ptSibling.released ? "released" : "draft"), own: ptSibling.postId eq ptPostId });
+		}
+	}
 	ptStateText = { released: "released", draft: "draft", removed: "removed", missing: "not translated" };
 </cfscript>
 <cfsavecontent variable="ptChipsHtml"><cfoutput>
@@ -43,7 +52,7 @@ translation sends no email to subscribers. Needs getPost, thisContentClass, smal
 		</cfif>
 	</cfloop>
 	</span>
-	<div id="postTranslationsStatus" class="k-form-hint" style="margin-top: 4px;">Each language is a post of its own, with its own address, title and text. A new one starts unreleased with this post's text to translate. Releasing a translation sends no email to subscribers.<cfif ptAnyHidden> Readers don't see a hidden language, even its released posts, until you check Shown in the Languages window.</cfif></div>
+	<div id="postTranslationsStatus" class="k-form-hint" style="margin-top: 4px;">Each language is a post of its own, with its own address, title and text. A new one starts unreleased with this post's text to translate. Releasing a translation sends no email to subscribers.<cfif ptAnyHidden and arrayLen(ptLanguages) gt arrayLen(ptTranslations.getLanguages())> Readers don't see a hidden language, even its released posts, until you check Shown in the Languages window.</cfif><cfif ptAnyRemoved> A version in a language that isn't in your languages stays out of sight until you add that language again in the Languages window.</cfif></div>
 </cfoutput></cfsavecontent>
 <cfif smallScreen>
 	<tr valign="middle">
