@@ -33,6 +33,8 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		refreshKind();
 		$("#productTrackStock").on("change", function() { $("#productStock").prop("disabled", !this.checked); }).trigger("change");
 
+		$("#productMemberGroup, #productMemberGroupUntil").kendoDropDownList();
+
 		<!--- Uploads: the picture (any time) and a download's file (once the product is saved). --->
 		function upload(method, file, extra, status, done) {
 			if (!file) { return; }
@@ -192,11 +194,11 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 	<tr>
 		<td class="#blockClass#" align="right"><label for="productMemberGroup">Member group:</label></td>
 		<td class="#blockClass#">
-			<select id="productMemberGroup" style="width: 260px;">
+			<select id="productMemberGroup" style="width: 260px; max-width: 100%;">
 				<option value="0">None</option>
 				<cfloop array="#productGroups#" index="productGroup"><option value="#productGroup.groupId#"<cfif productGroup.groupId eq productGroupAccess.groupId> selected</cfif>>#encodeForHtml(productGroup.name)#</option></cfloop>
 			</select>
-			<select id="productMemberGroupUntil" style="width: 220px;">
+			<select id="productMemberGroupUntil" style="width: 220px; max-width: 100%;">
 				<option value="always"<cfif productGroupAccess.until neq "days:30" and productGroupAccess.until neq "days:90" and productGroupAccess.until neq "days:365"> selected</cfif>>No end</option>
 				<cfloop list="30,90,365" index="productDays"><option value="days:#productDays#"<cfif productGroupAccess.until eq "days:" & productDays> selected</cfif>>#productDays# days after buying</option></cfloop>
 			</select>

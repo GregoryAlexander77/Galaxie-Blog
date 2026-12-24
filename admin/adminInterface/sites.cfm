@@ -22,7 +22,9 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 	#sw .k-button i.fontAwesomeIcon { margin-right: 6px; }
 	#sw .swForm { display: none; margin: 6px 0 14px; padding: 10px 14px; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; }
 	#sw .swForm label { display: block; margin: 0 0 8px; }
-	#sw .swForm input[type=text], #sw .swForm select { width: 100%; max-width: 34em; }
+	#sw .swForm .swField { margin: 0 0 8px; }
+	#sw .swForm .swField label { margin: 0; }
+	#sw .swForm input[type=text] { width: 100%; max-width: 34em; }
 	#sw .swResult { display: none; }
 	#sw h4 { margin: 18px 0 6px; }
 	#sw .swError { max-width: 28em; overflow-wrap: anywhere; }
@@ -52,7 +54,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		<label>The blog's address<br><input type="text" class="k-textbox swUrl" maxlength="300" placeholder="https://www.savewoodcreek.org/blog"></label>
 		<label>Front page to time, if it isn't the blog's (a site around the blog)<br><input type="text" class="k-textbox swHome" maxlength="300" placeholder="https://www.savewoodcreek.org/"></label>
 		<label>Server<br><input type="text" class="k-textbox swServer" maxlength="60" placeholder="GA"></label>
-		<label>Channel<br><select class="swChannel"><option value="early">early: takes a build first</option><option value="live" selected>live: takes promoted builds</option><option value="hold">hold: not updated for now</option></select></label>
+		<div class="swField"><label for="swChannel">Channel</label><select id="swChannel" class="swChannel" style="width: 100%; max-width: 34em;"><option value="early">early: takes a build first</option><option value="live" selected>live: takes promoted builds</option><option value="hold">hold: not updated for now</option></select></div>
 		<label>Sites token <span class="swDim swTokenNote">(made on that site: Integrations, a new API token with Site status only)</span><br><input type="text" class="k-textbox swToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
 		<p class="swButtons">
 			<button type="button" class="k-button k-primary swSave">Save</button>
@@ -92,6 +94,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 <script>
 	(function () {
 		var root = $("##sw"), API = "#application.baseUrl#/api/Sites.cfc?method=", CSRF = "#csrfToken#", sites = [];
+		var channel = root.find(".swChannel").kendoDropDownList().data("kendoDropDownList");
 		function esc(v) { return $("<div>").text(v === undefined || v === null ? "" : String(v)).html(); }
 		function when(v) { return v ? String(v).replace("T", " ").replace("Z", " UTC") : ""; }
 		function show(text, good) { root.find(".swResult").attr("class", "swResult " + (good ? "k-notification-success" : "k-notification-error")).show().find("p").text(text); }
@@ -141,7 +144,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		function load() { return post("getState").then(function (r) { if (r && r.success) { render(r); } else { show((r && r.message) || "That didn't work.", false); } }, failed); }
 		function form(s) {
 			root.find(".swId").val(s ? s.id : ""); root.find(".swName").val(s ? s.name : ""); root.find(".swUrl").val(s ? s.url : ""); root.find(".swHome").val(s ? s.home : "");
-			root.find(".swServer").val(s ? s.server : ""); root.find(".swChannel").val(s ? s.channel : "live"); root.find(".swToken").val("");
+			root.find(".swServer").val(s ? s.server : ""); channel.value(s ? s.channel : "live"); root.find(".swToken").val("");
 			root.find(".swTokenNote").text(s && s.hasToken ? "(a token is kept: leave this empty to keep it)" : "(made on that site: Integrations, a new API token with Site status only)");
 			root.find(".swForm").show(); root.find(".swName").trigger("focus");
 		}
@@ -161,7 +164,7 @@ See models/services/SitesWatch.cfc and api/Sites.cfc. --->
 		root.find(".swSave").on("click", function () {
 			busy("Saving...");
 			post("saveSite", { id: root.find(".swId").val(), name: root.find(".swName").val(), url: root.find(".swUrl").val(), home: root.find(".swHome").val(),
-				server: root.find(".swServer").val(), channel: root.find(".swChannel").val(), token: root.find(".swToken").val() }).then(function (r) {
+				server: root.find(".swServer").val(), channel: channel.value(), token: root.find(".swToken").val() }).then(function (r) {
 				idle(); show(r.message, r.success); if (r.success) { root.find(".swForm").hide(); root.find(".swToken").val(""); load(); }
 			}, failed);
 		});

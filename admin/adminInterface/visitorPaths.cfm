@@ -47,8 +47,8 @@ See models/services/VisitorPaths.cfc and api/VisitorPaths.cfc. --->
 			<input type="radio" name="pathsWhole" id="pathsThis" value="0" class="k-radio" checked> <label for="pathsThis">This visitor</label>
 			<input type="radio" name="pathsWhole" id="pathsAll" value="1" class="k-radio"> <label for="pathsAll">Everyone on this IP</label>
 		</span>
-		<label for="pathsDays">Last</label>
-		<select id="pathsDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">12 months</option><option value="3660">Everything in the log</option></select>
+		<label for="pathsDays">Show</label>
+		<select id="pathsDays" style="width: 190px;"><option value="7">The last 7 days</option><option value="30">The last 30 days</option><option value="90" selected>The last 90 days</option><option value="365">The last 12 months</option><option value="3660">Everything in the log</option></select>
 		<input type="checkbox" id="pathsShowIp" class="k-checkbox"> <label for="pathsShowIp">Show full addresses</label>
 	</div>
 	<div class="pathsNote" id="pathsStatus"></div>
@@ -63,6 +63,8 @@ $(document).ready(function () {
 	var cfg = <cfoutput>#serializeJson(pathsConfig)#</cfoutput>;
 	var root = $("#pathsRoot");
 	var lastIp = "";
+	<!--- Kendo passes a pick on as the select's own change event, which the handler below listens for. --->
+	$("#pathsDays").kendoDropDownList();
 	function esc(value) { return $("<div></div>").text(value === null || value === undefined ? "" : String(value)).html(); }
 	function stay(seconds) {
 		if (seconds === "" || seconds === null || seconds === undefined) { return ""; }

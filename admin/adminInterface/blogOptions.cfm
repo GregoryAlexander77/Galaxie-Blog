@@ -349,6 +349,7 @@
 			});
 			<!--- Payments: a searchable currency list (2026-10-14). --->
 			$("#paymentCurrency").kendoDropDownList({ filter: "contains" });
+			$("#visitorPathsMaskDays").kendoDropDownList();
 
 		});//..document.ready
 	</script>
@@ -924,6 +925,12 @@
 			<td class="#blockClass#"><input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="#encodeForHtmlAttribute(googleAnalyticsString)#" class="k-textbox" style="width: 50%" /></td>
 		  </tr>
 		</cfif>
+		  <!--- Why it can stay empty (2026-12-23, owner): Galaxie has its own Statistics (window 138). --->
+		  <tr>
+			<td colspan="2" class="#blockClass#" style="padding: 8px 12px;">
+				<div class="k-form-hint">This is optional. Galaxie has its own Statistics, so you can leave it empty. Google also uses the data it collects from your readers for its own purposes, and its script adds weight to every page. <a href="https://galaxieblog.org/statistics-and-visitor-paths##google-analytics" target="_blank" rel="noopener">Why you don't need Google Analytics</a></div>
+			</td>
+		  </tr>
 		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
 		  box was on the form, so an unchecked box (which browsers don't send) switches the banner off. --->
 		  <tr>
@@ -2021,8 +2028,8 @@
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td class="#blockClass#" align="right"><label for="visitorPathsMaskDays">Mask IP addresses after:</label></td>
-			<td class="#blockClass#"><select id="visitorPathsMaskDays" name="visitorPathsMaskDays"><cfloop list="0,7,30,90,180,365" index="maskChoice"><option value="#maskChoice#"<cfif visitorPathSettings.maskDays eq maskChoice> selected</cfif>>#maskChoice eq 0 ? "Never" : maskChoice & " days"#</option></cfloop></select><span class="k-form-hint"> without a visit</span></td>
+			<td class="#blockClass#" align="right"><label for="visitorPathsMaskDays">Mask IP addresses:</label></td>
+			<td class="#blockClass#"><select id="visitorPathsMaskDays" name="visitorPathsMaskDays" style="width: 300px; max-width: 95%;"><cfloop list="0,7,30,90,180,365" index="maskChoice"><option value="#maskChoice#"<cfif visitorPathSettings.maskDays eq maskChoice> selected</cfif>>#maskChoice eq 0 ? "Never" : "After " & maskChoice & " days without a visit"#</option></cfloop></select></td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
