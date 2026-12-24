@@ -119,8 +119,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 	// ************************************************************************************************
 
 	remote function getWording(required any csrfToken = "", string language = "") returnformat="json" output="false"
-			hint="The phrases of a language with Galaxie's wording and the owner's. Returns { success, errorMessage, language, rows }." {
-		var response = { "success": false, "errorMessage": "", "language": "", "rows": [] };
+			hint="The phrases of a language with Galaxie's wording and the owner's. Returns { success, errorMessage, language, rows, places }." {
+		var response = { "success": false, "errorMessage": "", "language": "", "rows": [], "places": {} };
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -129,6 +129,12 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		try {
 			response[ "language" ] = application.blog.getWording().storeCode(len(arguments.language) ? arguments.language : application.blog.getMainLanguage());
 			response[ "rows" ] = application.blog.getWording().getRows(response.language);
+			// Only links: without them the wording still loads.
+			try {
+				response[ "places" ] = application.blog.getWording().getPlaces(response.language);
+			} catch (any placesError) {
+				cflog(file="galaxieBlogErrors", type="warning", text=(request.galaxieLogSite ?: "") & "The Wording editor's See it links: #placesError.message#");
+			}
 			response[ "success" ] = true;
 		} catch (any cfcatch) {
 			response[ "errorMessage" ] = cfcatch.message;
