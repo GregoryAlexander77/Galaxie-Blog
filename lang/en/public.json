@@ -206,6 +206,7 @@
 	"members.signInUnavailable": "Signing in isn't available on this site right now.",
 	"cards.by": "by",
 	"media.mapPreview": "Map preview",
+	"media.mapNeedsKey": "This map needs an Azure Maps key. The site's owner can add one in Blog Options, under Azure Maps Library.",
 	"subscribe.requestReceived": "We have received your request. Please keep an eye on your email; we will send you a link to confirm your subscription.",
 	"subscribe.already": "You're already subscribed.",
 	"subscribe.checkEmail": "Please check your email address.",

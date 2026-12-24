@@ -1,6 +1,5 @@
 	<!---<cfdump var="#URL#">--->
 	<cfscript>
-		azureMapsKey = application.azureMapsApiKey;
 		// Get the accent color of the selected theme. We will use this to color the map to match the theme.
 		accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:'default',setting:'accentColor');
 		// Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database.
@@ -40,17 +39,11 @@
 	<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 	<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
 	<script src="<cfoutput>#application.azureMapsControllerUrl#</cfoutput>"></script>
-	<!-- Add a reference to the Azure Maps Rest Helper JavaScript file. This script contains the processRequest function that is used to create the map route -->
-	<script src="https://samples.azuremaps.com/lib/azure-maps/azure-maps-helper.min.js"></script>
+	<!-- The blog asks Azure Maps, so its key isn't in the page. -->
+	<cfoutput>#application.blog.mapRequests.scriptTag()#</cfoutput>
 	
 	<script>	
 	$(document).ready(function(){
-		
-		<!--- This is used to populate the autosuggest as well as render the map when the first input is used. Fuzzy searches include POI and addresses. --->
-		var fuzzyGeoServiceUrl = "<cfoutput>#application.azureMapsFuzzySearchUrl#</cfoutput>"; 
-		
-		<!--- URL for the Azure Maps Route API. Used when two or more locations are selected to render the route. --->
-        var routeGeoServiceUrl = '<cfoutput>#application.azureMapsDirectionsApiUrl#</cfoutput>/&language=en-US&query={query}&routeRepresentation=polyline&travelMode=car&view=Auto';
 		
 		<!--- create DropDownList from select HTML element --->
         $("#countrySelector").kendoMultiSelect({
@@ -67,32 +60,15 @@
 				transport: {
 					read: function(options) {
 
-						<!--- Perform a custom the AJAX request to the Azure Maps API --->
-						$.ajax({
-							url: fuzzyGeoServiceUrl, // the URL of the API endpoint.
-							type: "get",// Azure maps require the get method and posts will fail with a 505 eror
-							data: {
-								<!--- Pass the key. The dash will cause an error if the arg is not enclosed in a string --->
-								'subscription-key': <cfoutput>'#azureMapsKey#'</cfoutput>,
-								 <!--- Pass the value typed in to the form for the query parameter --->
-								query: function(){
-									return $("#location" + locationIndex).data("kendoAutoComplete").value();
-								},//..query
-								<!--- Pass the selected country --->
-								countrySet: function(){
-									return $("#countrySelector").data("kendoMultiSelect").value();
-								}
-							},//..data
-							dataType: "json", // Use json if the template is on the current server. If not, use jsonp for cross domain reads.
-							success: function(result) {
-								<!--- If the request is successful, call the options.success callback --->
-								options.success( parseResponse(result) );
-							},
-							error: function(error) {
-								<!--- If the request fails, call the options.error callback --->
-								options.error(error);
-							}
-						});//ajax
+						<!--- Look the place up. A fuzzy search finds points of interest and addresses. --->
+						galaxieMaps.find({
+							query: $("#location" + locationIndex).data("kendoAutoComplete").value(),
+							countrySet: $("#countrySelector").data("kendoMultiSelect").value().join(",")
+						}).then(function(result) {
+							options.success( parseResponse(result) );
+						}).catch(function(error) {
+							options.error(error);
+						});
 
 					},//read
 					schema: {
@@ -191,10 +167,10 @@
 			<!--- Render the static map once the first location is filled out, or render the map route when multiple locations are selected. --->
 			if (locationIndex == 1){
 				<!--- Render the static map. This function does not need the locationIndex as it only uses the first index to render the static map --->
-				getStaticMap<cfoutput>#mapId#</cfoutput>();
+				galaxieMaps.ready(getStaticMap<cfoutput>#mapId#</cfoutput>);
 			} else {
 				setTimeout(function() {
-					renderMapRoute(locationIndex);
+					galaxieMaps.ready(function() { renderMapRoute(locationIndex); });
 				}, 250);
 			}
 		}//..function saveSelection(e,locationIndex){
@@ -247,13 +223,7 @@
 		var btmRightPointLon = $("#selectedBtmRightPointLon").val();
 		
 		<!--- Initialize a map instance. --->
-		map = new atlas.Map('myMap', {
-			view: 'Auto',
-			authOptions: {
-				 authType: 'subscriptionKey',
-				 subscriptionKey: '<cfoutput>#azureMapsKey#</cfoutput>'
-			 }
-		});
+		map = new atlas.Map('myMap', galaxieMaps.options());
 
 		<!--- Wait until the map resources are ready. --->
 		map.events.add('ready', function () {
@@ -310,9 +280,6 @@
 		
 	function renderMapRoute(locationIndex) {
 
-		<!--- URL for the Azure Maps Route API. --->
-		var routeUrl = '<cfoutput>#application.azureMapsDirectionsApiUrl#</cfoutput>/&query={query}&routeRepresentation=polyline&travelMode={travelMode}&view=Auto';
-		
 		<!--- Get the travel mode (car, bus, etc.) --->
 		var travelMode = $("#travelMode").val();
 		
@@ -334,17 +301,11 @@
 		geoCoordinatePositionArray = [geoCoordinates1, geoCoordinates2];
 		
 		<!--- Initialize a map instance. --->
-		map = new atlas.Map('myMap', {
+		map = new atlas.Map('myMap', galaxieMaps.options({
 			center: geoCoordinates1,
 			zoom: 12,
-			view: 'Auto',
-			style: 'road_shaded_relief',// Note: satellite_with_roads does not work on it's own when using directions
-
-			authOptions: {
-				 authType: 'subscriptionKey',
-				 subscriptionKey: '<cfoutput>#azureMapsKey#</cfoutput>'
-			 }
-		});
+			style: 'road_shaded_relief' // Note: satellite_with_roads does not work on it's own when using directions
+		}));
 
 		<!--- Wait until the map resources are ready. --->
 		map.events.add('ready', function () {
@@ -451,16 +412,8 @@
 				padding: 100
 			});
 
-			<!--- Create the route request with the query being the start and end point in the format 'startLongitude,startLatitude:endLongitude,endLatitude'. The replace function is a JavaScript function that uses backticks and the dollar signs indicate the expression. --->
-			var routeRequestURL = routeUrl
-				.replace('{query}', geoCoordinateStr);
-			
-			<!--- Set the travel mode --->
-			var routeRequestURL = routeRequestURL
-				.replace('{travelMode}', `${travelMode}`);
-
-			<!--- Process the request and render the route result on the map. --->
-			processRequest(routeRequestURL).then(directions => {
+			<!--- Ask for the road between the stops, and draw it on the map. --->
+			galaxieMaps.route({ query: geoCoordinateStr, travelMode: travelMode }).then(directions => {
 				<!--- Extract the first route from the directions. --->
 				const route = directions.routes[0];
 
@@ -472,7 +425,7 @@
 
 				<!--- Add it to the data source. --->
 				datasource.add(routeLine);
-			});//..processRequest(routeRequestURL).then(directions => {
+			}).catch(function (error) { console.log('Error loading the route: ' + error); });
 			
 			<!--- Add the controls Create a zoom control. --->
             map.controls.add(new atlas.control.ZoomControl({

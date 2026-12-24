@@ -1,6 +1,5 @@
 	<!---<cfdump var="#URL#">--->
 	<cfscript>
-		azureMapsKey = application.azureMapsApiKey;
 		// Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database.
 		RendererObj = createObject("component", application.rendererComponentPath);
 		// Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment.
@@ -64,13 +63,12 @@
 	<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 	<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
 	<script src="<cfoutput>#application.azureMapsControllerUrl#</cfoutput>"></script>
+	<!-- The blog asks Azure Maps, so its key isn't in the page. -->
+	<cfoutput>#application.blog.mapRequests.scriptTag()#</cfoutput>
 		
 	<script type='text/javascript'>
 		$(document).ready(function(){
 		
-			<!--- This is used to populate the autosuggest as well as render the map when the first input is used. Fuzzy searches include POI and addresses. --->
-			var fuzzyGeoServiceUrl = "<cfoutput>#application.azureMapsFuzzySearchUrl#</cfoutput>"; 
-
 			<!--- create DropDownList from select HTML element --->
 			$("#countrySelector").kendoDropDownList();
 
@@ -120,35 +118,16 @@
 				transport: {
 					read: function(options) {
 
-						<!--- Perform a custom the AJAX request to the Azure Maps API --->
-						$.ajax({
-							url: fuzzyGeoServiceUrl, // the URL of the API endpoint.
-							type: "get",// Azure maps require the get method and posts will fail with a 505 eror
-							data: {
-								<!--- Pass the key. The dash will cause an error if the arg is not enclosed in a string --->
-								'subscription-key': <cfoutput>'#azureMapsKey#'</cfoutput>,
-								 <!--- Pass the value typed in to the form for the query parameter --->
-								query: function(){
-									return $("#location").data("kendoAutoComplete").value();
-								},//..query
-								<!--- Pass the selected country --->
-								countrySet: function(){
-									if ($("#countrySelector").data("kendoDropDownList").value() != 'all'){
-										return $("#countrySelector").data("kendoDropDownList").value();
-									} 
-								},//..countrySet
-
-							},//..data
-							dataType: "json", // Use json if the template is on the current server. If not, use jsonp for cross domain reads.
-							success: function(result) {
-								<!--- If the request is successful, call the options.success callback --->
-								options.success( parseResponse(result) );
-							},
-							error: function(error) {
-								<!--- If the request fails, call the options.error callback --->
-								options.error(error);
-							}
-						});//ajax
+						<!--- Look the place up. A fuzzy search finds points of interest and addresses. --->
+						var country = $("#countrySelector").data("kendoDropDownList").value();
+						galaxieMaps.find({
+							query: $("#location").data("kendoAutoComplete").value(),
+							countrySet: country != 'all' ? country : ''
+						}).then(function(result) {
+							options.success( parseResponse(result) );
+						}).catch(function(error) {
+							options.error(error);
+						});
 
 					},//read
 					schema: {
@@ -190,7 +169,7 @@
 					console.log(selectedLocation);
 
 					<!--- Render the map --->
-					getMap();
+					galaxieMaps.ready(getMap);
 				}
 			});
 
@@ -209,13 +188,7 @@
 			var btmRightPointLon = $("#selectedBtmRightPointLon").val();
 
 			<!--- Initialize a map instance. --->
-			map = new atlas.Map('myMap', {
-				view: 'Auto',
-				authOptions: {
-					 authType: 'subscriptionKey',
-					 subscriptionKey: '<cfoutput>#azureMapsKey#</cfoutput>'
-				 }
-			});
+			map = new atlas.Map('myMap', galaxieMaps.options());
 
 			<!--- Wait until the map resources are ready. --->
 			map.events.add('ready', function () {

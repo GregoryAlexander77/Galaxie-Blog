@@ -206,6 +206,7 @@
 	"members.signInUnavailable": "Ahora no se puede iniciar sesión en este sitio.",
 	"cards.by": "por",
 	"media.mapPreview": "Vista previa del mapa",
+	"media.mapNeedsKey": "Este mapa necesita una clave de Azure Maps. El propietario del sitio puede añadirla en Blog Options, en Azure Maps Library.",
 	"subscribe.requestReceived": "Hemos recibido tu solicitud. Revisa tu correo: te enviaremos un enlace para confirmar tu suscripción.",
 	"subscribe.already": "Ya estás suscrito.",
 	"subscribe.checkEmail": "Revisa tu dirección de correo electrónico.",

@@ -361,7 +361,7 @@ variables.settingWords = {
 	"memberaccounts": "members accounts sign up register",
 	"liveupdates": "live comments refresh",
 	"logging": "logs visitor log errors retention",
-	"azuremapslibrary": "maps azure",
+	"azuremapslibrary": "maps azure map requests a day limit key",
 	"disquslibrary": "disqus comments",
 	"greensockanimationlibrary": "gsap greensock animation",
 	"bingmapslibrary": "bing maps",

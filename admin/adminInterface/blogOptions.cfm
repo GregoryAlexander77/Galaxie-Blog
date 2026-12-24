@@ -2272,6 +2272,19 @@
 			</td>
 		  </tr>
 		</cfif>	  
+		  <!--- Map requests a day (2026-12-24): the readers' maps come through the blog, with the key kept on the server. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		<cfoutput>
+		  <tr height="2px"><td align="left" valign="top" colspan="2" class="border #thisContentClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#thisContentClass#">Your key stays on your server. Readers' maps come through your blog, up to this many requests a day, so nobody can run up your Azure bill. One map usually makes a few dozen requests, and more when a reader moves it around. When the limit is reached, maps stay blank until midnight. Use 0 for no limit.</td>
+		  </tr>
+		  <tr>
+			<td <cfif session.isMobile>colspan="2"<cfelse>align="right" style="width: 20%"</cfif> class="#thisContentClass#"><label for="mapRequestsPerDay">Map requests a day:</label></td>
+		<cfif session.isMobile></tr><tr></cfif>
+			<td <cfif session.isMobile>colspan="2"</cfif> class="#thisContentClass#"><input type="number" id="mapRequestsPerDay" name="mapRequestsPerDay" class="k-textbox" min="0" max="999999999" value="#application.blog.mapRequests.getDailyLimit()#" style="width: 130px;"></td>
+		  </tr>
+		</cfoutput>
 		  <!-- Border -->
 		  <tr height="2px">
 			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
