@@ -188,15 +188,30 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 			}
 			setTimeout(ask, 2000);
 		}
+		/* The yellow "waiting for your answer" callout goes as soon as Approve or Cancel is pressed (2026-12-24, owner: "when I click
+		approve, can you get rid of the yellow callout here?"). While a code or passkey is still to be confirmed, the top says so; if the
+		answer doesn't go through, the callout comes back, since nothing has changed. answered() puts the outcome there. */
+		var waitingState = root.find(".raState").clone();
+		function stateNote(bold, text) {
+			root.find(".raState").attr("class", "k-notification-info raState").find("p").empty()
+				.append($("<b>").text(bold)).append(document.createTextNode(" " + text));
+		}
+		function stillWaiting() { root.find(".raState").replaceWith(waitingState.clone()); }
 		function decide(decision, button) {
 			button.prop("disabled", true);
+			stateNote(decision === "approved" ? "Approving..." : "Cancelling...", "Nothing has been changed yet.");
 			busy(decision === "approved" ? "Approving the update..." : "Cancelling the update...");
 			post("decide", { id: ID, decision: decision }).then(function (r) {
 				idle();
-				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { decide(decision, button); }); return; }
+				if (r && r.fresh) {
+					button.prop("disabled", false);
+					stateNote("Confirm it's you.", "Enter a code from your authenticator app or use a passkey, below, to " + (decision === "approved" ? "approve" : "cancel") + " the update. Nothing has been changed yet.");
+					askFresh(function () { decide(decision, button); });
+					return;
+				}
 				show(r.message, r.success);
-				if (r.success) { answered(decision); } else { button.prop("disabled", false); }
-			}, function () { failed(); button.prop("disabled", false); });
+				if (r.success) { answered(decision); } else { stillWaiting(); button.prop("disabled", false); }
+			}, function () { failed(); stillWaiting(); button.prop("disabled", false); });
 		}
 		function hold(on, button) {
 			button.prop("disabled", true);
