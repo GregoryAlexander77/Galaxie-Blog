@@ -232,11 +232,13 @@ $(document).ready(function () {
 	view"): it fits the days shown, so a zoom shows them big, and Reset zoom fits the whole period again. The dashed line (the period
 	before) counts only when it is at most half again as high as the period itself: one busy day before no longer flattens this period.
 	Then its legend says on which days it goes off the top; the popup still gives its numbers. */
+	// The top and the step between labels, always whole and even (2026-12-24): up to 6 in ones, then 10 by 2, 15, 20 and 25 by 5, 30 by 5, 40 to 60 by 10, 80 and 100 by 20...
 	var niceTop = function (v) {
-		if (!(v > 0)) { return 1; }
-		var s = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), m = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-		for (var k = 0; k < m.length; k++) { if (m[k] * s >= v * 1.05) { return Math.round(m[k] * s * 1000) / 1000; } }
-		return 10 * s;
+		if (!(v > 0)) { return { top: 1, unit: 1 }; }
+		if (v * 1.05 <= 6) { return { top: Math.max(1, Math.ceil(v * 1.05)), unit: 1 }; }
+		var s = Math.pow(10, Math.floor(Math.log(v * 1.05) / Math.LN10)), m = [[1, 0.2], [1.5, 0.5], [2, 0.5], [2.5, 0.5], [3, 0.5], [4, 1], [5, 1], [6, 1], [8, 2], [10, 2]];
+		for (var k = 0; k < m.length; k++) { if (m[k][0] * s >= v * 1.05 && m[k][1] * s >= 1) { return { top: Math.round(m[k][0] * s), unit: Math.round(m[k][1] * s) }; } }
+		return { top: 10 * s, unit: 2 * s };
 	};
 	var highest = function (list, stacked, a, b) {
 		var top = 0;
@@ -253,10 +255,11 @@ $(document).ready(function () {
 		if (!main.length) { main = series; before = []; }
 		var top = highest(main, stacked, a, b), prev = highest(before, false, a, b);
 		if (prev <= top * 1.5) { top = Math.max(top, prev); }
-		top = niceTop(top);
+		var nice = niceTop(top);
+		top = nice.top;
 		var over = [];
 		before.forEach(function (s) { for (var i = a; i <= b; i++) { if (Number(s.data[i] || 0) > top && over.indexOf(labels[i]) < 0) { over.push(labels[i]); } } });
-		return { top: top, over: over };
+		return { top: top, unit: nice.unit, over: over };
 	};
 	var offTop = function (series, over) {
 		if (!over.length) { return series; }
@@ -380,8 +383,7 @@ $(document).ready(function () {
 		// The value axis fits the days shown, again after each zoom or move (see fitTop).
 		var kendoFit = function (o, labels, series, stacked) {
 			var n = labels.length, f = fitTop(labels, series, stacked, 0, n - 1);
-			o.valueAxis.max = f.top;
-			if (f.top <= 6) { o.valueAxis.majorUnit = 1; } else { delete o.valueAxis.majorUnit; }
+			o.valueAxis.max = f.top; o.valueAxis.majorUnit = f.unit;
 			var refit = function (e) {
 				var chart = e.sender;
 				setTimeout(function () {
@@ -391,8 +393,11 @@ $(document).ready(function () {
 						if (!(b >= a)) { return; }
 						var g = fitTop(labels, series, stacked, a, b), va = $.isArray(chart.options.valueAxis) ? chart.options.valueAxis[0] : chart.options.valueAxis;
 						var ca = $.isArray(chart.options.categoryAxis) ? chart.options.categoryAxis[0] : chart.options.categoryAxis;
-						if (va.max === g.top) { return; }
-						va.max = g.top; va.majorUnit = g.top <= 6 ? 1 : undefined;
+						// The legend names only the days shown where the dashed line goes off the top.
+						var named = offTop(series, g.over), changed = false;
+						(chart.options.series || []).forEach(function (cs, k) { if (named[k] && cs.name !== named[k].name) { cs.name = named[k].name; changed = true; } });
+						if (va.max === g.top && !changed) { return; }
+						va.max = g.top; va.majorUnit = g.unit;
 						ca.min = a; ca.max = b + 1;
 						chart.redraw();
 					} catch (err) { }
@@ -453,6 +458,8 @@ $(document).ready(function () {
 			el.empty().append("<canvas></canvas>");
 			charts[id] = new Chart(el.find("canvas")[0], config);
 			charts[id].statsFullTop = config.options && config.options.scales && config.options.scales.y ? config.options.scales.y.max : undefined;
+			charts[id].statsFullUnit = charts[id].statsFullTop !== undefined ? config.options.scales.y.ticks.stepSize : undefined;
+			charts[id].statsFullLabels = config.data.datasets.map(function (ds) { return ds.label; });
 		};
 		// The hover popup (see tipShow): from the hovered elements' own positions on the canvas.
 		var chartJsTip = function (ctx) {
@@ -506,12 +513,13 @@ $(document).ready(function () {
 		// The value axis fits the days shown, again after each zoom or move (see fitTop); Reset zoom fits the whole period.
 		var chartJsFit = function (o, labels, series, stacked) {
 			var f = fitTop(labels, series, stacked, 0, labels.length - 1);
-			o.scales.y.max = f.top;
+			o.scales.y.max = f.top; o.scales.y.ticks.stepSize = f.unit;
 			var refit = function (ctx) {
 				var c = ctx.chart, a = Math.max(0, Math.floor(c.scales.x.min)), b = Math.min(labels.length - 1, Math.ceil(c.scales.x.max));
 				if (!(b >= a)) { return; }
-				var top = fitTop(labels, series, stacked, a, b).top;
-				if (c.options.scales.y.max !== top) { c.options.scales.y.max = top; c.update("none"); }
+				var g = fitTop(labels, series, stacked, a, b), named = offTop(series, g.over), changed = false;
+				c.data.datasets.forEach(function (ds, k) { if (named[k] && ds.label !== named[k].name) { ds.label = named[k].name; changed = true; } });
+				if (c.options.scales.y.max !== g.top || changed) { c.options.scales.y.max = g.top; c.options.scales.y.ticks.stepSize = g.unit; c.update("none"); }
 			};
 			o.plugins.zoom.zoom.onZoomComplete = refit; o.plugins.zoom.pan.onPanComplete = refit;
 			return f.over;
@@ -554,7 +562,11 @@ $(document).ready(function () {
 			$.each(charts, function (id, c) {
 				if (!c || !c.resetZoom) { return; }
 				c.resetZoom("none");
-				if (c.statsFullTop !== undefined && c.options.scales.y.max !== c.statsFullTop) { c.options.scales.y.max = c.statsFullTop; c.update("none"); }
+				if (c.statsFullTop !== undefined) {
+					c.options.scales.y.max = c.statsFullTop; c.options.scales.y.ticks.stepSize = c.statsFullUnit;
+					c.data.datasets.forEach(function (ds, k) { if (c.statsFullLabels[k] !== undefined) { ds.label = c.statsFullLabels[k]; } });
+					c.update("none");
+				}
 			});
 		};
 		draw.ready = function (go) {
