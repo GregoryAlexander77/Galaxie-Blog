@@ -98,6 +98,14 @@ component displayName="Privacy" output="false" hint="Privacy (5.0.x, 2026-10-31,
 	<li><b>Comment details:</b> if you check ""Remember me"" when you comment, your name, email address and website are kept in your browser for a year so you don't have to type them again. Uncheck it to forget them.</li>
 	<li><b>Your theme</b>, if you pick one, is remembered in your browser.</li>
 	");
+			// The gauid cookie (2026-12-23, owner): set on a first visit while visitor logging is on (api/Visitors.cfc recordFirstVisit). Browsers show
+			// its name in capitals. expires="NEVER" is 30 years on ColdFusion and Lucee.
+			if (application.logVisitors and not application.blog.isOff("visitorTracking")) {
+				writeOutput("<li><b>A visitor number</b> (a cookie named GAUID) recognizes your browser when you come back, so we can count visitors as well as visits, and so a like or dislike you give stays yours. The cookie holds only the number, and the visits in our log are kept under it.");
+				if (uses.members and not application.blog.isOff("memberLink")) { writeOutput(" If you sign in to an account here, the number is linked to your account."); }
+				writeOutput(" It's set to last 30 years, though many browsers delete it sooner, and you can delete it yourself at any time.</li>
+	");
+			}
 			if (analytics) { writeOutput("<li><b>Google Analytics</b> cookies, only if you agree (see below).</li>"); }
 			writeOutput("
 </ul>
