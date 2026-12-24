@@ -523,7 +523,7 @@ component displayName="WordPressImporter" output="false" hint="Reads a WordPress
 			hint="The WordPress slug as Galaxie writes aliases, else one made from the title." {
 		var a = lCase(reReplace(reReplace(trim(arguments.slug), "[^A-Za-z0-9-]+", "-", "all"), "-{2,}", "-", "all"));
 		a = reReplace(a, "^-|-$", "", "all");
-		return len(a) ? left(a, 95) : left(application.blog.makeAlias(decodeText(arguments.title)), 95);
+		return len(a) ? left(a, 95) : left(application.blog.makeAddress(decodeText(arguments.title)), 95);
 	}
 
 	private string function decodeText(

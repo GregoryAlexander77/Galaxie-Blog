@@ -564,6 +564,9 @@ public void function discard(required string jobId) output="false" hint="Deletes
 					}
 				}
 				fields["CategoryUuid"] = len(fields.CategoryUuid ?: "") ? fields.CategoryUuid : uuidFromKey(item.key);
+				if (not len(fields.CategoryAlias ?: "")) {
+					fields["CategoryAlias"] = "category-" & keyPart(fields.CategoryUuid);
+				}
 				id = writeRow("Category", "CategoryId", id, fields, { "BlogRef": blogId });
 				maps.categories[item.key] = id;
 				break;
@@ -578,6 +581,9 @@ public void function discard(required string jobId) output="false" hint="Deletes
 					}
 				}
 				fields["TagUuid"] = len(fields.TagUuid ?: "") ? fields.TagUuid : uuidFromKey(item.key);
+				if (not len(fields.TagAlias ?: "")) {
+					fields["TagAlias"] = "tag-" & keyPart(fields.TagUuid);
+				}
 				id = writeRow("Tag", "TagId", id, fields, { "BlogRef": blogId });
 				maps.tags[item.key] = id;
 				break;
@@ -636,7 +642,11 @@ public void function discard(required string jobId) output="false" hint="Deletes
 				id = findId("Post", "PostId", "PostUuid", item.key);
 				fields["PostUuid"] = len(fields.PostUuid ?: "") ? fields.PostUuid : uuidFromKey(item.key);
 				if (not len(fields.PostAlias ?: "")) {
-					fields["PostAlias"] = application.blog.makeAlias(fields.Title ?: "post");
+					fields["PostAlias"] = application.blog.makeAddress(fields.Title ?: "post");
+				}
+				// A title without letters or digits of ours (Chinese, Russian): there is no id yet, so part of its key.
+				if (not len(fields.PostAlias)) {
+					fields["PostAlias"] = (isBoolean(fields.IsPage ?: "") and fields.IsPage ? "page-" : "post-") & keyPart(fields.PostUuid);
 				}
 				local.wantedAlias = fields.PostAlias;
 				fields["PostAlias"] = uniqueAlias(fields.PostAlias, id);
@@ -1141,6 +1151,10 @@ private numeric function authorId(required string authorKey, required struct sta
 	private boolean function oldUrlExists(required string path) output="false" {
 		var params = { blogId: intParam(application.BlogDbObj.getBlogId()), path: textParam(arguments.path) };
 		return scalar("SELECT COUNT(*) AS v FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :path", params) gt 0;
+	}
+
+	private string function keyPart(required string uuid) output="false" hint="Eight letters and digits of an id, for an address: the same ones each time the package is imported." {
+		return left(lCase(reReplace(arguments.uuid, "[^A-Za-z0-9]", "", "all")) & "00000000", 8);
 	}
 
 	private string function uniqueAlias(required string alias, required numeric ownId) output="false" hint="The alias, with -2, -3... added when another post in this blog already has it." {

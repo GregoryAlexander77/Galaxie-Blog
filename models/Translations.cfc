@@ -17,6 +17,8 @@ component displayName="Translations" output="false" hint="Translated posts and p
 	variables.siblingsKept = {};
 	variables.codePattern = "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$";
 
+	variables.removedKept = "";
+
 	public any function init() output="false" {
 		return this;
 	}
@@ -45,6 +47,40 @@ component displayName="Translations" output="false" hint="Translated posts and p
 			}
 		}
 		return false;
+	}
+
+	public boolean function hasExtra() output="false" hint="True when the blog has any language besides the main one, shown to readers or not: a language can be prepared before it is shown (2026-12-23)." {
+		return arrayLen(loadLanguages()) gt 1 or hasRemoved();
+	}
+
+	public boolean function hasRemoved() output="false" hint="True when the blog has posts in a language that is no longer in its list (2026-12-23): they stay out of sight, as a hidden language's do, until the language is added back. One query, kept until a post or the languages are saved." {
+		var code = "";
+		var found = false;
+		if (isBoolean(variables.removedKept)) {
+			return variables.removedKept;
+		}
+		try {
+			for (code in ormExecuteQuery("SELECT DISTINCT Post.Language FROM Post as Post WHERE Post.BlogRef.BlogId = :blogId AND Post.Language IS NOT NULL", { blogId: javaCast("int", blogId()) })) {
+				if (len(trim(code ?: "")) and not isMainCode(code) and structIsEmpty(findLanguage(code, false))) {
+					found = true;
+				}
+			}
+		} catch (any cfcatch) {
+			// The column isn't there yet (an update is still running): asked again next time.
+			return false;
+		}
+		variables.removedKept = found;
+		return found;
+	}
+
+	public boolean function hasHidden() output="false" hint="True when one of the blog's languages isn't shown to readers (Shown unchecked in the Languages window), or has posts left but was removed from the list." {
+		var language = "";
+		for (language in loadLanguages()) {
+			if (not language.isMain and not language.active) {
+				return true;
+			}
+		}
+		return hasRemoved();
 	}
 
 	public struct function getMain() output="false" hint="The main language's entry (see getLanguages)." {
@@ -76,13 +112,13 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		return "/" & lCase(arguments.code);
 	}
 
-	public string function fromPath(required string path hint="The part of the address after index.cfm, eg. /fr/2026/12/19/mon-article") output="false" hint="The language code the address starts with (/fr/...), when it is an active language of the blog other than the main one; empty otherwise." {
+	public string function fromPath(required string path hint="The part of the address after index.cfm, eg. /fr/2026/12/19/mon-article", boolean hiddenToo = false hint="For a signed-in preview: a language readers don't see yet too.") output="false" hint="The language code the address starts with (/fr/...), when it is an active language of the blog other than the main one; empty otherwise." {
 		var first = listFirst(arguments.path, "/");
 		var language = {};
-		if (not isOn() or not len(first) or len(first) gt 20 or not reFind(variables.codePattern, first)) {
+		if (not (arguments.hiddenToo ? hasExtra() : isOn()) or not len(first) or len(first) gt 20 or not reFind(variables.codePattern, first)) {
 			return "";
 		}
-		language = findLanguage(first);
+		language = findLanguage(first, not arguments.hiddenToo);
 		if (structIsEmpty(language) or language.isMain) {
 			return "";
 		}
@@ -163,6 +199,7 @@ component displayName="Translations" output="false" hint="Translated posts and p
 	public void function forget() output="false" hint="Drops what is kept in memory: the languages and the translations of each post." {
 		variables.languagesKept = "";
 		variables.siblingsKept = {};
+		variables.removedKept = "";
 	}
 
 	// ****************************************************************************************************
@@ -291,7 +328,9 @@ component displayName="Translations" output="false" hint="Translated posts and p
 		copy.setMailed(true);
 		copy.setRemove(false);
 		copy.setNumViews(0);
-		copy.setPostAlias(left(original.getPostAlias() & "-" & lCase(reReplace(target.code, "[^A-Za-z0-9]", "", "all")), 100));
+		// The original's address with the language's code: mon-article-fr. An original without one (a title in Chinese, say, from before
+		// those got an address) lends its id.
+		copy.setPostAlias(application.blog.freePostAlias(len(original.getPostAlias() ?: "") ? original.getPostAlias() : application.blog.makeAddress(original.getTitle() ?: "", isTrue(original.getIsPage() ?: false) ? "page" : "post", original.getPostId()), 0, "-" & lCase(reReplace(target.code, "[^A-Za-z0-9]", "", "all"))));
 		entitySave(copy);
 		ormFlush();
 		// The categories and tags are shared with the original.

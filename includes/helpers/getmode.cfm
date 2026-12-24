@@ -44,6 +44,10 @@ This tag sets the params that are sent to the getPost query. Most (but not all) 
 		params.byAlias = url.alias;
 	} else if (url.mode is "entry" and isDefined("url.entry")) {
 		params.byEntry = url.entry;
+		// Not a post in a language that isn't shown to readers yet; an editor's preview (?showPendingPosts) does show it.
+		if (not (structKeyExists(url, "showPendingPosts") and application.Udf.isLoggedIn())) {
+			params.shownLanguagesOnly = true;
+		}
 	} else if (url.mode is "day" and isDefined("url.day") and isDefined("url.month") and url.month gte 1 and url.month lte 12 and isDefined("url.year")) {
 		params.byDay = val(url.day);
 		params.byMonth = val(url.month);

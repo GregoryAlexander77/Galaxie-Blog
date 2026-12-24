@@ -482,12 +482,15 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var code = "";
 		var rest = "";
 		var language = {};
+		var previewHidden = false;
 		if (isAdminRequest() or not structKeyExists(application, "blog")) {
 			return;
 		}
 		try {
 			translations = application.blog.getTranslations();
-			if (not translations.isOn()) {
+			// An editor's preview (See it as visitors do, ?showPendingPosts) opens a language that isn't shown to readers yet.
+			previewHidden = structKeyExists(url, "showPendingPosts") and translations.hasHidden() and application.Udf.isLoggedIn();
+			if (not translations.isOn() and not previewHidden) {
 				return;
 			}
 		} catch (any cfcatch) {
@@ -495,7 +498,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 		if (listLast(cgi.script_name, "/") eq "index.cfm") {
 			afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), "^.*?index\.cfm", ""), "^/*", "/");
-			code = translations.fromPath(afterPage);
+			code = translations.fromPath(afterPage, previewHidden);
 			if (len(code)) {
 				rest = translations.stripPrefix(afterPage, code);
 				request.galaxieLanguagePath = rest;
@@ -503,7 +506,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 		// A component is called with the language in a header (blogJsContent.cfm): Adobe ColdFusion takes ?lang= for an argument of the function.
 		if (not len(code) and (len(url.lang ?: "") or len(cgi.http_x_galaxie_language)) and len(url.lang ?: "") le 20 and len(cgi.http_x_galaxie_language) le 20) {
-			language = translations.findLanguage(len(url.lang ?: "") ? url.lang : cgi.http_x_galaxie_language);
+			language = translations.findLanguage(len(url.lang ?: "") ? url.lang : cgi.http_x_galaxie_language, not previewHidden);
 			if (not structIsEmpty(language) and not language.isMain) {
 				code = language.code;
 			}
@@ -520,6 +523,24 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			include "#lCase(listFirst(listLast(rest, "/"), "."))#.cfm";
 			abort;
 		}
+	}
+
+	// ?showText=comments.reply (5.35), from the Wording editor (Languages window): the page marks that one phrase, and
+	// assets/js/galaxieShowText.js scrolls to it and highlights it. Only for someone signed in who may open that window, and only for
+	// this request: request.galaxieShowText is what models/Galaxie.cfc t() looks for, and nothing made with it is cached
+	// (includes/helpers/galaxieCache.cfm). For anyone else the address does nothing.
+	private void function showTextRequest() output="false" {
+		var key = isSimpleValue(url.showText) ? trim(url.showText) : "";
+		try {
+			if (cgi.request_method neq "GET" or listLast(cgi.script_name, ".") neq "cfm" or not reFind("^[A-Za-z0-9_.-]{1,100}$", key)
+				or not application.Udf.isLoggedIn() or not application.blog.users.windowOpens("160") or not application.blog.getLanguage().has(key, "en")) {
+				return;
+			}
+		} catch (any cfcatch) {
+			return;
+		}
+		request.galaxieShowText = key;
+		cfheader(name="Cache-Control", value="private, no-store");
 	}
 
 	private void function stopFileProbes() output="true" {
@@ -709,6 +730,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// The page's language (5.35): /fr/... on a blog that offers French, or ?lang=fr on the windows and feeds. Before the custom feeds,
 		// so /fr/rss.cfm is the French feed.
 		languageRequest();
+
+		// The Wording editor's See it links (5.35, ?showText=key), for an administrator only.
+		if (structKeyExists(url, "showText")) {
+			showTextRequest();
+		}
 
 		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
 		customFeedRequest();

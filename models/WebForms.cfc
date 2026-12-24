@@ -1234,7 +1234,7 @@ public string function renderPublicListHtml(required struct webForm hint="As ret
 }
 
 private string function onSite(required string key, required string title hint="Already HTML encoded.", string language = "") output="false" hint="The text of a link that stands in for a form, booking, product, scene or documents in an email or a feed (5.35), in the language. The words are encoded; the title, already encoded, is put in after." {
-	return replace(encodeForHtml(application.blog.t(arguments.key, { name: "{name}" }, arguments.language)), "{name}", arguments.title, "all");
+	return replace(encodeForHtml(application.blog.t(arguments.key, { name: "{name}" }, arguments.language)), encodeForHtml("{name}"), arguments.title, "all");
 }
 
 public string function addPlacementLinks(required string html, required numeric postId, required string linkUrl, string language = "" hint="The words' language (5.35); empty is the page's.") output="false" hint="Adds links for the forms assigned to a post under 'Show on' (they aren't in the post's text, so replacePlaceholders doesn't see them) to the end of the HTML, for the subscriber email and the feeds." {

@@ -1477,6 +1477,11 @@ public string function invitationHtml(required string email, string language="" 
 	if (not len(key) or not isValid("email", key) or not isEnabled() or isStruct(findMemberByEmail(key))) {
 		return "";
 	}
+	return invitationLine(key, arguments.language);
+}
+
+public string function invitationLine(required string email, string language="" hint="The email's; empty is the page's.") output="false" hint="The line itself, whoever it is for: also in the Wording editor's preview (EmailPreview.cfc)." {
+	var key = lCase(trim(arguments.email));
 	var home = application.blog.languagesOn() and len(arguments.language) and len(application.blog.getTranslations().prefixFor(arguments.language)) ? application.blog.getHomeLink(arguments.language) : application.blogHostUrl & "/";
 	return '<p style="clear: both;">' & replace(encodeForHtml(application.blog.t("email.createAccount", {}, arguments.language)), encodeForHtml("{link}"), '<a href="' & encodeForHtmlAttribute(home & "##memberJoin=" & urlEncodedFormat(key)) & '">' & encodeForHtml(application.blog.t("email.createAccountLink", {}, arguments.language)) & '</a>') & '</p>';
 }

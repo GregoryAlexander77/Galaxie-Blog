@@ -535,7 +535,7 @@ public string function placesText(required struct state) output="false" hint="eg
 }
 
 private string function postLink(required numeric postId, required struct post) output="false" hint="The post's own address. With more than one language it is looked up with the post's language (/fr/...), whatever language the page or the email around it is in." {
-	return application.blog.languagesOn() ? application.blog.makeLink(postId = arguments.postId) : application.blog.makeLink(isPage = arguments.post["IsPage"], postAlias = arguments.post["PostAlias"], datePosted = arguments.post["DatePosted"]);
+	return application.blog.hasExtraLanguages() ? application.blog.makeLink(postId = arguments.postId) : application.blog.makeLink(isPage = arguments.post["IsPage"], postAlias = arguments.post["PostAlias"], datePosted = arguments.post["DatePosted"]);
 }
 
 public struct function getPostInfo(required numeric postId) output="false" hint="{ title, url } of the event's post (pending and removed posts too)." {
@@ -863,7 +863,8 @@ private string function csvCell(required value) output="false" {
 public array function getPublicEvents(string which="upcoming" hint="upcoming or past", numeric limit="0" hint="0 = all.") output="false" hint="Events visitors can see (released, not removed posts): upcoming (not ended yet, soonest first) or past (latest first). [{ postId, title, url, ev, isOver }]" {
 	/* With more than one language (5.35): the page's own events, and on another language's page the main language's too, unless one
 	of the page's events is its translation. Each links to its own post. */
-	var several = application.blog.languagesOn();
+	// A language that isn't shown yet counts: its events stay out of the main language's list.
+	var several = application.blog.hasExtraLanguages();
 	var pageCode = several ? application.blog.getPageLanguageCode() : "";
 	var translated = {};
 	var isMain = true;

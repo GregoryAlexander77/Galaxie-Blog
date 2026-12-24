@@ -444,7 +444,7 @@ component displayName="WixImporter" output="false" hint="Reads a Wix blog throug
 	) output="false" {
 		var a = lCase(reReplace(reReplace(trim(urlDecode(arguments.slug)), "[^A-Za-z0-9-]+", "-", "all"), "-{2,}", "-", "all"));
 		a = reReplace(a, "^-|-$", "", "all");
-		return len(a) ? left(a, 95) : left(application.blog.makeAlias(arguments.title), 95);
+		return len(a) ? left(a, 95) : left(application.blog.makeAddress(arguments.title), 95);
 	}
 
 	private string function firstOf() output="false" {

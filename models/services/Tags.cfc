@@ -140,6 +140,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Tag.TagId ");
 			}
@@ -220,6 +221,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					AND Post.Remove = ");
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					#variables.blog.shownLanguagesHql()#
 					GROUP BY
 					Tag.TagId ");
 			}
@@ -452,13 +454,13 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		// Create the alias
 		if (not len(arguments.tagAlias)) {
 			// If the alias was not sent, create a new SES friendly alias using the tag
-			newAlias = application.blog.makeAlias(arguments.tag);
+			newAlias = variables.blog.makeTermAddress("tag", arguments.tag);
 		} else {
 			// Check to see if the alias is formatted properly.
 			if (reFind("[^[:alnum:] -]", arguments.tagAlias)) {
 				// The alias contains something other than letters, numbers, spaces, or hyphens. Create a new alias using the tag and continue.
 				// Create a new SES friendly alias using the tag
-				newAlias = application.blog.makeAlias(arguments.tag);
+				newAlias = variables.blog.makeTermAddress("tag", arguments.tag);
 			} else {
 				// Use the provided alias
 				newAlias = arguments.tagAlias;
@@ -513,6 +515,13 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				TagDbObj.setBlogRef(application.BlogDbObj);
 				// Save it
 				EntitySave(TagDbObj);
+			}
+			// A name without letters or digits of ours (Chinese, Russian): tag-<id>, now that it has an id.
+			if (not len(newAlias)) {
+				transaction {
+					TagDbObj.setTagAlias(variables.blog.makeTermAddress("tag", arguments.tag, TagDbObj.getTagId()));
+					EntitySave(TagDbObj);
+				}
 			}
 			// Return the new Id
 			return TagDbObj.getTagId();

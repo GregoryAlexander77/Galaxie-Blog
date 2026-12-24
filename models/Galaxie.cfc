@@ -400,6 +400,31 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return getTranslations().isOn();
 	}
 
+	public boolean function hasExtraLanguages() output="false" hint="True when the blog has any language besides its main one, shown to readers or not. For the editor's translations, and for the lists that must leave a hidden language's posts out." {
+		return getTranslations().hasExtra();
+	}
+
+	public boolean function postIsHidden(required any postId) output="false" hint="True for a post in a language that isn't shown to readers (Shown unchecked in the Languages window): released or not, no visitor, feed, search engine or network gets it." {
+		var code = "";
+		if (not getTranslations().hasHidden()) {
+			return false;
+		}
+		code = getTranslations().getPostLanguage(val(arguments.postId));
+		return len(code) gt 0 and structIsEmpty(getTranslations().findLanguage(code));
+	}
+
+	public string function shownLanguagesHql(string alias = "Post") output="false" hint="An HQL condition that leaves out the posts of languages not shown to readers. Empty, so nothing extra, on a blog without a hidden language." {
+		var codes = "";
+		var language = "";
+		if (not getTranslations().hasHidden() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
+			return "";
+		}
+		for (language in getTranslations().getLanguages()) {
+			codes = listAppend(codes, "'" & reReplace(language.code, "[^A-Za-z0-9-]", "", "all") & "'");
+		}
+		return " AND (#arguments.alias#.Language IS NULL OR #arguments.alias#.Language = '' OR #arguments.alias#.Language IN (#codes#)) ";
+	}
+
 	public string function getPageLanguageCode() output="false" hint="The page's language as it is kept on a post: the code of a translation (fr), or empty on a page in the main language." {
 		return request.galaxieLanguage ?: "";
 	}
@@ -480,13 +505,13 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return isEnglish(arguments.language) ? dateFormat(arguments.value, arguments.englishMask) : formatPageDate(arguments.value, arguments.style, arguments.language);
 	}
 
-	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
+	public string function addLanguagePrefix(required string link, string language = "" hint="A language code, main for the main language, or empty for the page's language.", boolean hiddenToo = false hint="For a post's own address: it has its prefix before its language is shown, so it doesn't change when it is.") output="false" hint="Puts a language's prefix into one of the blog's own addresses: https://example.com/blog/2026/12/19/a becomes https://example.com/blog/fr/2026/12/19/a. The main language and addresses outside the blog are left as they are." {
 		var prefix = "";
 		var base = "";
 		if (not len(arguments.language)) {
 			arguments.language = getPageLanguageCode();
 		}
-		if (not len(arguments.language) or arguments.language eq "main" or not languagesOn()) {
+		if (not len(arguments.language) or arguments.language eq "main" or not (arguments.hiddenToo ? hasExtraLanguages() : languagesOn())) {
 			return arguments.link;
 		}
 		prefix = getTranslations().prefixFor(arguments.language);
@@ -588,7 +613,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	public string function postLanguageHql(string alias = "Post") output="false" hint="An HQL condition for lists in the page's language (5.35): ' AND Post.Language = ''fr'' ', or for the main language the posts with no language. Empty on a blog with one language. The codes are checked when a language is saved (Translations.cfc), so they are safe to write into the query." {
 		var code = "";
-		if (not languagesOn() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
+		if (not hasExtraLanguages() or not reFind("^[A-Za-z]{1,30}$", arguments.alias)) {
 			return "";
 		}
 		code = reReplace(getPageLanguageCode(), "[^A-Za-z0-9-]", "", "all");
@@ -604,7 +629,21 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public string function t(required string key, struct values = {}, string language = "") output="false" hint="The text for key in the page's language (Language.cfc t()): application.blog.t('comments.count', {count: 3})." {
+		if (structKeyExists(request, "galaxieShowText") and request.galaxieShowText eq arguments.key) {
+			return markText(getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage()));
+		}
 		return getLanguage().t(arguments.key, arguments.values, len(arguments.language) ? arguments.language : getPageLanguage());
+	}
+
+	public string function markText(required string text) output="false" hint="The phrase the Wording editor asked to see (?showText=, Application.cfc showTextRequest), between two characters that can't be seen. They come through HTML, attribute and JavaScript encoding, where a tag would not; assets/js/galaxieShowText.js takes them out and highlights what was between them." {
+		return chr(8291) & arguments.text & chr(8292);
+	}
+
+	public string function getShowTextScript() output="false" hint="The script that highlights the phrase, on a page asked for with ?showText= only." {
+		var phrase = getLanguage().getTextFor(getPageLanguage(), request.galaxieShowText);
+		// A phrase that isn't filled in with anything also comes from the api (the shop's labels, a message): the script marks it there.
+		phrase = structKeyExists(phrase, request.galaxieShowText) and isSimpleValue(phrase[request.galaxieShowText]) and not find("{", phrase[request.galaxieShowText]) ? phrase[request.galaxieShowText] : "";
+		return '<script src="' & application.baseUrl & '/assets/js/galaxieShowText.js?v=' & encodeForUrl(getVersion()) & '" data-key="' & encodeForHtmlAttribute(request.galaxieShowText) & '" data-phrase="' & encodeForHtmlAttribute(phrase) & '"></script>';
 	}
 
 	public string function getPageTextScript() output="false" hint="A script tag that gives the page's own JavaScript its words: window.galaxieText (the js. and comments. keys, and the words of the sign-in, shop, booking and form scripts that aren't the English they have themselves, in the page's language) and window.galaxieT(key, values), which works as t() does." {
@@ -613,16 +652,32 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		var key = "";
 		var json = [];
 		var script = "";
+		var form = "";
+		var showing = structKeyExists(request, "galaxieShowText");
 		// The same for every page in a language, so it is made once per language and kept (the text files are read once too).
 		if (not structKeyExists(variables, "pageTextScriptKept")) {
 			variables.pageTextScriptKept = {};
 		}
-		if (structKeyExists(variables.pageTextScriptKept, pageLanguage)) {
+		if (not showing and structKeyExists(variables.pageTextScriptKept, pageLanguage)) {
 			return variables.pageTextScriptKept[pageLanguage];
 		}
 		words = getLanguage().getTextFor(pageLanguage, "js.,comments.");
 		// Signing in, My account, the shop, bookings, events, forms and documents: their scripts have the English, so only other words are sent.
 		structAppend(words, getLanguage().getChangedTextFor(pageLanguage, "signin.,account.,shop.,booking.,rsvp.,forms.,documents.,member.somethingWrong"), true);
+		// The Wording editor's See it (?showText=): the one phrase marked, for the scripts that write it too. Never kept.
+		if (showing) {
+			if (reFindNoCase("^(js|comments|signin|account|shop|booking|rsvp|forms|documents|member)\.", request.galaxieShowText)) {
+				words[request.galaxieShowText] = getLanguage().getTextFor(pageLanguage, request.galaxieShowText)[request.galaxieShowText];
+				if (isStruct(words[request.galaxieShowText])) {
+					words[request.galaxieShowText] = duplicate(words[request.galaxieShowText]);
+					for (form in words[request.galaxieShowText]) {
+						words[request.galaxieShowText][form] = markText(words[request.galaxieShowText][form]);
+					}
+				} else {
+					words[request.galaxieShowText] = markText(words[request.galaxieShowText]);
+				}
+			}
+		}
 		// Built by hand, as serializeJSON turns text that looks like a number into a number on Adobe ColdFusion, and upper-cases keys.
 		for (key in words) {
 			arrayAppend(json, jsText(key) & ":" & (isStruct(words[key]) ? jsPluralText(words[key]) : jsText(words[key])));
@@ -631,6 +686,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			& 'window.galaxieT=function(k,v){var e=window.galaxieText[k];v=v||{};if(e==null){return k;}'
 			& 'if(typeof e==="object"){var n=Number(v.count);e=(n===0&&e.zero!=null)?e.zero:(e[new Intl.PluralRules(document.documentElement.lang||"en").select(n)]||e.other||e.one||"");}'
 			& 'return String(e).replace(/\{(\w+)\}/g,function(m,x){return v[x]!=null?v[x]:m;});};</script>';
+		if (showing) {
+			return script & getShowTextScript();
+		}
 		if (structCount(variables.pageTextScriptKept) lt 100) {
 			variables.pageTextScriptKept[pageLanguage] = script;
 		}
@@ -655,8 +713,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// Only the words that differ from the English: Kendo has those itself, or its own language file may have better.
 		for (key in ["calendar.months", "calendar.monthsShort", "calendar.days", "calendar.daysShort", "calendar.daysMin", "calendar.previous", "calendar.next", "pager.first", "pager.previous", "pager.next", "pager.last", "pager.morePages", "window.maximize", "window.minimize", "window.restore", "window.refresh", "window.pin", "window.unpin", "form.close", "list.noData", "list.clear", "list.remove"]) {
-			said = t(key, {}, pageLanguage);
-			if (compare(said, t(key, {}, "en")) eq 0) {
+			// Not through t(): this script is kept, so it never holds a phrase marked for the Wording editor.
+			said = getLanguage().t(key, {}, pageLanguage);
+			if (compare(said, getLanguage().t(key, {}, "en")) eq 0) {
 				continue;
 			}
 			if (structKeyExists(lists, key)) {
@@ -1535,7 +1594,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// A translation's address has its language's prefix (/fr/2026/12/19/mon-article, 5.35).
 		if (len(returnStr)) {
-			returnStr = addLanguagePrefix(returnStr, arguments.language);
+			returnStr = addLanguagePrefix(returnStr, arguments.language, true);
 		}
 		// Create comments if necessary
 		if (len(arguments.commentId)) {
@@ -1554,7 +1613,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var commentLink = "";
 		// With more than one language, the post's own language decides its address (/fr/...), as in every other link (5.35).
-		if (len(arguments.postId) and languagesOn()) {
+		if (len(arguments.postId) and hasExtraLanguages()) {
 			return makeLink(postId=arguments.postId, commentId=arguments.commentId);
 		}
 		commentLink = instance.blogUrl & "/" 
@@ -1587,6 +1646,88 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// change spaces to -
 		arguments.title = replace(arguments.title," ","-","all");
 		return fitAlias(lCase(arguments.title));
+	}
+
+	// //************************************************************************************************
+	// 		Addresses (5.35): what makeAlias makes of a title, for the address of a new post, page, collection, category or tag.
+	// 		Letters with an accent become the plain letter first (makeAlias dropped them: elephant with an accent was "lphant"), and a
+	// 		title without a letter or digit of ours (Chinese, Russian, Arabic, an emoji) gets its kind and id: post-12. Addresses stay
+	// 		plain ASCII, which every web server and rewrite rule takes. An address that is already in use is never remade here.
+	// 		makeAlias itself is as it was: the names of themes and fonts are made with it on every save, and must not change.
+	// //**************************************************************************************************
+
+	public string function makeAddress(required string title, string kind = "" hint="post, page, collection, category or tag: with an id, the address of a title that has no letter or digit for one.", numeric id = "0") output="false" hint="The address for a title. Empty when the title has no letter or digit and the id isn't known yet." {
+		var made = reReplace(makeAlias(foldLetters(arguments.title)), "^-+", "");
+		if (reFind("[a-z0-9]", made)) {
+			return made;
+		}
+		return len(arguments.kind) and arguments.id gt 0 ? arguments.kind & "-" & int(arguments.id) : "";
+	}
+
+	public string function foldLetters(required string text) output="false" hint="Letters without their accents (e for e-acute, n for n-tilde), and the few that have no plain letter inside written the usual way: ss, ae, oe, o, l, d, th, i." {
+		var folded = createObject("java", "java.text.Normalizer").normalize(javaCast("string", arguments.text), createObject("java", "java.text.Normalizer$Form").valueOf("NFD"));
+		var letters = [[223, "ss"], [7838, "SS"], [230, "ae"], [198, "AE"], [339, "oe"], [338, "OE"], [248, "o"], [216, "O"], [322, "l"], [321, "L"], [273, "d"], [272, "D"], [240, "d"], [208, "D"], [254, "th"], [222, "Th"], [305, "i"]];
+		var letter = "";
+		folded = createObject("java", "java.util.regex.Pattern").compile("\p{M}+").matcher(folded).replaceAll("");
+		for (letter in letters) {
+			folded = replace(folded, chr(letter[1]), letter[2], "all");
+		}
+		return folded;
+	}
+
+	public string function makePostAddress(required string title, required boolean isPage, numeric postId = "0" hint="0 for a post that isn't saved yet: a title without letters of ours then gives an empty address, and the caller asks again with the id.", string current = "" hint="The address it has: kept when it is already the one for this title.") output="false" hint="The address of a post or page, made from its title: one no other post, page or collection of this blog has." {
+		var kind = arguments.isPage ? "page" : "post";
+		var made = makeAddress(arguments.title, kind, arguments.postId);
+		if (not len(made) or (len(arguments.current) and compare(arguments.current, made) eq 0)) {
+			return made;
+		}
+		// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
+		if (arguments.isPage) {
+			made = makeUniqueAlias(made, "page", arguments.postId);
+		}
+		return freePostAlias(made, arguments.postId);
+	}
+
+	public string function freePostAlias(required string alias, numeric postId = "0", string ending = "" hint="Kept at the end, eg. -fr for a translation.") output="false" hint="The alias with its ending, with -2, -3 when another post or page that isn't removed has it, never longer than its column." {
+		var candidate = fitAlias(arguments.alias, 100 - len(arguments.ending)) & arguments.ending;
+		var n = 1;
+		while (postAliasTaken(candidate, arguments.postId)) {
+			n++;
+			candidate = fitAlias(arguments.alias, 100 - len(arguments.ending) - len("-" & n)) & "-" & n & arguments.ending;
+		}
+		return candidate;
+	}
+
+	// These two are functions of their own because Adobe ColdFusion makes a struct written in a while condition only once: the
+	// loop asked for the first address again and again, and never ended.
+	private boolean function postAliasTaken(required string alias, required numeric postId) output="false" {
+		return arrayLen(ormExecuteQuery(
+			"SELECT PostId FROM Post as Post WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# AND Remove = false AND PostAlias = :alias AND PostId != :excludeId",
+			{ "alias": arguments.alias, "excludeId": javaCast("int", arguments.postId) }
+		)) gt 0;
+	}
+
+	private boolean function termAliasTaken(required string entity hint="Category or Tag", required string alias, required numeric id) output="false" {
+		return arrayLen(ormExecuteQuery(
+			"SELECT t.#arguments.entity#Id FROM #arguments.entity# t WHERE t.BlogRef.BlogId = :blogId AND lower(t.#arguments.entity#Alias) = :alias AND t.#arguments.entity#Id != :excludeId",
+			{ "blogId": javaCast("int", application.BlogDbObj.getBlogId()), "alias": lCase(arguments.alias), "excludeId": javaCast("int", arguments.id) }
+		)) gt 0;
+	}
+
+	public string function makeTermAddress(required string kind hint="category or tag", required string name, numeric id = "0") output="false" hint="The address of a category or tag, made from its name: one no other of its kind has. Empty when the name has no letter or digit for it and the id isn't known yet." {
+		var field = arguments.kind eq "category" ? "Category" : "Tag";
+		// 50: a longer category or tag address isn't looked up (includes/helpers/parseses.cfm).
+		var base = makeAddress(arguments.name, arguments.kind, arguments.id);
+		var candidate = fitAlias(base, 50);
+		var n = 1;
+		if (not len(base)) {
+			return "";
+		}
+		while (termAliasTaken(field, candidate, arguments.id)) {
+			n++;
+			candidate = fitAlias(base, 50 - len("-" & n)) & "-" & n;
+		}
+		return candidate;
 	}
 
 	public string function fitAlias(required string alias, numeric maxLength="100") output="false" hint="An address (alias) cut to fit its column (2026-11-20): a long title made a post address longer than PostAlias's 100 characters, and the save failed with an error page. Cuts at the last dash that fits, so no word is broken." {

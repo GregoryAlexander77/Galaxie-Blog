@@ -57,8 +57,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var posted = "";
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT DISTINCT
-				new Map (DatePosted as DatePosted)
-				FROM Post
+				new Map (Post.DatePosted as DatePosted)
+				FROM Post as Post
 				WHERE
 				DatePosted >= ");
 			cfqueryparam(value=dtMonth, cfsqltype="cf_sql_timestamp");
@@ -66,7 +66,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value=dtEndOfMonth, cfsqltype="cf_sql_timestamp");
 			writeOutput(" AND (IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" OR IsPage IS NULL) ");
+			writeOutput(" OR IsPage IS NULL) #variables.blog.shownLanguagesHql()# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Prepare the list.
@@ -1933,7 +1933,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfqueryparam(value=left(arguments.params.byAlias,100), cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			// Languages (5.35): as in getPostFromWhere.cfm, so the pages of a list count the same posts.
-			if (variables.blog.languagesOn() and not structKeyExists(arguments.params,"byEntry") and not structKeyExists(arguments.params,"anyLanguage")) {
+			if (variables.blog.hasExtraLanguages() and not structKeyExists(arguments.params,"byEntry") and not structKeyExists(arguments.params,"anyLanguage")) {
 				if (len(variables.blog.getPageLanguageCode())) {
 					writeOutput(" AND Post.Language = ");
 					cfqueryparam(value=variables.blog.getPageLanguageCode(), cfsqltype="cf_sql_varchar", maxlength="20");
@@ -2034,7 +2034,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				row = ormExecuteQuery("SELECT new map(Released as Released, Remove as Remove, DatePosted as DatePosted, IsPage as IsPage) FROM Post WHERE PostId = :postId", { postId: javaCast("int", arguments.postId) });
 				if (arrayLen(row)) {
 					state.isPage = isBoolean(row[1]["IsPage"] ?: false) and row[1]["IsPage"];
-					state.live = (isBoolean(row[1]["Released"] ?: false) and row[1]["Released"]) and not (isBoolean(row[1]["Remove"] ?: false) and row[1]["Remove"]) and isDate(row[1]["DatePosted"] ?: "") and dateCompare(row[1]["DatePosted"], variables.blog.blogNow()) lte 0;
+					state.live = (isBoolean(row[1]["Released"] ?: false) and row[1]["Released"]) and not (isBoolean(row[1]["Remove"] ?: false) and row[1]["Remove"]) and isDate(row[1]["DatePosted"] ?: "") and dateCompare(row[1]["DatePosted"], variables.blog.blogNow()) lte 0
+						// In a language readers don't see yet, it isn't live: nothing is announced, shared or sent.
+						and not variables.blog.postIsHidden(arguments.postId);
 				}
 			}
 		} catch (any cfcatch) {
@@ -2061,11 +2063,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				isPage = true;
 			}
 			// Create a new alias since the title may change. This won't change unless the title was changed.
-			postAlias = application.blog.makeAlias(arguments.title);
-			// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
-			if (isPage) {
-				postAlias = variables.blog.makeUniqueAlias(variables.blog.fitAlias(postAlias), "page");
-			}
+			// Empty for a title without letters or digits of ours (Chinese, Russian): it gets post-<id> once it has an id, below.
+			postAlias = variables.blog.makePostAddress(arguments.title, isPage);
 			// Set the UUID
 			if (len(arguments.postUuid)) {
 				uuid = arguments.postUuid;
@@ -2103,6 +2102,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				PostDbObj.setDate(variables.blog.blogNow());
 				// Save the Post.
 				EntitySave(PostDbObj);
+			}
+			if (not len(postAlias)) {
+				transaction {
+					PostDbObj.setPostAlias(variables.blog.makePostAddress(arguments.title, isPage, PostDbObj.getPostId()));
+					EntitySave(PostDbObj);
+				}
 			}
 			announce("post.created", { "postId": val(PostDbObj.getPostId())});
 			return PostDbObj.getPostId();
@@ -2148,14 +2153,14 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		// If the post has not yet been released, create a new alias since the title may change. Creating a new post link after the post has been released can impact SEO, especially if the post has already been indexed by Google.
 		if (arguments.changeTitleAndLink) {
 			// Sync the alias and title
-			postAlias = application.blog.makeAlias(arguments.title);
-			// A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08).
-			if (isPage) {
-				postAlias = variables.blog.makeUniqueAlias(variables.blog.fitAlias(postAlias), "page", structKeyExists(arguments, "postId") ? val(arguments.postId) : 0);
-			}
+			postAlias = variables.blog.makePostAddress(arguments.title, isPage, val(arguments.postId), getPost[1]["PostAlias"] ?: "");
 		} else {
 			// Use the previous post alias for the link. If there is an error here it generally means that the getPost method did not return a post. Check the arguments for the getPost function above.
-			postAlias = getPost[1]["PostAlias"];
+			postAlias = getPost[1]["PostAlias"] ?: "";
+			// Saved before titles in Chinese, Russian and the like had an address: it gets one, as it can't be opened without.
+			if (not len(postAlias)) {
+				postAlias = variables.blog.makePostAddress(arguments.title, isPage, val(arguments.postId));
+			}
 		}
 		// Handle the post
 		// Fix the tags that may come in with a &lt; and &gt; characters that tinyMce puts in. Most of the directives will be used using the postHeader interface which uses a textaread instead of tiny mce.
@@ -2370,7 +2375,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		variables.blog.flushGalaxieCache(type='post', postId='#arguments.postId#');
 		// It's live now: tell the search engines (2026-11-11).
 		variables.blog.indexNowAfter(arguments.postId);
-		announce("post.published", { "postId": val(arguments.postId), "isPage": postLiveState(arguments.postId).isPage });
+		announce(variables.blog.postIsHidden(arguments.postId) ? "post.updated" : "post.published", { "postId": val(arguments.postId), "isPage": postLiveState(arguments.postId).isPage });
 		return PostDbObj.getPostId();
 	}
 
@@ -3574,7 +3579,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		variables.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
 		variables.blog.indexNowAfter(val(arguments.postId), before, not arguments.released);
 		state = postLiveState(val(arguments.postId));
-		announce(arguments.released ? "post.published" : "post.unpublished", { "postId": val(arguments.postId), "isPage": state.isPage });
+		// A language readers don't see yet: nothing went live.
+		announce(arguments.released ? (variables.blog.postIsHidden(arguments.postId) ? "post.updated" : "post.published") : "post.unpublished", { "postId": val(arguments.postId), "isPage": state.isPage });
 		response.success = true;
 		return response;
 	}

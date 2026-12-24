@@ -66,6 +66,10 @@
 	param name="attributes.clear" default="false" type="boolean";
 	// Used to clear all items from the cache. Requires the cacheDirectory if you want to delete all of the files within a cache directory when using file with the fileType of html
 	param name="attributes.clearAll" default="false" type="boolean";
+	// A page with a phrase marked for the Wording editor (?showText=, 5.35) is neither kept nor taken from the cache.
+	if (structKeyExists(request, "galaxieShowText") and not attributes.clear and not attributes.clearAll) {
+		attributes.disabled = true;
+	}
 	// Specify the cacheDirectory if you want to clear the HTML-based file cache.
 	param name="attributes.cacheDirectory" default="" type="string";
 	// Debug prints the process on the page

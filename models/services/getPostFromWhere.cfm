@@ -108,13 +108,17 @@
 				AND Post.PostId IN (<cfqueryparam value="#arguments.postIdList#" cfsqltype="cf_sql_varchar" list="Yes">)
 			</cfif>
 			<!--- Languages (5.35): on a blog with more than one, lists show the page's language only, and an address finds the post in its
-			own language. Not for a post asked for by its id (byEntry, postIdList), nor with params.anyLanguage. --->
-			<cfif application.blog.languagesOn() and not structKeyExists(arguments.params,"byEntry") and not len(arguments.postIdList) and not structKeyExists(arguments.params,"anyLanguage")>
+			own language. Not for a post asked for by its id (byEntry, postIdList), nor with params.anyLanguage. A language that isn't
+			shown yet counts too: its posts stay out of the main language's lists. The last case: a post by its id for a visitor
+			(params.shownLanguagesOnly), related posts and the sitemap leave out the posts of a hidden language. --->
+			<cfif application.blog.hasExtraLanguages() and not structKeyExists(arguments.params,"byEntry") and not len(arguments.postIdList) and not structKeyExists(arguments.params,"anyLanguage")>
 				<cfif len(application.blog.getPageLanguageCode())>
 					AND Post.Language = <cfqueryparam value="#application.blog.getPageLanguageCode()#" cfsqltype="cf_sql_varchar" maxlength="20">
 				<cfelse>
 					AND (Post.Language IS NULL OR Post.Language = '' OR Post.Language = <cfqueryparam value="#application.blog.getTranslations().getMain().code#" cfsqltype="cf_sql_varchar" maxlength="20">)
 				</cfif>
+			<cfelseif len(arguments.postIdList) or structKeyExists(arguments.params,"anyLanguage") or structKeyExists(arguments.params,"shownLanguagesOnly")>
+				#application.blog.shownLanguagesHql()#
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byAlias")>
 				AND Post.PostAlias = <cfqueryparam value="#left(arguments.params.byAlias,100)#" cfsqltype="cf_sql_varchar" maxlength="100">

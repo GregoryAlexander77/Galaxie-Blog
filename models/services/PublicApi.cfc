@@ -2355,7 +2355,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (not val(arguments.postId)) {
 			return {};
 		}
-		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)) }, showPages = true, showBlogPosts = true,
+		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)), shownLanguagesOnly: true }, showPages = true, showBlogPosts = true,
 			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
 		if (not arrayLen(rows)) {
 			return {};
@@ -2372,7 +2372,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (not val(arguments.postId)) {
 			return "";
 		}
-		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)) }, showPages = true, showBlogPosts = true,
+		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)), shownLanguagesOnly: true }, showPages = true, showBlogPosts = true,
 			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
 		return arrayLen(rows) ? postHtml(rows[1]) : "";
 	}
@@ -2490,8 +2490,10 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var out = [];
 		var lookup = arguments.kind eq "Category" ? "PostCategoryLookup" : "PostTagLookup";
 		var refName = arguments.kind eq "Category" ? "CategoryRef" : "TagRef";
+		// Not the posts of a language that isn't shown.
+		var termLanguages = len(application.blog.shownLanguagesHql()) ? " AND Lookup.PostRef.PostId IN (SELECT Post.PostId FROM Post as Post WHERE 1 = 1 #application.blog.shownLanguagesHql()#)" : "";
 		for (row in ormExecuteQuery("SELECT new Map (Lookup.#refName#.#arguments.kind#Id as Id, count(Lookup.PostRef) as PostCount) FROM #lookup# as Lookup
-				WHERE Lookup.PostRef.Released = :yes AND Lookup.PostRef.Remove = :no AND (Lookup.PostRef.IsPage = :no OR Lookup.PostRef.IsPage IS NULL)
+				WHERE Lookup.PostRef.Released = :yes AND Lookup.PostRef.Remove = :no AND (Lookup.PostRef.IsPage = :no OR Lookup.PostRef.IsPage IS NULL) #termLanguages#
 				GROUP BY Lookup.#refName#.#arguments.kind#Id", { yes: true, no: false })) {
 			counts[toString(row["Id"])] = val(row["PostCount"]);
 		}
@@ -2531,7 +2533,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		for (row in ormExecuteQuery("SELECT new Map (Post.PostId as PostId, Post.PostAlias as PostAlias, Post.Title as Title, Post.IsPage as IsPage, Post.Released as Released, Post.Remove as Remove)
 				FROM Post as Post WHERE Post.PostId IN (#arrayToList(clean)#)")) {
 			out[toString(row["PostId"])] = {
-				public: (isBoolean(row["Released"] ?: "") and row["Released"]) and not (isBoolean(row["Remove"] ?: "") and row["Remove"]),
+				public: (isBoolean(row["Released"] ?: "") and row["Released"]) and not (isBoolean(row["Remove"] ?: "") and row["Remove"])
+					and not application.blog.postIsHidden(row["PostId"]),
 				isPage: isBoolean(row["IsPage"] ?: "") and row["IsPage"],
 				alias: toString(row["PostAlias"] ?: ""),
 				title: toString(row["Title"] ?: "")

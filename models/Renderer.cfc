@@ -4815,7 +4815,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			emailBody=emailBody,
 			callToActionText=callToActionText,
 			callToActionLink=callToActionLink,
-			unSubscribeLink=unSubscribeLink
+			unSubscribeLink=unSubscribeLink,
+			// The post's language, for the footer: it was in the main language.
+			language=postEmailLanguage
 		);
 
 		// Return it

@@ -17,7 +17,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				pc = entityNew("PageCollection");
 				pc.setBlogRef(application.BlogDbObj);
 				// Never an alias a page or another collection already has (2026-12-08, see makeUniqueAlias).
-				pc.setCollectionAlias(variables.blog.makeUniqueAlias(variables.blog.makeAlias(arguments.title), "collection"));
+				pc.setCollectionAlias(variables.blog.makeUniqueAlias(variables.blog.makeAddress(arguments.title), "collection"));
 				pc.setThemeRef(0);
 				pc.setCreated(now());
 				// Never NULL: getAllPageCollections reads it, and on Lucee a NULL leaves the key out of its row (2026-12-08).
@@ -38,6 +38,13 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				pc.setShowInMenu(arguments.showInMenu ? true : false);
 			}
 			EntitySave(pc);
+		}
+		// A title without letters or digits of ours (Chinese, Russian): collection-<id>, now that it has an id.
+		if (arguments.pageCollectionId eq 0 and not len(pc.getCollectionAlias() ?: "")) {
+			transaction {
+				pc.setCollectionAlias(variables.blog.makeUniqueAlias(variables.blog.makeAddress(arguments.title, "collection", pc.getPageCollectionId()), "collection", pc.getPageCollectionId()));
+				EntitySave(pc);
+			}
 		}
 		variables.blog.flushGalaxieCache('pageCollection');
 		return pc.getPageCollectionId();
