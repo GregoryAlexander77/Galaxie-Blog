@@ -1,0 +1,93 @@
+/* The journey player (2026-12-25): preview/journey.cfm and assets/js/galaxieJourney.js. It fills the frame a map hero has. */
+html, body { margin: 0; height: 100%; background: #1d2b26; }
+#gj { position: fixed; inset: 0; container-type: size; overflow: hidden; background: #1d2b26; color: #fff; font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+#gj button { font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
+#gj button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#gj [hidden] { display: none !important; }
+#gj-map { position: absolute; inset: 0; }
+#gj-map:not(.free) canvas { cursor: pointer; }
+.maplibregl-control-container { display: none; }
+
+/* Before Play: the cover, the title and the button. */
+#gj-still { position: absolute; inset: 0; z-index: 6; overflow: hidden; background: linear-gradient(135deg, #2f5d50, #1d2b26 60%, #7a3a1a); transition: opacity .7s ease; }
+#gj-still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#gj-still::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8,14,12,0) 30%, rgba(8,14,12,.78)); }
+#gj.on #gj-still { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
+#gj-lead { position: absolute; left: 28px; right: 28px; bottom: 26px; z-index: 1; }
+#gj h2 { margin: 0; font-weight: 800; font-size: 38px; line-height: 1.1; overflow-wrap: anywhere; }
+#gj-lead p { margin: 6px 0 16px; font-size: 16px; line-height: 1.35; }
+#gj-go { height: 46px; padding: 0 22px 0 18px; border: 0; border-radius: 23px; background: #c24f00; color: #fff; }
+#gj-go svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; margin: -2px 8px 0 0; }
+#gj-go[disabled] { background: #5d4334; cursor: default; }
+
+/* The pictures: a card on the right with the map around it, or, with .fill, the whole hero. The card's size and place are only here. */
+#gj-pic { position: absolute; z-index: 3; overflow: hidden; right: 16px; top: 16px; width: 44cqw; max-width: 620px; height: calc(100cqh - 100px); max-height: 440px; border-radius: 12px; background: #0f1a16; box-shadow: 0 6px 24px rgba(0,0,0,.45); transition: opacity .6s ease, transform .6s ease; }
+#gj-pic:not(.on) { opacity: 0; pointer-events: none; visibility: hidden; transform: translateY(8px); transition: opacity .6s ease, transform .6s ease, visibility 0s .6s; }
+#gj-pic figure { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .8s; }
+#gj-pic figure.in { opacity: 1; }
+#gj-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: gj-near 12s linear both; }
+#gj-pic .tall img { object-fit: contain; animation: none; }
+#gj-pic .tall img.blur { object-fit: cover; filter: blur(22px) brightness(.55); inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); }
+#gj-pic figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; font-size: 14.5px; line-height: 1.35; background: linear-gradient(transparent, rgba(8,14,12,.8)); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#gj.fill #gj-pic { inset: 0; width: auto; max-width: none; height: auto; max-height: none; border-radius: 0; box-shadow: none; transform: none; }
+#gj.fill #gj-pic figcaption { top: 0; bottom: auto; padding: 14px 64px 26px 20px; background: linear-gradient(rgba(8,14,12,.7), transparent); }
+@keyframes gj-near { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+/* The bar: one line of words, the speed, play and pause, and how far along. */
+#gj-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 44px 16px 7px 20px; background: linear-gradient(transparent, rgba(8,14,12,.8)); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 0 10px; pointer-events: none; transition: opacity .5s; }
+#gj-bar > button, #gj-bar a { pointer-events: auto; }
+#gj:not(.on) #gj-bar, #gj:not(.on) #gj-stops { opacity: 0; visibility: hidden; }
+#gj-cap { margin: 0 0 9px; font-size: 18px; line-height: 1.3; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#gj-cap b { font-weight: 700; }
+.gj-score { display: inline-block; margin-left: 10px; padding: 1px 8px; border-left: 6px solid var(--c); border-radius: 6px; background: rgba(8,14,12,.6); font-size: 13px; white-space: nowrap; }
+.gj-b { width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(8,14,12,.6); color: #fff; padding: 0; }
+.gj-b:hover { background: rgba(8,14,12,.85); }
+.gj-b svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
+#gj-pp, #gj #gj-speed { margin-bottom: 6px; }
+#gj #gj-speed { width: auto; min-width: 92px; padding: 0 13px 0 10px; border-radius: 21px; font-size: 13.5px; }
+#gj-speed svg { width: 18px; height: 18px; margin-right: 5px; }
+#gj-speed svg, #gj-full svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#gj-track { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.38); position: relative; }
+#gj-line { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: 0 0; transform: scaleX(0); }
+#gj-src { grid-column: 1 / -1; margin: 5px 0 0; font-size: 10.5px; line-height: 14px; opacity: .92; }
+#gj-src a { color: inherit; }
+#gj-full { position: absolute; right: 14px; top: 14px; z-index: 7; }
+#gj.on.card #gj-full { right: auto; left: 14px; }
+
+/* The full map: the stops down the left side. */
+#gj-stops { display: none; }
+#gj.full #gj-stops { position: absolute; z-index: 4; left: 14px; top: 68px; max-height: calc(100cqh - 200px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#gj #gj-stops button { border: 0; border-radius: 9px; padding: 8px 12px; background: rgba(8,14,12,.6); color: #fff; text-align: left; font-size: 14px; font-weight: 500; max-width: 230px; }
+#gj #gj-stops button[aria-current="true"] { background: #fff; color: #1d2b26; }
+#gj.full #gj-pic { max-width: 760px; max-height: 620px; }
+
+/* On the map. */
+.gj-car { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; background: #f0a81c; border: 4px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.gj-end > div { box-sizing: border-box; transition: transform .8s ease; }
+.gj-end .circle { width: 22px; height: 22px; border-radius: 50%; background: #d9412f; border: 4px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.gj-end .icon { width: 38px; height: 38px; padding: 7px; border-radius: 50%; background: #d9412f; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.gj-end .icon svg { display: block; width: 100%; height: 100%; fill: #fff; }
+.gj-end .picture { width: 54px; height: 54px; border-radius: 50%; background: #d9412f center / cover; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+#gj.there .gj-end .picture { transform: scale(1.7); }
+
+@container (max-width: 600px) {
+	#gj-lead { left: 16px; right: 16px; bottom: 16px; }
+	#gj h2 { font-size: 25px; }
+	#gj-lead p { font-size: 14px; margin: 4px 0 12px; }
+	#gj-go { height: 44px; }
+	#gj-bar { padding: 34px 10px 5px 13px; }
+	#gj-cap { font-size: 15px; margin-bottom: 8px; }
+	#gj-pp, #gj #gj-speed { margin-bottom: 4px; }
+	#gj #gj-speed { min-width: 80px; padding: 0 10px 0 8px; font-size: 12.5px; }
+	#gj-src { font-size: 9.5px; margin-top: 3px; }
+	.gj-b { width: 40px; height: 40px; }
+	#gj-full { right: 8px; top: 8px; }
+	#gj.on.card #gj-full { left: 8px; }
+	#gj:not(.fill) #gj-pic { right: 8px; left: 56px; top: 8px; width: auto; height: 46cqh; }
+	#gj.full #gj-stops { left: 8px; right: 8px; top: auto; bottom: 88px; flex-direction: row; overflow-x: auto; max-height: none; }
+	#gj #gj-stops button { white-space: nowrap; flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	#gj-pic img { animation: none; }
+	#gj-pic, #gj-pic figure, #gj-still { transition: none !important; }
+}

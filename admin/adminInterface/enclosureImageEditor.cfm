@@ -248,9 +248,9 @@
 		// rebuilding it from scratch - see the two "UPPY PIPELINE" markers further down. "editimage" edits an image
 		// already in the content (alt text, dimensions).
 		if (session.isMobile) {
-			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | movingHero heroText heroStyle | media videoUpload | removeHero";
+			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | movingHero journey | heroText heroStyle | media videoUpload | removeHero";
 		} else {
-			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting | removeHero";
+			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting journey | removeHero";
 		}
 		// What this owner's Hero window offers (Heroes.cfc getOwnerConfig features): a collection's video has no captions or cover window yet.
 		// Uploading captions: what api/Media.cfc uploadFile asks (2026-12-16).
@@ -283,6 +283,8 @@
 			includeMovingHero = false;
 			toolbarString = replace(replace(toolbarString, " movingHero", ""), " webVttUpload", "");
 		}
+		// A journey (2026-12-25): a road trip that plays in the hero, window 170.
+		includeJourney = true;
 		includeHeroText = true;
 		// Hero style (window 120) and Remove hero (11-04, owner: they were at the bottom of this window, which made it long).
 		includeHeroStyle = true;
@@ -555,7 +557,7 @@
 		<!--- The windows opened from this one close with it (11-05, owner: Hero style was still open after a video upload closed this
 		window). The cover window is left alone: the cover reminder opens it after a hero save. --->
 		window.galaxieCloseHeroChildWindows = function () {
-			$.each(["postHeroStyleWindow", "postHeroTextWindow", "movingHeroWizardWindow", "gradientEditorWindow", "gradientPasteEditorWindow", "heroAnimationEditorWindow"], function (i, id) {
+			$.each(["postHeroStyleWindow", "postHeroTextWindow", "movingHeroWizardWindow", "journeyWindow", "gradientEditorWindow", "gradientPasteEditorWindow", "heroAnimationEditorWindow"], function (i, id) {
 				var w = $("#" + id).data("kendoWindow");
 				if (w) { try { w.destroy(); } catch (e) {} }
 			});

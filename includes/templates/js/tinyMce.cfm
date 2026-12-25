@@ -111,6 +111,7 @@
 		// separate buttons in the post editor.
 		param name="includeScene" default="false";
 		param name="includeMovingHero" default="false";
+		param name="includeJourney" default="false";
 		param name="includeHeroText" default="false";
 		// The Hero window's Hero style and Remove hero buttons (11-04, moved out of the bottom of the window).
 		param name="includeHeroStyle" default="false";
@@ -288,7 +289,7 @@
 				file: {title: 'File', items: 'preview print'},
 				edit: {title: 'Edit', items: 'undo redo | cut copy paste | selectall | removeHero'},
 				<!--- Same order as the toolbar buttons (enclosureImageEditor.cfm toolbarString), with Hero text in it too (owner, 10-23). --->
-				insert: {title: 'Insert', items: 'image gradient heroAnimation heroCoverImage | carousel scene movingHero | heroText | media videoUpload webVttUpload videoCoverUpload | map mapRouting'},
+				insert: {title: 'Insert', items: 'image gradient heroAnimation heroCoverImage | carousel scene movingHero | heroText | media videoUpload webVttUpload videoCoverUpload | map mapRouting journey'},
 				format: {title: 'Format', items: 'heroText heroStyle'},
 				view: {title: 'View', items: 'code | visualaid | preview fullscreen'}
 			},
@@ -1193,6 +1194,20 @@
 					icon: 'movingHero',
 					text: 'Moving hero',
 					onAction: function () { if (window.galaxieOpenMovingHero) { galaxieOpenMovingHero(); } }
+				});
+			</cfif>
+			<cfif includeJourney>
+				<!--- Journey (2026-12-25, owner): a road trip that plays in the hero, with pictures along the way, window 170 (journeyEditor.cfm). --->
+				editor.ui.registry.addIcon('journey', '<svg><span data-fa-symbol="journey" class="fontAwesomeIcon fas fa-route">&nbsp;</span></svg>');
+				editor.ui.registry.addButton('journey', {
+					text: '<i class="fontAwesomeIcon fas fa-route"></i>',
+					tooltip: 'Journey: a road trip that plays, with your pictures',
+					onAction: function (_) { createAdminInterfaceWindow(170,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>); }
+				});
+				editor.ui.registry.addMenuItem('journey', {
+					icon: 'journey',
+					text: 'Journey',
+					onAction: function () { createAdminInterfaceWindow(170,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>); }
 				});
 			</cfif>
 			<cfif includeHeroStyle>

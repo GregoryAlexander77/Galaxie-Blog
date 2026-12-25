@@ -1,0 +1,454 @@
+/*
+	The journey player (2026-12-25): a road trip in a post's hero. preview/journey.cfm writes the page and window.galaxieJourney:
+		journey   what models/services/Journeys.cfc keeps: the points, the road's line and the options
+		words     the player's text in the reader's language
+		files     where MapLibre is
+		full      true when the page was opened on its own, as the full map
+
+	Nothing is asked from the map servers until the reader presses Play: before that there is only the cover picture.
+
+	The pictures of the land come from the US Geological Survey (the United States only), streets and names from OpenFreeMap, and the
+	road's line was looked up once with OSRM when the journey was saved. Their credits stay on the map.
+
+	The speed: one even speed on the screen from start to end, whatever the bends do. It eases only near a stop whose pictures are still
+	showing, and near the finish. It goes by the clock, so a slow computer shows fewer pictures a second but the drive takes as long.
+*/
+(function () {
+	"use strict";
+
+	var page = window.galaxieJourney, J = page.journey, words = page.words;
+	var box = document.getElementById("gj"), $ = function (id) { return document.getElementById("gj-" + id); };
+	var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	var RATES = { slow: 0.6, normal: 1, fast: 1.6 }, SPEEDS = ["slow", "normal", "fast"];
+	// The stretch colors, from least to most scenic.
+	var SCORES = ["#6f8fa6", "#7fb09a", "#e2c04f", "#ef8f35", "#d9412f"];
+	var STYLE = "https://tiles.openfreemap.org/styles/liberty";
+	var GROUND = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/";
+	var CREDITS = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS</a>';
+	var MAP_CREDITS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+	var ICONS = {
+		play: "M8 5v14l11-7z", pause: "M7 5h3.500v14H7zM13.500 5H17v14h-3.500z",
+		flag: "M6 3h2v1h10l-2 4 2 4H8v9H6z", star: "M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.7z",
+		camera: "M9 4h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7.500a1 1 0 0 1 1-1h3.500zM12 8.500a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+		heart: "M12 20.500C5 15.500 3 12 3 8.800A4.800 4.800 0 0 1 12 6.500a4.800 4.800 0 0 1 9 2.300c0 3.200-2 6.700-9 11.700z"
+	};
+	var map = null, car = null, loading = null, hasSatellite = J.map === "satellite";
+	var road, cruise, zoom, speed = SPEEDS.indexOf(J.speed) < 0 ? "normal" : J.speed;
+	var pos = 0, velocity = 0, next = 0, running = false, ended = false, frame = 0, last = 0, lastAhead = 0, wait = 0;
+	var queue = [], showing = null, shown = 0, open = 0, said = "";
+
+	// ---------- the road ----------
+
+	function decode(text) {
+		var out = [], i = 0, lat = 0, lon = 0;
+		function step() {
+			var shift = 0, value = 0, c;
+			do { c = text.charCodeAt(i++) - 63; value |= (c & 31) << shift; shift += 5; } while (c >= 32);
+			return value & 1 ? ~(value >> 1) : value >> 1;
+		}
+		while (i < text.length) { lat += step(); lon += step(); out.push([lon / 1e5, lat / 1e5]); }
+		return out;
+	}
+	function km(a, b) {
+		var c = Math.cos((a[1] + b[1]) * Math.PI / 360);
+		return Math.hypot((b[0] - a[0]) * c, b[1] - a[1]) * 111.2;
+	}
+	function between(list, d) {
+		var a = 0, b = list.length - 1, m;
+		while (b - a > 1) { m = (a + b) >> 1; if (list[m] <= d) { a = m; } else { b = m; } }
+		return a;
+	}
+	function pointAt(d) {
+		d = Math.max(0, Math.min(road.km, d));
+		var k = between(road.d, d), f = (d - road.d[k]) / ((road.d[k + 1] - road.d[k]) || 1), p = road.p[k], q = road.p[k + 1];
+		return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+	}
+	function piece(a, b) {
+		return [pointAt(a)].concat(road.p.slice(between(road.d, a) + 1, between(road.d, b) + 1), [pointAt(b)]);
+	}
+	// The camera follows a smoothed copy of the road, so bends don't shake it. even(d) is how far the camera moves for each km of road
+	// there: dividing by it keeps the speed on the screen the same on straight and winding parts.
+	function cameraPath(width) {
+		var n = Math.max(60, Math.min(4000, Math.round(road.km / (width * 0.27)))), step = road.km / n, reach = Math.ceil(3 * width / step);
+		var pts = [], out = [], moved = [0], i, k, x, y, q, m, p;
+		for (i = 0; i <= n; i++) { pts.push(pointAt(i * step)); }
+		for (i = 0; i <= n; i++) {
+			x = y = q = 0;
+			for (k = -reach; k <= reach; k++) {
+				p = pts[Math.max(0, Math.min(n, i + k))]; m = Math.exp(-0.5 * Math.pow(k * step / width, 2));
+				x += p[0] * m; y += p[1] * m; q += m;
+			}
+			out.push([x / q, y / q]);
+		}
+		for (i = 1; i <= n; i++) { moved.push(moved[i - 1] + km(out[i - 1], out[i])); }
+		road.moved = moved[n];
+		road.camera = function (d) {
+			var f = Math.max(0, Math.min(n - 1e-6, d / step)), i = Math.floor(f), t = f - i;
+			var a = out[Math.max(0, i - 1)], b = out[i], c = out[i + 1], e = out[Math.min(n, i + 2)];
+			return [0, 1].map(function (z) {
+				return 0.5 * (2 * b[z] + (c[z] - a[z]) * t + (2 * a[z] - 5 * b[z] + 4 * c[z] - e[z]) * t * t + (3 * b[z] - a[z] - 3 * c[z] + e[z]) * t * t * t);
+			});
+		};
+		road.even = function (d) {
+			var i = Math.max(0, Math.min(n, d / step)), a = Math.max(0, Math.floor(i) - 2), b = Math.min(n, Math.floor(i) + 3);
+			return Math.max(0.3, (moved[b] - moved[a]) / ((b - a) * step));
+		};
+	}
+	function measure() {
+		box.classList.toggle("fill", !inCard()); box.classList.toggle("card", inCard());
+		var p = J.road ? decode(J.road) : J.points.map(function (q) { return [q.lon, q.lat]; }), d = [0], i, sum = 0, whole = 0, at, best, near, span;
+		for (i = 1; i < p.length; i++) { d.push(d[i - 1] + km(p[i - 1], p[i])); }
+		road = { p: p, d: d, km: d[d.length - 1], stops: [] };
+		(J.legs || []).forEach(function (leg) { whole += leg; });
+		road.miles = J.miles > 0 ? J.miles : road.km / 1.609344;
+		J.points.forEach(function (point, n) {
+			if (!J.road) { at = d[n]; }
+			else {
+				// The router's distance says about where on the line the stop is; the nearest place around there is where it is.
+				if (n) { sum += J.legs[n - 1]; }
+				at = whole ? sum / whole * road.km : 0; span = Math.max(0.5, road.km * 0.02); best = 1e9;
+				if (n === J.points.length - 1) { at = road.km; }
+				else if (n) {
+					for (i = between(d, Math.max(0, at - span)), near = at; i < d.length && d[i] <= at + span; i++) {
+						if (km(p[i], [point.lon, point.lat]) < best) { best = km(p[i], [point.lon, point.lat]); near = d[i]; }
+					}
+					at = near;
+				}
+			}
+			if (!point.via) { road.stops.push({ at: at, name: String(point.name), score: +point.score || 0, pictures: point.pictures || [] }); }
+		});
+		// The speed: time for each stop and each mile, and in the card, time for every picture on the way.
+		var pictures = 0, seconds;
+		road.stops.forEach(function (s) { pictures += s.pictures.length; });
+		seconds = Math.max(16, road.stops.length * 3.5 + Math.min(90, road.miles * 0.11));
+		zoom = zoomFor(road.km / seconds);
+		if (inCard()) { seconds = Math.max(seconds, pictures * J.photoSeconds * 1.08); }
+		road.seconds = seconds;
+		cameraPath(Math.min(Math.max(0.2, road.km / 12), 3 * Math.pow(2, 9.15 - zoom)));
+		cruise = road.moved / seconds;
+	}
+	// The faster the drive, the further out the camera, so the land goes by at the same pace on a short trip and on a long one.
+	function zoomFor(speedNeeded) {
+		var base = 7.8 + Math.min(1.35, box.clientWidth / 640) - Math.log(Math.max(0.05, speedNeeded) / 6.6) / Math.LN2;
+		return Math.max(4.6, Math.min(12.4, base + ({ closer: 0.8, wider: -0.8 }[J.distance] || 0)));
+	}
+	// Pictures in a card with the map around it, or over the whole hero. Phones have their own setting.
+	function inCard() {
+		return (box.clientWidth <= 600 ? J.photosPhone : J.photos) !== "fill";
+	}
+
+	// ---------- the map ----------
+
+	function get(src, css) {
+		return new Promise(function (ok, no) {
+			var e = document.createElement(css ? "link" : "script");
+			e.onload = ok; e.onerror = function () { no(new Error("The map's files could not be loaded")); };
+			if (css) { e.rel = "stylesheet"; e.href = src; } else { e.src = src; }
+			document.head.appendChild(e);
+		});
+	}
+	var LINES = { road_motorway: 0.55, road_trunk_primary: 0.3, boundary_2: 0.6, boundary_3: 0.8 };
+	function overLand(style) {
+		if (!hasSatellite) { return style; }
+		style.layers.forEach(function (l) {
+			if (l.type === "background") { l.paint = { "background-color": "#0c1e30" }; return; }
+			if (l.type === "symbol") {
+				if (/shield/.test(l.id)) { return; }
+				l.paint = Object.assign({}, l.paint, { "text-color": "#ffffff", "text-halo-color": "rgba(8,18,14,.85)", "text-halo-width": 1.4 });
+				return;
+			}
+			if (l.id in LINES) { l.paint = Object.assign({}, l.paint, { "line-color": "#ffffff", "line-opacity": LINES[l.id] }); return; }
+			l.layout = Object.assign({}, l.layout, { visibility: "none" });
+		});
+		style.sources.ground = { type: "raster", tiles: [GROUND + "{z}/{y}/{x}"], tileSize: 256, maxzoom: 15 };
+		style.sources.far = { type: "raster", tiles: [GROUND + "{z}/{y}/{x}"], tileSize: 256, maxzoom: 6 };
+		style.layers.splice(1, 0,
+			{ id: "gj-far", type: "raster", source: "far", paint: { "raster-fade-duration": 0 } },
+			{ id: "gj-ground", type: "raster", source: "ground", paint: { "raster-fade-duration": 250, "raster-brightness-min": 0.04, "raster-saturation": 0.08 } },
+			{ id: "gj-sea", type: "fill", source: "openmaptiles", "source-layer": "water", filter: ["==", ["get", "class"], "ocean"], paint: { "fill-color": "#1a3d62" } });
+		return style;
+	}
+	function scoreColor(score) { return SCORES[Math.max(0, Math.min(4, Math.ceil(score / 2) - 1))]; }
+	function lines() {
+		var parts = [], from = 0;
+		if (!J.showScore) { return { type: "FeatureCollection", features: [{ type: "Feature", properties: { c: J.lineColor }, geometry: { type: "LineString", coordinates: road.p } }] }; }
+		road.stops.forEach(function (s, i) {
+			if (!i) { return; }
+			parts.push({ type: "Feature", properties: { c: s.score ? scoreColor(s.score) : J.lineColor }, geometry: { type: "LineString", coordinates: piece(from, s.at) } });
+			from = s.at;
+		});
+		return { type: "FeatureCollection", features: parts };
+	}
+	function load() {
+		if (loading) { return loading; }
+		loading = Promise.all([window.maplibregl || get(page.files.js), get(page.files.css, true), fetch(STYLE).then(function (r) { if (!r.ok) { throw new Error("The map answered " + r.status); } return r.json(); })]).then(function (got) {
+			return new Promise(function (ok, no) {
+				var gl = window.maplibregl, slow = setTimeout(function () { no(new Error("The map took too long")); }, 30000), going = false;
+				map = new gl.Map({ container: "gj-map", style: overLand(got[2]), center: pointAt(0), zoom: zoom, minZoom: 2, maxZoom: 15, maxPitch: 60, attributionControl: false,
+					fadeDuration: 200, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), interactive: true });
+				hands(false);
+				// Outside the United States there are no pictures close up: the ones from far out stay underneath.
+				map.on("error", function () {});
+				map.once("style.load", function () {
+					var first = (map.getStyle().layers.filter(function (l) { return l.type === "symbol"; })[0] || {}).id;
+					var round = { "line-cap": "round", "line-join": "round" }, e = document.createElement("div");
+					map.addSource("gj-road", { type: "geojson", data: lines(), tolerance: 0.2 });
+					map.addLayer({ id: "gj-edge", type: "line", source: "gj-road", layout: round, paint: { "line-color": hasSatellite ? "#ffffff" : "#4a3520", "line-width": 9 } }, first);
+					map.addLayer({ id: "gj-line", type: "line", source: "gj-road", layout: round, paint: { "line-color": ["get", "c"], "line-width": 5.5 } }, first);
+					map.addSource("gj-stops", { type: "geojson", data: { type: "FeatureCollection", features: road.stops.slice(0, -1).map(function (s) {
+						return { type: "Feature", properties: { name: s.name }, geometry: { type: "Point", coordinates: pointAt(s.at) } };
+					}) } });
+					map.addLayer({ id: "gj-stop", type: "circle", source: "gj-stops", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#23352c", "circle-stroke-width": 2 } });
+					e.className = "gj-car";
+					car = new gl.Marker({ element: e, subpixelPositioning: true }).setLngLat(pointAt(0)).addTo(map);
+					drawEnd();
+					place();
+					clearTimeout(slow);
+					// Give the first pictures a moment, then go.
+					var go = function () { if (!going) { going = true; ok(); } };
+					map.once("idle", go); setTimeout(go, 3500);
+				});
+			});
+		});
+		loading.catch(function () { loading = null; if (map) { map.remove(); map = null; } });
+		return loading;
+	}
+	// The reader's hands on the map: only on the full map, while it is paused. In the hero, scrolling scrolls the post.
+	function hands(on) {
+		if (!map) { return; }
+		["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "keyboard"].forEach(function (k) { map[k][on ? "enable" : "disable"](); });
+		["dragRotate", "boxZoom", "touchPitch"].forEach(function (k) { map[k].disable(); });
+		$("map").classList.toggle("free", on);
+	}
+	function drawEnd() {
+		var e = document.createElement("div"), i = document.createElement("div"), kind = J.end, picture = J.endPicture;
+		var lastStop = road.stops[road.stops.length - 1];
+		if (kind === "picture" && !picture) { picture = lastStop.pictures.length ? lastStop.pictures[0].src : ""; kind = picture ? kind : "circle"; }
+		e.className = "gj-end";
+		i.className = kind === "circle" || kind === "picture" ? kind : "icon";
+		if (i.className === "icon") { i.innerHTML = svg(ICONS[kind] || ICONS.flag); }
+		if (kind === "picture") { i.style.backgroundImage = 'url("' + picture.replace(/["\\\n]/g, "") + '")'; }
+		e.appendChild(i);
+		new window.maplibregl.Marker({ element: e }).setLngLat(pointAt(road.km)).addTo(map);
+	}
+	function svg(path) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + path + '"/></svg>'; }
+
+	function room() {
+		// The card stands on the right, so the car drives in the middle of what is left.
+		var side = inCard() && box.clientWidth > 600 && road.stops.some(function (s) { return s.pictures.length; }) ? $("pic").offsetWidth + 20 : 0;
+		var under = inCard() && box.clientWidth <= 600 ? box.clientHeight * 0.3 : 0;
+		return { top: 20 + under, bottom: box.clientHeight * 0.16, left: 0, right: side };
+	}
+	function view() { return { center: road.camera(pos), zoom: zoom, pitch: 42, bearing: 0, padding: room() }; }
+	function place() {
+		map.jumpTo(view());
+		car.setLngLat(pointAt(pos));
+		tell();
+	}
+	function finalView() {
+		map[calm ? "jumpTo" : "flyTo"](Object.assign(view(), { center: pointAt(road.km), zoom: Math.min(13.5, zoom + 2.8), duration: 4200, curve: 1, essential: true }));
+	}
+	// Ask for the next pictures of the land just before the camera needs them.
+	var asked = {};
+	function ahead(t) {
+		if (!hasSatellite || t - lastAhead < 900) { return; }
+		lastAhead = t;
+		var z = Math.max(0, Math.min(15, Math.round(zoom + 1))), n = Math.pow(2, z), left = 8;
+		[3, 5].forEach(function (s) {
+			var d = pos + velocity * s, c, r, x, y, a, b, u;
+			if (d > road.km) { return; }
+			c = road.camera(d); r = c[1] * Math.PI / 180; x = Math.floor((c[0] + 180) / 360 * n);
+			y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+			for (a = -2; a <= 2; a++) { for (b = -1; b <= 1; b++) {
+				u = GROUND + z + "/" + (y + b) + "/" + (x + a);
+				if (left && !asked[u]) { asked[u] = true; left--; fetch(u, { priority: "low" }).then(function (r) { return r.blob(); }).catch(function () {}); }
+			} }
+		});
+	}
+
+	// ---------- the words ----------
+
+	function fill(text, values) { return String(text).replace(/\{(\w+)\}/g, function (all, name) { return name in values ? values[name] : all; }); }
+	function nearest() {
+		var best = 0;
+		road.stops.forEach(function (s, i) { if (Math.abs(s.at - pos) < Math.abs(road.stops[best].at - pos)) { best = i; } });
+		return best;
+	}
+	function comingScore() {
+		for (var i = 1; i < road.stops.length; i++) { if (pos < road.stops[i].at) { return road.stops[i].score; } }
+		return 0;
+	}
+	function tell() {
+		var there = pos >= road.km - 0.03, s = there ? road.stops[road.stops.length - 1] : road.stops[nearest()];
+		var gone = pos / road.km * road.miles, count = Math.round(J.units === "km" ? gone * 1.609344 : gone), score = J.showScore && !there ? comingScore() : 0;
+		var now = s.name + "|" + count + "|" + score + there, cap = $("cap"), b;
+		$("line").style.transform = "scaleX(" + pos / road.km + ")";
+		if (now === said) { return; }
+		said = now;
+		b = document.createElement("b"); b.textContent = s.name;
+		cap.textContent = "";
+		cap.appendChild(b);
+		cap.appendChild(document.createTextNode(there ? ", " + words.theEnd : ", " + fill(J.units === "km" ? words.km : words.mile, { count: count })));
+		if (score) {
+			b = document.createElement("span"); b.className = "gj-score"; b.style.setProperty("--c", scoreColor(score)); b.textContent = fill(words.scenic, { score: score });
+			cap.appendChild(b);
+		}
+		box.classList.toggle("there", there);
+		Array.prototype.forEach.call($("stops").children, function (e, i) { e.setAttribute("aria-current", road.stops[i] === s ? "true" : "false"); });
+	}
+
+	// ---------- the pictures ----------
+
+	var pictures = {};
+	function picture(src) {
+		if (!pictures[src]) {
+			var i = new Image(); i.src = src;
+			pictures[src] = i.decode().then(function () { return i; }, function () { return null; });
+		}
+		return pictures[src];
+	}
+	function nextPicture() {
+		var p = queue.shift(), me = {};
+		if (!p) { closePictures(); return; }
+		showing = me; shown = -1e9;
+		picture(p.src).then(function (img) {
+			if (showing !== me) { return; }
+			// A picture that can't be read is passed over.
+			if (!img) { nextPicture(); return; }
+			var f = document.createElement("figure"), i = img.cloneNode(), blur, hold = $("pic"), text = [p.caption, p.credit ? fill(words.photo, { name: p.credit }) : ""].filter(Boolean);
+			i.alt = p.caption || p.stop;
+			// An upright picture in a wide space is shown whole, over a soft copy of itself.
+			if (img.naturalHeight > img.naturalWidth && hold.clientWidth > hold.clientHeight * 1.1) { f.className = "tall"; blur = img.cloneNode(); blur.className = "blur"; blur.alt = ""; f.appendChild(blur); }
+			f.appendChild(i);
+			if (text.length) { blur = document.createElement("figcaption"); blur.textContent = text.join(" · "); f.appendChild(blur); }
+			hold.appendChild(f); hold.classList.add("on"); void f.offsetWidth; f.classList.add("in");
+			shown = 0;
+			setTimeout(function () { while (f.previousElementSibling) { f.previousElementSibling.remove(); } }, 900);
+			if (queue[0]) { picture(queue[0].src); }
+		});
+	}
+	function closePictures() {
+		showing = null; open = 0;
+		var hold = $("pic");
+		hold.classList.remove("on");
+		setTimeout(function () { if (!hold.classList.contains("on")) { hold.textContent = ""; } }, 750);
+	}
+	function visit(s) {
+		s.pictures.forEach(function (p) { queue.push({ src: p.src, caption: p.caption, credit: p.credit, stop: s.name }); });
+		if (queue.length && !showing) { nextPicture(); }
+	}
+
+	// ---------- the drive ----------
+
+	function wanted() {
+		var v = cruise * RATES[speed], score;
+		// "Faster through quiet stretches", for a blogger who turns it on.
+		if (J.pace === "interest" && (score = comingScore())) { v *= score <= 3 ? 1.6 : score <= 5 ? 1.25 : score >= 9 ? 0.8 : 1; }
+		return v;
+	}
+	function drive(dt, to) {
+		// Easing into a place only starts when the car is nearly there: the finish, or a stop whose turn hasn't come.
+		var v = wanted(), target = Math.min(v, Math.max(v * 0.06, (to - pos) * 1.4));
+		velocity += (target - velocity) * Math.min(1, dt * (target < v ? 4 : 2));
+		pos = Math.min(to, pos + velocity * dt / road.even(pos));
+		place();
+	}
+	function step(t) {
+		frame = 0;
+		if (!running) { return; }
+		// Asked for before the map is drawn, or the map would draw itself twice.
+		frame = requestAnimationFrame(step);
+		var dt = Math.min(0.2, (t - (last || t)) / 1000), card = inCard(), stop = road.stops[next], early, hidden;
+		last = t;
+		if (showing) {
+			shown += dt; open = $("pic").classList.contains("on") ? open + dt : 0;
+			if (shown >= J.photoSeconds) { nextPicture(); }
+		}
+		if (stop && stop.pictures[0]) { picture(stop.pictures[0].src); }
+		// In the card the pictures come up a little before the car is there.
+		early = stop && card ? Math.min(velocity * 0.8, stop.at - (next ? road.stops[next - 1].at : 0)) : 0;
+		if (stop && pos >= stop.at - early - 0.005 && (!showing && !queue.length || !stop.pictures.length)) { visit(stop); next++; stop = road.stops[next]; }
+		if (calm) {
+			// No moving camera: from stop to stop.
+			if (!showing && (wait += dt) > 2.5) { wait = 0; if (pos >= road.km - 0.01) { finish(); } else if (stop) { pos = stop.at; place(); } }
+			return;
+		}
+		hidden = !card && showing && open > 0.8;
+		if (pos >= road.km - 0.01) { if (!showing && !queue.length && next >= road.stops.length) { finish(); } }
+		else if (!hidden) { drive(dt, stop && stop.pictures.length && showing && card ? Math.max(pos, stop.at - early) : road.km); }
+		else { velocity = wanted(); }
+		if (!hidden) { ahead(t); }
+	}
+	function finish() { ended = true; run(false); finalView(); }
+	function run(on) {
+		running = on; last = 0;
+		cancelAnimationFrame(frame);
+		$("pp").innerHTML = svg(on ? ICONS.pause : ICONS.play);
+		$("pp").setAttribute("aria-label", on ? words.pause : ended ? words.again : words.play);
+		box.classList.toggle("wait", !on);
+		hands(!on && isFull());
+		if (on) { frame = requestAnimationFrame(step); }
+	}
+	function goTo(at) {
+		map.stop(); queue = []; closePictures(); ended = false;
+		pos = Math.max(0, Math.min(road.km, at)); velocity = 0; wait = 0; next = 0;
+		while (next < road.stops.length && road.stops[next].at < pos - 0.01) { next++; }
+		place();
+	}
+	function play() {
+		var button = $("go"), word = button.lastElementChild;
+		button.disabled = true; word.textContent = words.loading;
+		load().then(function () {
+			button.disabled = false; word.textContent = words.play;
+			goTo(0); box.classList.add("on"); run(true); $("pp").focus({ preventScroll: true });
+		}, function () { button.disabled = false; word.textContent = words.retry; });
+	}
+
+	// ---------- the buttons ----------
+
+	function isFull() { return page.full || !!document.fullscreenElement; }
+	function setSpeed(value) {
+		speed = value;
+		$("speed").lastElementChild.textContent = words[value];
+		$("speed").setAttribute("aria-label", words.speed + ": " + words[value]);
+	}
+	function fullChanged() {
+		var full = isFull(), was = pos;
+		box.classList.toggle("full", full);
+		$("full").setAttribute("aria-label", full ? words.close : words.full); $("full").title = full ? words.close : words.full;
+		measure();
+		if (map) { map.resize(); pos = was; hands(!running && full); if (ended) { finalView(); } else { place(); } }
+	}
+	$("go").addEventListener("click", play);
+	$("pp").addEventListener("click", function () {
+		if (ended) { goTo(0); run(true); } else if (running) { run(false); } else { if (map) { map.stop(); } run(true); }
+	});
+	$("speed").addEventListener("click", function () { setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % 3]); });
+	$("map").addEventListener("click", function () { if (box.classList.contains("on") && !isFull()) { $("pp").click(); } });
+	$("pic").addEventListener("click", function () { if (!isFull()) { $("pp").click(); } });
+	$("full").addEventListener("click", function () {
+		if (document.fullscreenElement) { document.exitFullscreen(); }
+		else if (document.fullscreenEnabled) { document.documentElement.requestFullscreen().catch(function () { window.open(page.fullUrl, "_blank"); }); }
+		else { if (running) { run(false); } window.open(page.fullUrl, "_blank"); }
+	});
+	document.addEventListener("fullscreenchange", fullChanged);
+	document.addEventListener("visibilitychange", function () { last = 0; });
+	var resizing = 0;
+	window.addEventListener("resize", function () { clearTimeout(resizing); resizing = setTimeout(fullChanged, 150); });
+
+	measure();
+	setSpeed(speed);
+	// Opened on its own, there is nothing smaller to go back to: the post is in the other tab.
+	$("full").hidden = page.full;
+	box.classList.toggle("full", isFull());
+	road.stops.forEach(function (s) {
+		var b = document.createElement("button");
+		b.type = "button"; b.textContent = s.name;
+		b.addEventListener("click", function () { goTo(s.at); run(true); });
+		$("stops").appendChild(b);
+	});
+	$("src").innerHTML = (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "");
+	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles) });
+	// For the Journey window's preview, and for tests.
+	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, stops: road.stops }; };
+})();

@@ -729,6 +729,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 					EntitySave(MapRouteDbObj);
 				}
 			}
+			// A journey kept with this map (2026-12-25) shows only while its stops are the map's: its card is worked out again.
+			variables.blog.journeys.forgetCover(MapDbObj.getMapId());
 			// The route changed, so drop its cached thumbnail. Renderer rebuilds it on the next view.
 			try {
 				staleThumbnailFolder = expandPath(application.baseUrl & "/enclosures/thumbnails/maps");

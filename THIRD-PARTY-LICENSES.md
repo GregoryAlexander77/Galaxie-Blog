@@ -33,6 +33,18 @@ None. FancyBox 2, which previously restricted commercial use, has been replaced 
 | p5.js (`assets/libs/p5`) | Included library | LGPL 2.1 | |
 | qrcode-generator 1.4.4 (`assets/libs/qrcode-generator`) | The QR code for two-step sign-in | MIT | License in the header of `qrcode.js`. |
 | Chart.js 4.6.3 and chartjs-plugin-zoom 3.0.2 (`assets/libs/chartjs`) | The Statistics window's charts when Kendo UI Professional isn't used | MIT | License files included in the folder. |
+| MapLibre GL JS 5.24.0 (`assets/libs/maplibre`) | The map a journey plays on | BSD 3-Clause | License file included in the folder. Loaded only when a reader plays a journey. |
+
+## Map services
+
+A journey (a road trip in a post's hero) uses these free public services. Their credits are shown on the map and must stay there.
+
+| Service | Used for | Terms |
+|---|---|---|
+| US Geological Survey, The National Map | Pictures of the land from above, in the United States | Public domain |
+| OpenFreeMap, with OpenMapTiles | Streets and place names | Free to use; credit OpenFreeMap, OpenMapTiles and OpenStreetMap |
+| OpenStreetMap | The map data | Open Database License (ODbL) |
+| OSRM (router.project-osrm.org) | The road between the stops, looked up once when a journey is saved | Free for light use; the data is OpenStreetMap's |
 
 ## Pictures
 

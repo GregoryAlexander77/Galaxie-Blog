@@ -1379,6 +1379,13 @@
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>940px</cfif>";
 				var windowTitle = "Moving hero";
+			} else if (Id == 170){
+				// Journey (2026-12-25, owner): a road trip that plays in the hero, with its stops, pictures and options. optArgs is the postId. See
+				// admin/adminInterface/journeyEditor.cfm.
+				var windowName = "journeyWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>1180px</cfif>";
+				var windowTitle = "Journey";
 			} else if (Id == 127){
 				// Sign-in Options (11-13, owner): Google sign-in for members and Windows sign-in; "(Optional)" in the title (owner 11-15). See admin/adminInterface/signInOptions.cfm.
 				var windowName = "signInOptionsWindow";
@@ -1868,7 +1875,7 @@
 		$(document).ajaxSuccess(function (e, xhr, settings) {
 			if (!$("#postEnclosureWindow").length) { return; }
 			var url = settings.url || '';
-			var found = /[?&]method=(savePostHeroGradient|savePostHeroAnimation|saveMap|saveMapRoute|saveCarousel|saveExternalMediaEnclosure|setPostScene|savePostHeroParallax)(&|$)/.exec(url);
+			var found = /[?&]method=(savePostHeroGradient|savePostHeroAnimation|saveMap|saveMapRoute|saveCarousel|saveExternalMediaEnclosure|setPostScene|savePostHeroParallax|saveJourney)(&|$)/.exec(url);
 			if (!found) { return; }
 			var all = url + '&' + (typeof settings.data === 'string' ? settings.data : '');
 			var get = function (name) {

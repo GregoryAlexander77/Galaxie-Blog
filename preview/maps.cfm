@@ -1,6 +1,11 @@
 <cfsilent>
 <!--- We are going to extract the map using the mapId from the db. --->
 <cfparam name="URL.mapId" default="">
+<!--- The Journey window's preview (2026-12-25): the draft of the person signed in, before it is saved. --->
+<cfif structKeyExists(URL, "journeyDraft") and structKeyExists(session, "journeyDraft") and application.Udf.isLoggedIn()>
+	<cfset journey = deserializeJSON(session.journeyDraft)>
+	<cfinclude template="journey.cfm"><cfabort>
+</cfif>
 <!--- A whole number only (2026-12-06): any other value is not found, rather than an error in the Error Log. --->
 <cfif not reFind("^[0-9]{1,9}$", URL.mapId)><cfscript>
 	cfheader(statuscode="404");
@@ -11,6 +16,9 @@
 	cfheader(statuscode="404");
 	cfcontent(type="text/plain; charset=utf-8", reset="true");
 </cfscript><cfoutput>#application.blog.t("notFound.plain")#</cfoutput><cfabort></cfif>
+<!--- A road trip that plays (2026-12-25, models/services/Journeys.cfc): its own page. A map without one goes on as before. --->
+<cfset journey = application.blog.journeys.getJourney(URL.mapId)>
+<cfif not structIsEmpty(journey)><cfinclude template="journey.cfm"><cfabort></cfif>
 <!--- Either 'static' or 'route' --->
 <cfscript>
 	param name="URL.mapType" default="static";

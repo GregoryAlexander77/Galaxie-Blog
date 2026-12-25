@@ -760,5 +760,11 @@
 	"account.passkeyThisDevice": "Shown to a signed-in reader, in My account.",
 	"shop.statusPending": "Shown on a reader's order.",
 	"shop.statusExpired": "Shown on a reader's order.",
-	"shop.statusCancelled": "Shown on a reader's order."
+	"shop.statusCancelled": "Shown on a reader's order.",
+	"journey.mile": "Shown on a journey, after the nearest stop's name: Bryce Canyon, mile 24.",
+	"journey.km": "The same, in kilometers.",
+	"journey.theEnd": "Shown on a journey after the last stop's name: Capitol Reef, the end of the road.",
+	"journey.scenic": "Shown on a journey when the blogger rates how scenic each stretch is.",
+	"journey.retry": "Shown on a journey when its map couldn't be loaded.",
+	"journey.label": "Heard by readers who use a screen reader, for a journey in a post's hero."
 }

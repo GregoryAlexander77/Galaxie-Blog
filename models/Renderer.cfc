@@ -2971,6 +2971,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 			// Sort the mapIdList
 			enclosureMapIdList = listSort(enclosureMapIdList,"numeric","asc",",");
+			// Journeys (2026-12-25) are frames of their own: only the plain maps are drawn here.
+			enclosureMapIdList = arrayToList(arrayFilter(listToArray(enclosureMapIdList), function (id) { return not application.blog.journeys.isJourney(id); }));
 
 			// Create a loop counter. We need to perform certain logic depending upon this counter.
 			enclosureMapIdLoopCounter = 1;
@@ -3119,6 +3121,11 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		numeric currentRow="1"
 	) output="false" hint="Renders the enclosure map at the top of a post" {
 			
+		// A journey (2026-12-25) plays in its own page, preview/journey.cfm, and needs no Azure key.
+		if (application.blog.journeys.isJourney(arguments.getMap[1]["MapId"])) {
+			return '<iframe class="entryMap" title="' & encodeForHtmlAttribute(application.blog.t("journey.label")) & '" data-type="mapRoute" data-id="' & arguments.getMap[1]["MapId"] & '" src="' & application.baseUrl & '/preview/maps.cfm?mapId=' & arguments.getMap[1]["MapId"] & '&mapType=route" allowfullscreen="allowfullscreen" frameborder="0" scrolling="no"></iframe>';
+		}
+
 		// Without an Azure Maps key there is no map to draw. Say so, instead of leaving an empty box (2026-12-24).
 		if (not len(application.azureMapsApiKey)) {
 			return renderMapNeedsKey();
@@ -3613,6 +3620,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		numeric width="246",
 		numeric height="135"
 	) output="false" hint="Returns the URL to a cached static thumbnail image for a map preview card, generating it via the map provider's static-image REST API the first time it's needed. This is what lets renderMapPreview avoid loading the full interactive Azure/Bing Maps SDK and firing a live routing/geocoding API call just to show a small preview - that cost is now paid once per map (whenever the cache file doesn't exist yet) instead of on every listing-page view by every visitor. Returns an empty string if generation fails, so callers can fall back to the live iframe." {
+
+		// A journey (2026-12-25) shows its cover picture: no map to draw, and no Azure key needed.
+		local.journeyCover = application.blog.journeys.getCover(arguments.mapId);
+		if (len(local.journeyCover)) {
+			return local.journeyCover;
+		}
 
 		thumbnailFolder = expandPath("#application.baseUrl#/enclosures/thumbnails/maps");
 		if (not directoryExists(thumbnailFolder)) {

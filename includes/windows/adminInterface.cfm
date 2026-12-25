@@ -1288,6 +1288,11 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>
 	<cfinclude template="../../admin/adminInterface/movingHeroWizard.cfm">
 </cfcase>
+<!--- 170 Journey (2026-12-25, owner): a road trip that plays in a post's hero, with its stops, pictures and options. optArgs is the
+postId. Opened from the Hero window's toolbar. See models/services/Journeys.cfc. --->
+<cfcase value=170>
+	<cfinclude template="../../admin/adminInterface/journeyEditor.cfm">
+</cfcase>
 <!--- 131 Deleted posts and pages (11-18, owner): deleted in the last 30 days, with Bring back. --->
 <!--- 132 Member Groups (2026-11-19, owner, members-only step 3): the groups a post or page can be limited to, and who is in them. --->
 <cfcase value=132>

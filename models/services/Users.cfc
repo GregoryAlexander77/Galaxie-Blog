@@ -1318,7 +1318,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "25,50", "EditCategory,EditPost,ReleasePost" ],
 			[ "55", "EditPage,EditPost,EditTheme,ReleasePost" ],
 			// The editor's own windows: pictures, video, maps, galleries, scenes, inserts. Every screen with an editor opens them.
-			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,115,122,140", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
+			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,115,122,140,170", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
 			[ "1,2,62,65,126", "EditComment,EditPost,ReleasePost" ],
 			[ "125", "EditComment" ],
 			[ "26,27", "EditSubscriber" ],

@@ -1968,4 +1968,64 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 	}
 
+	remote any function previewJourney(
+		required string csrfToken="",
+		string postId="" hint="Mutually exclusive with pageCollectionId",
+		string pageCollectionId="",
+		string journey="" hint="The Journey window's stops and options, as JSON"
+	) output="false" returnformat="json" hint="The Journey window (170, 2026-12-25): finds the road between the stops, and keeps the journey as this person's draft for the window's Preview. Nothing is saved." {
+		var response = { "success": false, "message": "", "road": "", "miles": 0 };
+		var checked = {};
+		var road = {};
+		if (not verifyCsrfToken(arguments.csrfToken)) {
+			response.message = "This window has been open too long. Please close it and open it again.";
+			return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+		}
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
+		checked = application.blog.journeys.cleanJourney(isJSON(arguments.journey) ? deserializeJSON(arguments.journey) : {});
+		if (len(checked.message)) {
+			response.message = checked.message;
+		} else {
+			road = application.blog.journeys.findRoad(checked.journey.points, checked.journey.follow);
+			response.success = road.success;
+			response.message = road.message;
+			if (road.success) {
+				response.road = road.road;
+				response.miles = road.miles;
+				structAppend(checked.journey, { "road": road.road, "legs": road.legs, "miles": road.miles }, true);
+				session.journeyDraft = serializeJSON(checked.journey);
+			}
+		}
+		// Lucee serializes a string of JSON a second time.
+		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+	}
+
+	remote any function saveJourney(
+		required string csrfToken="",
+		string postId="" hint="Mutually exclusive with pageCollectionId",
+		string pageCollectionId="",
+		string journey="" hint="The Journey window's stops and options, as JSON"
+	) output="false" returnformat="json" hint="The Journey window (170, 2026-12-25): makes the journey the hero of the post or the collection (models/services/Journeys.cfc)." {
+		var response = { "success": false, "message": "", "mapId": 0, "miles": 0 };
+		var checked = {};
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+		if (not verifyCsrfToken(arguments.csrfToken)) {
+			response.message = "This window has been open too long. Please close it and open it again.";
+			return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+		}
+		secureHero(heroOwner);
+		checked = application.blog.journeys.cleanJourney(isJSON(arguments.journey) ? deserializeJSON(arguments.journey) : {});
+		if (len(checked.message)) {
+			response.message = checked.message;
+		} else {
+			try {
+				response = application.blog.journeys.save(heroOwner, checked.journey);
+			} catch (any cfcatch) {
+				response.message = "The journey could not be saved. The Error Log has the details.";
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "saveJourney: " & cfcatch.message & " " & (cfcatch.detail ?: ""));
+			}
+		}
+		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+	}
+
 }

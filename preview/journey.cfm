@@ -1,0 +1,59 @@
+<!--- A journey: a road trip that plays in a post's hero (2026-12-25). Included by preview/maps.cfm, which already checked the map and
+read the journey (models/services/Journeys.cfc). The page shows its cover, its title and a Play button; assets/js/galaxieJourney.js loads
+the map when Play is pressed. full=1 opens it on its own, for browsers that can't make a frame full screen (iPhone). --->
+<cfsilent>
+<cfscript>
+	journeyWords = {};
+	for (journeyWord in listToArray("play,pause,again,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo")) {
+		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
+	}
+	journeyCover = application.blog.journeys.coverOf(journey);
+	journeyFull = (URL.full ?: "") eq "1";
+	journeyFolder = application.baseUrl & "/assets";
+	journeyFileVersion = function (required string file) {
+		return dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/" & arguments.file)).lastModified, "yyyymmddHHnnss");
+	};
+	journeyPage = {
+		"journey": journey,
+		"words": journeyWords,
+		"files": {
+			"js": journeyFolder & "/libs/maplibre/maplibre-gl.js?v=5.24.0",
+			"css": journeyFolder & "/libs/maplibre/maplibre-gl.css?v=5.24.0"
+		},
+		"full": journeyFull,
+		"fullUrl": application.baseUrl & "/preview/maps.cfm?" & (structKeyExists(URL, "journeyDraft") ? "journeyDraft=1" : "mapId=" & val(URL.mapId) & "&mapType=route") & "&full=1"
+	};
+</cfscript>
+</cfsilent><!DOCTYPE html>
+<cfoutput><html lang="#encodeForHtmlAttribute(application.blog.getPageLanguage())#">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>#encodeForHtml(len(journey.title) ? journey.title : application.blog.t("journey.label"))#</title>
+	<link rel="stylesheet" href="#journeyFolder#/css/galaxieJourney.css?v=#journeyFileVersion('css/galaxieJourney.css')#">
+</head>
+<body>
+<div id="gj" role="region" aria-label="#encodeForHtmlAttribute(len(journey.title) ? journey.title : application.blog.t('journey.label'))#">
+	<div id="gj-map"></div>
+	<div id="gj-still"><cfif len(journeyCover)><img src="#encodeForHtmlAttribute(journeyCover)#" alt=""></cfif>
+		<div id="gj-lead">
+			<cfif len(journey.title)><h2>#encodeForHtml(journey.title)#</h2></cfif>
+			<p>#encodeForHtml(journey.subtitle)#<cfif len(journey.subtitle)> · </cfif><span id="gj-miles"></span></p>
+			<button type="button" id="gj-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z"/></svg><span>#encodeForHtml(journeyWords.play)#</span></button>
+		</div>
+	</div>
+	<div id="gj-pic"></div>
+	<div id="gj-bar">
+		<p id="gj-cap" aria-live="off"></p>
+		<button type="button" class="gj-b" id="gj-speed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 18a9 9 0 1 1 15 0M12 14l4-5"/></svg><span></span></button>
+		<button type="button" class="gj-b" id="gj-pp"></button>
+		<div id="gj-track"><i id="gj-line"></i></div>
+		<p id="gj-src"></p>
+	</div>
+	<nav id="gj-stops" aria-label="#encodeForHtmlAttribute(application.blog.t('journey.stops'))#"></nav>
+	<button type="button" class="gj-b" id="gj-full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</div>
+<script>window.galaxieJourney = #replace(serializeJSON(journeyPage), "</", "<\/", "all")#;</script>
+<script src="#journeyFolder#/js/galaxieJourney.js?v=#journeyFileVersion('js/galaxieJourney.js')#"></script>
+</body>
+</html></cfoutput>
