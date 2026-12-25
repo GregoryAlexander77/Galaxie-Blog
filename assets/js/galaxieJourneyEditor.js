@@ -20,13 +20,7 @@
 	function status(text) { $("#jeStatus").text(text || ""); }
 	function warn(title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: $("<i>").text(message).html(), icon: "k-ext-warning", width: S.alertWidth })); }
 	function stops() { return trip.points.filter(function (p) { return !p.via; }); }
-	function icon(name) { return $('<i class="fontAwesomeIcon fas"></i>').addClass("fa-" + name); }
-	function button(text, iconName, title, onClick) {
-		var b = $('<button type="button" class="k-button normalFontWeight jeSmall"></button>').on("click", onClick);
-		if (iconName) { b.append(icon(iconName)); }
-		if (text) { b.append(document.createTextNode(text)); }
-		return title ? b.attr({ title: title, "aria-label": title }) : b;
-	}
+	var button = galaxiePlaces.button;
 	function post(method, extra) {
 		return $.ajax({ type: "post", url: S.base + "/api/Media.cfc?method=" + method, dataType: "json", data: $.extend({ csrfToken: S.csrfToken, journey: JSON.stringify(trip) }, S.owner, extra) }).then(function (r) {
 			// ColdFusion sends the answer as a string of JSON, Lucee as JSON.
@@ -37,33 +31,29 @@
 
 	// ---------- the stops ----------
 
+	// The list itself, with its drag and drop, is the one the map windows have too (galaxiePlaces.js). A stop here has pictures and a score.
+	var list = galaxiePlaces.stops($("#jeStops"), {
+		points: function () { return trip.points; },
+		changed: function () { changed = true; },
+		moved: function () { route(); },
+		remove: remove,
+		more: function (li, p, number) {
+			if (p.via) { return; }
+			var row = $('<div class="jeRow"></div>').appendTo(li), score;
+			row.append(button("Add pictures", "camera-retro", "", function () { pick(function (src) { p.pictures.push({ src: src, caption: "", credit: "" }); }, true); }));
+			if (number > 1) {
+				score = $("<select></select>").attr("aria-label", "How scenic is the road to this stop");
+				score.append($("<option></option>").val(0).text("Scenic score: none"));
+				for (var n = 1; n <= 10; n++) { score.append($("<option></option>").val(n).text("Scenic score: " + n)); }
+				score.val(p.score || 0).on("change", function () { p.score = +this.value; changed = true; });
+				row.append(score);
+			}
+			if (p.pictures.length) { li.append(drawPictures(p)); }
+		}
+	});
 	function draw() {
-		var list = $("#jeStops").empty(), number = 0;
-		trip.points.forEach(function (p, i) {
-			var li = $('<li class="jeStop"></li>').toggleClass("jeVia", p.via), head = $('<div class="jeHead"></div>').appendTo(li);
-			head.append($('<span class="jeNumber"></span>').text(p.via ? "" : ++number));
-			if (p.via) { head.append($('<span style="flex: 1"></span>').text("The road goes through here")); }
-			else {
-				head.append($('<input type="text" class="k-textbox" maxlength="120">').attr("aria-label", "Name of stop " + number).val(p.name).on("input", function () { p.name = this.value; changed = true; }));
-			}
-			head.append(button("", "arrow-up", "Move up", function () { move(i, -1); }).prop("disabled", i === 0));
-			head.append(button("", "arrow-down", "Move down", function () { move(i, 1); }).prop("disabled", i === trip.points.length - 1));
-			head.append(button("", "trash-can", "Remove", function () { remove(i); }));
-			if (!p.via) {
-				var row = $('<div class="jeRow"></div>').appendTo(li), score;
-				row.append(button("Add pictures", "camera-retro", "", function () { pick(function (src) { p.pictures.push({ src: src, caption: "", credit: "" }); }, true); }));
-				if (number > 1) {
-					score = $("<select></select>").attr("aria-label", "How scenic is the road to this stop");
-					score.append($("<option></option>").val(0).text("Scenic score: none"));
-					for (var n = 1; n <= 10; n++) { score.append($("<option></option>").val(n).text("Scenic score: " + n)); }
-					score.val(p.score || 0).on("change", function () { p.score = +this.value; changed = true; });
-					row.append(score);
-				}
-				if (p.pictures.length) { li.append(drawPictures(p)); }
-			}
-			list.append(li);
-		});
-		list.find("select").each(function () { $(this).kendoDropDownList({ autoWidth: true }); });
+		list.draw();
+		$("#jeStops").find("select").each(function () { $(this).kendoDropDownList({ autoWidth: true }); });
 		drawPins();
 	}
 	function drawPictures(p) {
@@ -78,7 +68,6 @@
 		});
 		return box;
 	}
-	function move(i, by) { var p = trip.points.splice(i, 1)[0]; trip.points.splice(i + by, 0, p); route(); }
 	function remove(i) {
 		var p = trip.points[i], go = function () { trip.points.splice(i, 1); route(); };
 		if (p.pictures.length) { galaxieConfirm("Remove this stop?", "Its pictures come off this journey too.", go); } else { go(); }
@@ -168,43 +157,11 @@
 
 	// ---------- finding a place ----------
 
-	// A town, or a place people go to see. Shops, hotels and the like come after them.
-	function isLandmark(f) {
-		return f.type === "Geography" || ((f.poi && f.poi.classifications) || []).some(function (c) { return /^(PARK_RECREATION_AREA|IMPORTANT_TOURIST_ATTRACTION|GEOGRAPHIC_FEATURE|SCENIC_PANORAMIC_VIEW|TRAIL_SYSTEM|MUSEUM|BEACH)$/.test(c.code); });
-	}
-	function placeLabel(f) { var a = (f.address && f.address.freeformAddress) || ""; return f.poi && f.poi.name ? f.poi.name + (a ? ", " + a : "") : a; }
-	// The stop's name: without the town and zip code, unless it's a street address.
-	function placeName(f) {
-		var a = f.address || {}, first = (a.freeformAddress || "").split(",")[0];
-		if (f.poi && f.poi.name) { return f.poi.name; }
-		if (a.municipality && !a.streetName) { return a.municipality; }
-		return /^\d/.test(first) ? a.freeformAddress : first;
-	}
-
-	function find() {
-		var text = $.trim($("#jeSearch").val()), box = $("#jeFound").empty(), typed = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(text);
-		var take = function (lat, lon, name) { box.empty(); $("#jeSearch").val("").trigger("focus"); add(point(lat, lon, name)); fit(); };
-		if (!text) { return; }
-		// A place's numbers work too, and need no search.
-		if (typed && Math.abs(typed[1]) <= 85 && Math.abs(typed[2]) <= 180) { take(typed[1], typed[2], ""); return; }
-		if (!S.hasSearch) { status("Looking places up needs the Azure Maps key in Blog Options. You can click the map instead, or type a latitude and longitude, like 37.62, -112.17."); return; }
-		status("Looking…");
-		// Parks, landmarks and towns first, near the stops there are (2026-12-25: "Delicate Arches National Park" found only a crossing of
-		// two roads). Streets and addresses are asked for only when those come to little.
-		var last = trip.points[trip.points.length - 1], near = last ? { lat: last.lat.toFixed(4), lon: last.lon.toFixed(4) } : {}, places = [];
-		// A street address starts with its number.
-		(/^\d/.test(text) ? Promise.resolve({}) : galaxieMaps.find($.extend({ query: text, idxSet: "POI,Geo", typeahead: "false", limit: 20 }, near))).then(function (r) {
-			places = (r.results || []).map(function (f, i) { return { f: f, order: (isLandmark(f) ? 0 : 100) + i }; }).sort(function (a, b) { return a.order - b.order; }).map(function (p) { return p.f; });
-			return places.length > 2 ? { results: [] } : galaxieMaps.find($.extend({ query: text }, near));
-		}).then(function (r) {
-			var seen = {};
-			places = places.concat(r.results || []).filter(function (f) { var key = placeLabel(f); return key && !seen[key] && (seen[key] = true); });
-			status(places.length ? "" : "Nothing found. Try another name, or click the map.");
-			places.slice(0, 6).forEach(function (f) {
-				box.append($("<li></li>").append(button(placeLabel(f), "plus", "", function () { take(f.position.lat, f.position.lon, placeName(f)); })));
-			});
-		}, function () { status("The search didn't answer. Please try again, or click the map."); });
-	}
+	galaxiePlaces.search({
+		id: "je", say: status,
+		near: function () { return trip.points[trip.points.length - 1]; },
+		take: function (place) { add(point(place.lat, place.lon, place.typed ? "" : place.name)); fit(); $("#jeSearch").trigger("focus"); }
+	});
 
 	// ---------- pictures ----------
 
@@ -291,6 +248,7 @@
 		if (!w) { return; }
 		if (!known) { w.setOptions({ title: "Journey", width: phone ? "98%" : 1180, height: Math.min(860, room) }); }
 		else if (!phone && windowBox.height() > room) { w.setOptions({ height: room }); }
+		else if (windowBox.outerWidth() > $(window).width()) { w.setOptions({ width: "98%" }); }
 		else { return; }
 		w.center();
 	})();
@@ -313,8 +271,6 @@
 		if (view === "route" && map) { map.resize(); }
 		if (view === "preview") { preview(); } else { $("#jePreview").empty(); }
 	});
-	$("#jeFind").on("click", find);
-	$("#jeSearch").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); find(); } });
 	draw();
 	drawPicks();
 	startMap();

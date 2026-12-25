@@ -27,7 +27,6 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 		"journey": journeyIsNew ? "" : journeyData,
 		"fromRoute": journeyFromRoute,
 		"title": journeyIsNew ? toString(heroOwnerIsPost ? (journeyRow["Title"] ?: "") : application.blog.heroes.loadEntity(heroOwner).getTitle()) : "",
-		"hasSearch": len(application.azureMapsApiKey ?: "") gt 0,
 		"alertWidth": application.kendoExtendedUiWindowWidth
 	};
 	blockClass = HtmlUtilsObj.getKendoClass("");
@@ -41,26 +40,13 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 <style>
 	#journeyEditor { padding: 4px 8px; }
 	#jeTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-	.jeTwo { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
-	@media (max-width: 900px) { .jeTwo { grid-template-columns: 1fr; } }
 	#jeMap { height: 520px; border-radius: 6px; overflow: hidden; position: relative; }
-	#jeStops { list-style: none; margin: 10px 0 0; padding: 0; max-height: 470px; overflow-y: auto; }
-	.jeStop { border: 1px solid rgba(128,128,128,.4); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
-	.jeHead { display: flex; align-items: center; gap: 6px; }
-	.jeHead .k-textbox { flex: 1; min-width: 0; }
-	.jeHead .k-button { flex: none; }
-	.jeNumber { flex: none; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; background: #23352c; color: #fff; }
-	.jeVia .jeNumber { background: #fff; color: #23352c; box-shadow: inset 0 0 0 3px #23352c; }
+	#jeStops { max-height: 400px; overflow-y: auto; }
 	.jeRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.jePictures { margin: 8px 0 0 30px; display: grid; gap: 6px; }
 	.jePicture { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 	.jePicture img { width: 76px; height: 52px; object-fit: cover; border-radius: 4px; }
 	.jePicture .k-textbox { width: 100%; margin-bottom: 3px; }
-	.jeSmall { white-space: nowrap; }
-	#jeSearchBox { display: flex; gap: 6px; }
-	#jeSearch { flex: 1; min-width: 0; }
-	#jeFound { margin: 4px 0 0; padding: 0; list-style: none; }
-	#jeFound button { display: block; width: 100%; text-align: left; margin-bottom: 3px; white-space: normal; height: auto; }
 	#jeStatus { min-height: 22px; margin: 8px 0; }
 	.jePin { width: 26px; height: 26px; box-sizing: border-box; line-height: 20px; border-radius: 50%; border: 3px solid #fff; background: #23352c; color: #fff; text-align: center; font: 700 12px/20px sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
 	.jePin.via { width: 18px; height: 18px; background: #fff; border-color: #23352c; }
@@ -70,7 +56,7 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	.jeThumb { width: 120px; height: 74px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 8px; }
 	.jeFoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 	#journeyEditor .k-button .fontAwesomeIcon { margin-right: 6px; }
-	#journeyEditor .jeHead .k-button .fontAwesomeIcon { margin-right: 0; }
+	#journeyEditor .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
 </style>
 
 <cfoutput>
@@ -81,15 +67,12 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 		<button type="button" class="k-button jeTab" role="tab" aria-selected="false" data-view="preview">Preview</button>
 	</div>
 	<div class="jeView" id="jeView-route">
-		<div class="jeTwo">
+		<div class="gpTwo">
 			<div>
-				<div id="jeSearchBox">
-					<input type="text" id="jeSearch" class="k-textbox" placeholder="Find a place, for example Bryce Canyon" aria-label="Find a place to add">
-					<button type="button" class="k-button" id="jeFind">Find</button>
-				</div>
-				<ul id="jeFound"></ul>
-				<div class="k-form-hint" id="jeHint">Add the places in the order you drove them. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it.</div>
-				<ol id="jeStops"></ol>
+				<cfset placeSearch = { "id": "je", "label": "Add a place" }>
+				<cfinclude template="placeSearch.cfm">
+				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it.</div>
+				<ol class="gpStops" id="jeStops"></ol>
 			</div>
 			<div><div id="jeMap"></div></div>
 		</div>

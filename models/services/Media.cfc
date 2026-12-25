@@ -476,7 +476,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				)
 				FROM MapRoute as MapRoute
 				WHERE
-				MapRoute.MapRef.MapId = #MapDbObj.getMapId()# ");
+				MapRoute.MapRef.MapId = #MapDbObj.getMapId()#
+				ORDER BY MapRoute.MapRouteId "); // the order they were saved in, which is the order of the trip
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
@@ -497,7 +498,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				Map.MapId as MapId,
 				Map.MapProviderRef.MapProviderName as MapProvider, ");
 			writeOutput(" 'satellite_road_labels' as MapType,
-				Map.PostRef.PostId as PostId,
+				Post.PostId as PostId,
 				Map.HasMapRoutes as HasMapRoutes,
 				Map.MapName as MapName,
 				Map.MapTitle as MapTitle,
@@ -514,6 +515,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				Map.CustomMarkerUrl as CustomMarkerUrl
 				)
 				FROM Map as Map
+				LEFT JOIN Map.PostRef as Post
 				WHERE 0=0
 				AND Map.MapId = #MapDbObj.getMapId()# ");
 		}
@@ -534,7 +536,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				MapStruct["MapId"] = Data[i]["MapId"];
 				MapStruct["MapProvider"] = Data[i]["MapProvider"];
 				MapStruct["MapType"] = Data[i]["MapType"];
-				MapStruct["PostId"] = Data[i]["PostId"];
+				// A scene's map, and a Page Collection's, has no post. Those weren't found at all until the join above was a left one (2026-12-25).
+				MapStruct["PostId"] = mapRow["PostId"] ?: "";
 				MapStruct["HasMapRoutes"] = Data[i]["HasMapRoutes"];
 				MapStruct["MapName"] = Data[i]["MapName"];
 				MapStruct["MapTitle"] = Data[i]["MapTitle"];
