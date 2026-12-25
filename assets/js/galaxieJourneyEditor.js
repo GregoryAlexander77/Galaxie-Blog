@@ -13,7 +13,7 @@
 		points: (S.fromRoute || []).map(function (r) { return point(r.lat, r.lon, r.name); })
 	};
 	var map = null, ready = false, pins = [], asking = 0, waiting = 0, changed = false, filesFor = null, popup = null, phone = false;
-	var root = $("#journeyEditor"), windowBox = $("#journeyWindow");
+	var root = $("#journeyEditor"), windowBox = root.closest(".k-window-content");
 	var LISTS = { jeUnits: "units", jeSpeed: "speed", jePace: "pace", jeDistance: "distance", jeMapKind: "map", jeFollow: "follow", jePhotos: "photos", jePhotosPhone: "photosPhone", jePhotoSeconds: "photoSeconds", jeEnd: "end" };
 
 	function point(lat, lon, name, via) { return { lat: +lat, lon: +lon, name: name || "", via: !!via, score: 0, pictures: [] }; }
@@ -264,6 +264,16 @@
 	});
 
 	function close() { var w = windowBox.data("kendoWindow"); changed = false; if (map) { map.remove(); map = null; } if (w) { w.destroy(); } else { windowBox.remove(); } }
+	// An admin page still open from before an update doesn't know this window (blogJsContent.cfm): no title, no size, and it
+	// opened at the bottom right (2026-12-25, owner: "the window is not centered when opening"). On a low screen it's made to fit.
+	(function () {
+		var w = windowBox.data("kendoWindow"), known = windowBox.attr("id") === "journeyWindow", room = Math.floor($(window).height() * 0.92) - 45, phone = $(window).width() < 700;
+		if (!w) { return; }
+		if (!known) { w.setOptions({ title: "Journey", width: phone ? "98%" : 1180, height: Math.min(860, room) }); }
+		else if (!phone && windowBox.height() > room) { w.setOptions({ height: room }); }
+		else { return; }
+		w.center();
+	})();
 	// Closing with changes asks first.
 	(function () {
 		var w = windowBox.data("kendoWindow");
