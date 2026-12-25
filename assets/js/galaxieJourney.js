@@ -198,7 +198,8 @@
 					map.addSource("gj-stops", { type: "geojson", data: { type: "FeatureCollection", features: road.stops.slice(0, -1).map(function (s) {
 						return { type: "Feature", properties: { name: s.name }, geometry: { type: "Point", coordinates: pointAt(s.at) } };
 					}) } });
-					map.addLayer({ id: "gj-stop", type: "circle", source: "gj-stops", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#23352c", "circle-stroke-width": 2 } });
+					// The same dot as the end's (.gj-end .circle), 2026-12-25, owner.
+					map.addLayer({ id: "gj-stop", type: "circle", source: "gj-stops", paint: { "circle-radius": 7, "circle-color": "#d9412f", "circle-stroke-color": "#ffffff", "circle-stroke-width": 4 } });
 					e.className = "gj-car";
 					car = new gl.Marker({ element: e, subpixelPositioning: true }).setLngLat(pointAt(0)).addTo(map);
 					drawEnd();
@@ -282,7 +283,8 @@
 		var there = pos >= road.km - 0.03, s = there ? road.stops[road.stops.length - 1] : road.stops[nearest()];
 		var gone = pos / road.km * road.miles, count = Math.round(J.units === "km" ? gone * 1.609344 : gone), score = J.showScore && !there ? comingScore() : 0;
 		var now = s.name + "|" + count + "|" + score + there, cap = $("cap"), b;
-		$("line").style.transform = "scaleX(" + pos / road.km + ")";
+		var part = pos / road.km;
+		$("line").style.transform = "scaleX(" + part + ")"; $("knob").style.left = part * 100 + "%";
 		if (now === said) { return; }
 		said = now;
 		b = document.createElement("b"); b.textContent = s.name;
@@ -293,6 +295,7 @@
 			b = document.createElement("span"); b.className = "gj-score"; b.style.setProperty("--c", scoreColor(score)); b.textContent = fill(words.scenic, { score: score });
 			cap.appendChild(b);
 		}
+		$("track").setAttribute("aria-valuenow", Math.round(part * 100)); $("track").setAttribute("aria-valuetext", cap.textContent);
 		box.classList.toggle("there", there);
 		Array.prototype.forEach.call($("stops").children, function (e, i) { e.setAttribute("aria-current", road.stops[i] === s ? "true" : "false"); });
 	}
@@ -395,6 +398,24 @@
 		while (next < road.stops.length && road.stops[next].at < pos - 0.01) { next++; }
 		place();
 	}
+	// To a stop, or along the bar (2026-12-25, owner). A drive that was going goes on from there; a paused one shows the place and its
+	// first picture, and waits.
+	function jump(at, keepGoing) {
+		goTo(at);
+		if (keepGoing) { run(true); return; }
+		run(false);
+		if (road.stops[next] && Math.abs(road.stops[next].at - pos) < 0.02) { visit(road.stops[next]); next++; }
+	}
+	function toStop(way) {
+		var i, there = -1;
+		for (i = 0; i < road.stops.length; i++) { if (road.stops[i].at <= pos + 0.02) { there = i; } }
+		// In the card a stop's pictures come up a little before the car is there: it counts as reached.
+		there = Math.max(there, Math.min(next, road.stops.length) - 1);
+		// Back goes to the stop just passed, or, right after it, to the one before.
+		i = way > 0 ? there + 1 : there >= 0 && pos - road.stops[there].at > road.km / road.seconds * 2.5 ? there : there - 1;
+		i = Math.max(0, Math.min(road.stops.length - 1, i));
+		jump(road.stops[i].at, running);
+	}
 	function play() {
 		var button = $("go"), word = button.lastElementChild;
 		button.disabled = true; word.textContent = words.loading;
@@ -423,6 +444,33 @@
 	$("pp").addEventListener("click", function () {
 		if (ended) { goTo(0); run(true); } else if (running) { run(false); } else { if (map) { map.stop(); } run(true); }
 	});
+	$("prev").addEventListener("click", function () { toStop(-1); });
+	$("next").addEventListener("click", function () { toStop(1); });
+	// Along the bar, with a finger, a mouse or the arrow keys.
+	(function () {
+		var bar = $("track"), wasRunning = false, dragging = false, wanted = 0, waiting = 0;
+		function at(e) { var r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * road.km; }
+		function show() { waiting = 0; if (dragging) { goTo(wanted); } }
+		bar.addEventListener("pointerdown", function (e) {
+			if (!map || e.button) { return; }
+			dragging = true; wasRunning = running; wanted = at(e);
+			bar.setPointerCapture(e.pointerId); bar.classList.add("held");
+			run(false); show();
+		});
+		bar.addEventListener("pointermove", function (e) { if (dragging) { wanted = at(e); waiting = waiting || requestAnimationFrame(show); } });
+		function drop() {
+			if (!dragging) { return; }
+			cancelAnimationFrame(waiting); waiting = 0; dragging = false; bar.classList.remove("held");
+			jump(wanted, wasRunning);
+		}
+		bar.addEventListener("pointerup", drop);
+		bar.addEventListener("pointercancel", drop);
+		bar.addEventListener("keydown", function (e) {
+			var to = { ArrowLeft: pos - road.km * 0.03, ArrowDown: pos - road.km * 0.03, ArrowRight: pos + road.km * 0.03, ArrowUp: pos + road.km * 0.03, Home: 0, End: road.km }[e.key];
+			if (to === undefined || !map) { return; }
+			e.preventDefault(); jump(to, running);
+		});
+	})();
 	$("speed").addEventListener("click", function () { setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % 3]); });
 	$("map").addEventListener("click", function () { if (box.classList.contains("on") && !isFull()) { $("pp").click(); } });
 	$("pic").addEventListener("click", function () { if (!isFull()) { $("pp").click(); } });
@@ -448,6 +496,11 @@
 		$("stops").appendChild(b);
 	});
 	$("src").innerHTML = (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "");
+	$("prev").setAttribute("aria-label", words.previous); $("prev").title = words.previous;
+	$("next").setAttribute("aria-label", words.next); $("next").title = words.next;
+	$("track").setAttribute("aria-label", words.seek);
+	// A mark on the bar for each stop between the start and the end.
+	road.stops.slice(1, -1).forEach(function (s) { var mark = document.createElement("s"); mark.style.left = s.at / road.km * 100 + "%"; $("track").insertBefore(mark, $("knob")); });
 	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles) });
 	// For the Journey window's preview, and for tests.
 	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, stops: road.stops }; };

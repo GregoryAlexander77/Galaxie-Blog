@@ -41,7 +41,7 @@
 		<cfsetting enablecfoutputonly="true">
 	</cfcase>
 	<cfcase value="3">
-		<!--- The Hero editor's preview for a post with no picture, video, carousel or map (11-04): its scene, gradient, animation or
+		<!--- The Hero editor's preview for a post with a map (2026-12-25), or with no picture, video or carousel (11-04): its scene, gradient, animation or
 		cover, the same as enclosureImageEditor.cfm shows when it opens. Called by galaxieRefreshHeroEditorPreview() after the moving
 		hero or the cover is saved. URL.optArgs is the postId. --->
 		<cfscript>
@@ -49,7 +49,11 @@
 			// A post's, or a Page Collection's with entityType=pageCollection (2026-12-09, Heroes.cfc: the same row for both).
 			getPost = application.blog.heroes.getHeroRows(application.blog.heroes.ownerFromRequest(URL));
 		</cfscript>
-		<cfif arrayLen(getPost)>
+		<!--- A map hero, as enclosureImageEditor.cfm shows it when it opens (2026-12-25, owner: after saving a journey "the preview did not
+		show"). Without this, the editor showed only the cover, or nothing for a journey without pictures. --->
+		<cfif arrayLen(getPost) and val(getPost[1]["EnclosureMapId"] ?: 0) gt 0 and application.blog.getHeroes().getHero(getPost[1]).kind eq "map">
+			<cfoutput>#RendererObj.renderMapPreview(getPost[1]["EnclosureMapId"])#</cfoutput>
+		<cfelseif arrayLen(getPost)>
 			<cfoutput>#RendererObj.renderHeroEditorFallback(getPost)#</cfoutput>
 		</cfif>
 	</cfcase>

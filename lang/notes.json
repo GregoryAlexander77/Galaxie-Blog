@@ -765,6 +765,7 @@
 	"journey.km": "The same, in kilometers.",
 	"journey.theEnd": "Shown on a journey after the last stop's name: Capitol Reef, the end of the road.",
 	"journey.scenic": "Shown on a journey when the blogger rates how scenic each stretch is.",
+	"journey.seek": "Heard by readers who use a screen reader, for the bar at the bottom of a journey.",
 	"journey.retry": "Shown on a journey when its map couldn't be loaded.",
 	"journey.label": "Heard by readers who use a screen reader, for a journey in a post's hero."
 }

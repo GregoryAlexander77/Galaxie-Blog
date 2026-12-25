@@ -4,7 +4,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <cfsilent>
 <cfscript>
 	journeyWords = {};
-	for (journeyWord in listToArray("play,pause,again,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo")) {
+	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo")) {
 		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
 	}
 	journeyCover = application.blog.journeys.coverOf(journey);
@@ -46,8 +46,12 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 	<div id="gj-bar">
 		<p id="gj-cap" aria-live="off"></p>
 		<button type="button" class="gj-b" id="gj-speed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 18a9 9 0 1 1 15 0M12 14l4-5"/></svg><span></span></button>
-		<button type="button" class="gj-b" id="gj-pp"></button>
-		<div id="gj-track"><i id="gj-line"></i></div>
+		<div id="gj-steps">
+			<button type="button" class="gj-b" id="gj-prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.500v14H6zM19 5v14L9 12z"/></svg></button>
+			<button type="button" class="gj-b" id="gj-pp"></button>
+			<button type="button" class="gj-b" id="gj-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 5H18v14h-2.500zM5 5v14l10-7z"/></svg></button>
+		</div>
+		<div id="gj-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="gj-line"></i><b id="gj-knob"></b></div>
 		<p id="gj-src"></p>
 	</div>
 	<nav id="gj-stops" aria-label="#encodeForHtmlAttribute(application.blog.t('journey.stops'))#"></nav>

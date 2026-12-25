@@ -155,6 +155,20 @@ component displayName="MapRequests" output="false" hint="Azure Maps requests mad
 			if (reFindNoCase("^[a-z]{2,3}(,[a-z]{2,3}){0,60}$", name)) {
 				out.query["countrySet"] = name;
 			}
+			// The Journey window (2026-12-25) asks for landmarks and towns only, near the stops it has, and for the whole name as typed.
+			if (reFind("^(Addr|Geo|PAD|POI|Str|Xstr)(,(Addr|Geo|PAD|POI|Str|Xstr)){0,5}$", arguments.values.idxSet ?: "")) {
+				out.query["idxSet"] = arguments.values.idxSet;
+			}
+			if (structKeyExists(arguments.values, "typeahead") and compareNoCase(arguments.values.typeahead, "false") eq 0) {
+				out.query["typeahead"] = "false";
+			}
+			if (reFind("^-?[0-9]{1,3}(\.[0-9]{1,8})?$", arguments.values.lat ?: "") and reFind("^-?[0-9]{1,3}(\.[0-9]{1,8})?$", arguments.values.lon ?: "") and abs(arguments.values.lat) lte 90 and abs(arguments.values.lon) lte 180) {
+				out.query["lat"] = arguments.values.lat;
+				out.query["lon"] = arguments.values.lon;
+			}
+			if (reFind("^[1-9][0-9]?$", arguments.values.limit ?: "")) {
+				out.query["limit"] = arguments.values.limit;
+			}
 			out.ok = true;
 			return out;
 		}
