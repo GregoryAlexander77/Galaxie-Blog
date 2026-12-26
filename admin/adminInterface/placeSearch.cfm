@@ -2,8 +2,12 @@
 The window sets placeSearch first: id (it starts the two boxes' ids), and optionally label, placeholder and value. Then its script calls
 galaxiePlaces.search({ id: ..., take: ... }), assets/js/galaxiePlaces.js. --->
 <cfoutput>
-<link rel="stylesheet" href="#application.baseUrl#/assets/css/galaxiePlaces.css?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/assets/css/galaxiePlaces.css')).lastModified, 'yyyymmddHHnnss')#">
-<script src="#application.baseUrl#/assets/js/galaxiePlaces.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/assets/js/galaxiePlaces.js')).lastModified, 'yyyymmddHHnnss')#"></script>
+<cfset placeFile = function (required string file) { return application.baseUrl & "/assets/" & arguments.file & "?v=" & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/" & arguments.file)).lastModified, "yyyymmddHHnnss"); }>
+<link rel="stylesheet" href="#placeFile('css/galaxiePlaces.css')#">
+<script src="#placeFile('js/galaxieStops.js')#"></script>
+<script src="#placeFile('js/galaxiePlaces.js')#"></script>
+<!--- A place card's picture is uploaded like a post's, and its words are suggested in the blog's language. --->
+<script>galaxiePlaces.settings({ upload: "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=#encodeForURL(csrfToken)#", wikipedia: "#reFind('^[a-z]{2,3}$', listFirst(application.blog.getMainLanguage(), '-_')) ? listFirst(application.blog.getMainLanguage(), '-_') : 'en'#" });</script>
 <div class="gpField">
 	<label for="#placeSearch.id#Search">#placeSearch.label ?: "Find a place"#</label>
 	<input type="text" id="#placeSearch.id#Search" autocomplete="off" placeholder="#encodeForHTMLAttribute(placeSearch.placeholder ?: "Start typing, for example Bryce Canyon")#" value="#encodeForHTMLAttribute(placeSearch.value ?: "")#" data-search="#len(application.azureMapsApiKey ?: "") gt 0 ? 1 : 0#">

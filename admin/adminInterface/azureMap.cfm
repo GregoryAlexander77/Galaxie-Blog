@@ -73,42 +73,49 @@
 	<cfoutput>#application.blog.mapRequests.scriptTag()#</cfoutput>
 
 	<cfset placeSearch = { "id": "map", "value": mapStarts.name }>
-	<div class="gpTwo gpFull" id="mapEditor">
-		<div>
-			<cfinclude template="placeSearch.cfm">
-			<div class="k-form-hint">Pick a suggestion to put a pin on the map. The buttons on the map change its style and zoom, and it is saved the way you see it.</div>
-			<div class="gpStatus" id="mapStatus" role="status"></div>
-			<button type="button" class="k-button k-primary" id="mapSave">Save map</button>
+	<div class="gpWindow" id="mapEditor">
+		<div class="gpTwo">
+			<div>
+				<cfinclude template="placeSearch.cfm">
+				<div class="k-form-hint">Pick a suggestion to put a pin on the map. You can also click the map to put the pin there, and drag it to move it. The buttons on the map change its style and zoom, and it is saved the way you see it.</div>
+			</div>
+			<div><div class="gpMap" id="mapMap"></div></div>
 		</div>
-		<div><div class="gpMap" id="mapMap"></div></div>
+		<div class="gpStatus" id="mapStatus" role="status"></div>
+		<div class="gpFoot">
+			<button type="button" class="k-button k-primary" id="mapSave">Save map</button>
+			<span class="k-form-hint"><cfif isSceneMap>It goes into the scene.<cfelseif URL.otherArgs eq "enclosureEditor">It takes the place of the hero this <cfif isPageCollectionEnclosure>collection<cfelse>post</cfif> has now.<cfelse>It goes into the text, where the cursor is.</cfif></span>
+		</div>
 	</div>
 
 	<script>
 	(function () {
 		var starts = <cfoutput>#mapStartsJson#</cfoutput>, STYLES = ["road", "grayscale_dark", "night", "road_shaded_relief", "satellite", "satellite_road_labels"];
 		var place = starts.lat || starts.lon ? { address: String(starts.name), lat: starts.lat, lon: starts.lon, bounds: null, zoom: starts.zoom } : null;
-		var map = null, points = null, ready = false, starting = false;
+		var map = null, ready = false, edited = false;
 
 		function status(text) { $("#mapStatus").text(text || ""); }
-		galaxiePlaces.search({ id: "map", keepText: true, say: status, take: function (found) { place = found; draw(); } });
+		galaxiePlaces.search({ id: "map", keepText: true, say: status, take: function (found) { put(found); if (ready) { galaxiePlaces.azureFit(map, [place]); } } });
+		function put(found) { place = found; edited = true; status(""); draw(); }
+		var shut = galaxiePlaces.window($("#mapEditor"), {
+			title: "Map", lost: "The changes to this map are lost.",
+			changed: function () { return edited; },
+			close: function () { edited = false; if (map) { galaxiePlaces.azureClose(map); map = null; ready = false; } }
+		});
 
 		<!--- One map for the whole window, so the style chosen with its buttons stays when another place is picked. --->
 		function draw() {
-			if (!starting) { start(); return; }
-			if (!ready || !place) { return; }
-			points.clear();
-			points.add(new atlas.data.Feature(new atlas.data.Point([Number(place.lon), Number(place.lat)])));
-			map.setCamera(place.bounds ? { bounds: place.bounds, padding: 0 } : { center: [Number(place.lon), Number(place.lat)], zoom: place.zoom || 10 });
+			if (ready) { galaxiePlaces.azurePins(map, place ? [place] : [], function () { edited = true; }); }
 		}
-		function start() {
-			starting = true;
-			galaxiePlaces.azureMap("mapMap", $.extend({ center: [-98, 39], zoom: 3 }, STYLES.indexOf(starts.style) > -1 ? { style: starts.style } : {}), STYLES, function (made, source) {
-				map = made; points = source;
-				made.layers.add(new atlas.layer.SymbolLayer(points));
-				ready = true;
-				draw();
+		galaxiePlaces.azureMap("mapMap", $.extend({ center: [-98, 39], zoom: 3 }, STYLES.indexOf(starts.style) > -1 ? { style: starts.style } : {}), STYLES, function (made) {
+			map = made;
+			galaxiePlaces.azureAsk(made, function () {
+				return [["Put the pin here", function (lat, lon) { $("#mapSearch").val(""); put({ address: lat + ", " + lon, lat: lat, lon: lon }); }]];
 			});
-		}
+			ready = true;
+			if (place) { galaxiePlaces.azureFit(map, [place]); }
+			draw();
+		});
 
 		$("#mapSave").on("click", function () {
 			if (!place || !ready) {
@@ -168,7 +175,7 @@
 			<!--- A scene's map: back to the Scene editor, which places it. --->
 			kendo.ui.ExtWaitDialog.hide();
 			try { window.galaxieSceneMapSaved({ mapId: JSON.parse(response.mapId), routes: false, title: place.address }); } catch (e) {}
-			$('#mapWindow').kendoWindow('destroy');
+			shut();
 			return;
 			</cfif>
 			
@@ -194,11 +201,10 @@
 				<!--- Close the wait window that was launched in the calling function. --->
 				kendo.ui.ExtWaitDialog.hide();
 				<!--- Close this window --->
-				$('#mapWindow').kendoWindow('destroy');
+				shut();
 			}, 500);
 
 		}
 
-		draw();
 	})();
 	</script>

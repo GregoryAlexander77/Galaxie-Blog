@@ -16,6 +16,11 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 			arrayAppend(journeyFromRoute, { "id": val(journeyRoute["MapRouteId"]), "name": journeyRoute["Location"], "lat": val(journeyRoute["Latitude"]), "lon": val(journeyRoute["Longitude"]) });
 		}
 		arraySort(journeyFromRoute, function (a, b) { return sgn(a.id - b.id); });
+		// What Map Routes knows about each stop comes along (2026-12-26).
+		journeyDetails = application.blog.journeys.getStops(journeyMapId);
+		for (i = 1; i lte arrayLen(journeyDetails); i++) {
+			journeyFromRoute[i]["details"] = journeyDetails[i];
+		}
 	}
 	journeyVersion = function (required string file) {
 		return dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/" & arguments.file)).lastModified, "yyyymmddHHnnss");
@@ -38,29 +43,26 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 </cfif>
 
 <style>
-	#journeyEditor { padding: 4px 8px; }
 	#jeTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-	#jeMap { height: 520px; border-radius: 6px; overflow: hidden; position: relative; }
-	#jeStops { max-height: 400px; overflow-y: auto; }
-	.jeRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.jePictures { margin: 8px 0 0 30px; display: grid; gap: 6px; }
 	.jePicture { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 	.jePicture img { width: 76px; height: 52px; object-fit: cover; border-radius: 4px; }
 	.jePicture .k-textbox { width: 100%; margin-bottom: 3px; }
-	#jeStatus { min-height: 22px; margin: 8px 0; }
-	.jePin { width: 26px; height: 26px; box-sizing: border-box; line-height: 20px; border-radius: 50%; border: 3px solid #fff; background: #23352c; color: #fff; text-align: center; font: 700 12px/20px sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
-	.jePin.via { width: 18px; height: 18px; background: #fff; border-color: #23352c; }
-	.jeAsk { display: grid; gap: 6px; color: #222; }
+	.jeSign { padding: 3px 8px; border-radius: 5px; border: 2px solid #fff; background: #1c6b43; color: #fff; font: 700 12px/16px sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
+	.jeSign svg { width: 12px; height: 12px; margin-left: 6px; vertical-align: -1px; fill: currentColor; }
+	.jeFrom { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 4px solid #1c6b43; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
+	#jeConnectors:empty { display: none; }
+	#jeConnectors { max-height: 150px; }
+	#jeStops:has(+ #jeConnectors > li) { max-height: 270px; }
+	#jeConnectors .gpRow { margin-left: 0; }
+	#jeConnectors .fa-diamond-turn-right { flex: none; width: 24px; text-align: center; }
 	.jeFrame { width: 854px; max-width: 100%; height: 564px; border: 0; display: block; margin: 0 auto; border-radius: 4px; }
 	.jeFrame.phone { width: 340px; height: 350px; }
 	.jeThumb { width: 120px; height: 74px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 8px; }
-	.jeFoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-	#journeyEditor .k-button .fontAwesomeIcon { margin-right: 6px; }
-	#journeyEditor .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
 </style>
 
 <cfoutput>
-<div id="journeyEditor">
+<div id="journeyEditor" class="gpWindow">
 	<div id="jeTabs" role="tablist">
 		<button type="button" class="k-button k-primary jeTab" role="tab" aria-selected="true" data-view="route">Route and pictures</button>
 		<button type="button" class="k-button jeTab" role="tab" aria-selected="false" data-view="options">Options</button>
@@ -71,10 +73,11 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 			<div>
 				<cfset placeSearch = { "id": "je", "label": "Add a place" }>
 				<cfinclude template="placeSearch.cfm">
-				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it.</div>
+				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it. Click the road itself to add a connector: a short dotted line that points the way to another place.</div>
 				<ol class="gpStops" id="jeStops"></ol>
+				<ol class="gpStops" id="jeConnectors" aria-label="Connectors"></ol>
 			</div>
-			<div><div id="jeMap"></div></div>
+			<div><div class="gpMap" id="jeMap"></div></div>
 		</div>
 	</div>
 	<div class="jeView" id="jeView-options" style="display: none;">
@@ -119,14 +122,14 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 		</table>
 	</div>
 	<div class="jeView" id="jeView-preview" style="display: none;">
-		<div class="jeFoot" style="margin: 0 0 10px;">
+		<div class="gpFoot" style="margin: 0 0 10px;">
 			<button type="button" class="k-button k-primary" id="jeAsComputer">As on a computer</button>
 			<button type="button" class="k-button" id="jeAsPhone">As on a phone</button>
 		</div>
 		<div id="jePreview"></div>
 	</div>
-	<div id="jeStatus" role="status"></div>
-	<div class="jeFoot">
+	<div class="gpStatus" id="jeStatus" role="status"></div>
+	<div class="gpFoot">
 		<button type="button" class="k-button k-primary" id="jeSave">Save journey</button>
 		<span class="k-form-hint">It takes the place of the hero this #heroOwner.noun# has now.</span>
 	</div>

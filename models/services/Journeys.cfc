@@ -77,7 +77,103 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		return "";
 	}
 
+	public array function getStops(required any mapId) output="false" hint="What each stop of a route map is, with its place card (2026-12-26), in the order of its routes: { kind, services, card }. Empty when nothing was said about them, or the map's stops were changed since by something else." {
+		var kept = {};
+		try {
+			kept = readKept(arguments.mapId);
+			// Said in Map Routes, or else in the Journey window.
+			if (isArray(kept.stops ?: "") and sameStops(arguments.mapId, { "points": kept.stops })) {
+				return detailsOf(kept.stops);
+			}
+			if (isArray(kept.points ?: "") and sameStops(arguments.mapId, kept)) {
+				return detailsOf(kept.points);
+			}
+		} catch (any cfcatch) {
+			// The map still shows, with plain pins.
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Journeys: the stops of map #val(arguments.mapId)# could not be read: " & cfcatch.message & " " & (cfcatch.detail ?: ""));
+		}
+		return [];
+	}
+
+	private array function detailsOf(required array points) output="false" {
+		var out = [];
+		var point = {};
+		for (point in arguments.points) {
+			if (not trueOrFalse(point.via ?: false)) {
+				arrayAppend(out, cleanDetails(point));
+			}
+		}
+		return out;
+	}
+
+	public void function saveStops(required any mapId, required string stops hint="From the Map Routes window: JSON, [{ lat, lon, kind, services, card }], one for each stop.") output="false" hint="Keeps what the stops of a route map are, next to the map. A Galaxie from before 2026-12-26 doesn't read it: it looks for points, and these are called stops." {
+		var given = isJSON(arguments.stops) ? deserializeJSON(arguments.stops) : [];
+		var kept = {};
+		var list = [];
+		var stop = {};
+		var said = false;
+		var details = {};
+		var i = 0;
+		if (val(arguments.mapId) lte 0 or not isArray(given)) {
+			return;
+		}
+		for (stop in given) {
+			if (not isStruct(stop) or not isNumeric(stop.lat ?: "") or not isNumeric(stop.lon ?: "") or arrayLen(list) gte variables.maxPoints) {
+				continue;
+			}
+			details = cleanDetails(stop);
+			said = said or details.kind neq "stop" or not structIsEmpty(details.card);
+			structAppend(details, { "lat": round(stop.lat * 1000000) / 1000000, "lon": round(stop.lon * 1000000) / 1000000, "via": false }, true);
+			arrayAppend(list, details);
+		}
+		ensureTable();
+		kept = readKept(arguments.mapId);
+		if (not said and structIsEmpty(kept)) {
+			return;
+		}
+		// A journey is never lost to a plain route: it stays, and plays again when its stops are the map's. While they are, it gets the same details.
+		if (isArray(kept.points ?: "") and sameStops(arguments.mapId, kept)) {
+			i = 0;
+			for (stop in kept.points) {
+				if (not trueOrFalse(stop.via ?: false) and ++i lte arrayLen(list)) {
+					structAppend(stop, { "kind": list[i].kind, "services": list[i].services, "card": list[i].card }, true);
+				}
+			}
+		}
+		kept["stops"] = list;
+		writeJourney(val(arguments.mapId), serializeJSON(kept));
+		forgetCover(arguments.mapId);
+	}
+
+	private struct function cleanDetails(required struct given) output="false" hint="What a stop is and its place card, each value checked: { kind, services, card }. card is an empty struct when it has no words and no picture." {
+		var out = { "kind": oneOf(arguments.given.kind ?: "", "stop,poi,services"), "services": [], "card": {} };
+		var card = isStruct(arguments.given.card ?: "") ? arguments.given.card : {};
+		var service = "";
+		if (out.kind eq "services") {
+			for (service in ["lodging", "gas", "food"]) {
+				if (isArray(arguments.given.services ?: "") and arrayFind(arguments.given.services, service)) {
+					arrayAppend(out.services, service);
+				}
+			}
+		}
+		if (len(plainText(card.text ?: "", 600)) or len(pictureUrl(card.picture ?: ""))) {
+			out.card = {
+				"text": plainText(card.text ?: "", 600),
+				"picture": pictureUrl(card.picture ?: ""),
+				"credit": plainText(card.credit ?: "", 160),
+				"pictureLink": secureLink(card.pictureLink ?: ""),
+				"source": secureLink(card.source ?: "")
+			};
+		}
+		return out;
+	}
+
 	private struct function readJourney(required any mapId) output="false" {
+		var journey = readKept(arguments.mapId);
+		return isArray(journey.points ?: "") ? journey : {};
+	}
+
+	private struct function readKept(required any mapId) output="false" hint="Everything kept next to a map: a journey (points), what a route map's stops are (stops), or both." {
 		var rows = "";
 		var row = {};
 		var text = createObject("java", "java.lang.StringBuilder").init();
@@ -95,7 +191,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			return {};
 		}
 		journey = deserializeJSON(text.toString());
-		return isStruct(journey) and isArray(journey.points ?: "") ? journey : {};
+		return isStruct(journey) ? journey : {};
 	}
 
 	private boolean function sameStops(required any mapId, required struct journey) output="false" hint="Whether the map still has the journey's own stops, in order." {
@@ -241,6 +337,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 					}
 				}
 			}
+			structAppend(point, cleanDetails(given));
 			arrayAppend(points, point);
 		}
 		// A road starts and ends at a stop.
@@ -273,7 +370,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"end": oneOf(from.end ?: "", "circle,flag,star,camera,heart,picture"),
 			"endPicture": pictureUrl(from.endPicture ?: ""),
 			"lineColor": reFind("^##[0-9a-fA-F]{6}$", from.lineColor ?: "") ? lCase(from.lineColor) : "##ff7a1a",
-			"points": points
+			"points": points,
+			"connectors": cleanConnectors(from.connectors ?: "")
 		};
 		return out;
 	}
@@ -360,6 +458,37 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	private string function pictureUrl(required any value) output="false" hint="A picture's address, on this blog or a secure one elsewhere; empty for anything else." {
 		var address = isSimpleValue(arguments.value) ? trim(arguments.value) : "";
 		return len(address) lte 500 and reFind("^(https?://[^/\s]|/[^/\\])[^\s""'<>\\()]*$", address) ? address : "";
+	}
+
+	private array function cleanConnectors(required any given) output="false" hint="The short dotted lines that point the way to other places (2026-12-26): { lat, lon, name, toLat, toLon, miles, line }. line is what shows, as [lon, lat] pairs. One without a place to lead to is left out." {
+		var out = [];
+		var one = {};
+		var place = "";
+		var line = [];
+		for (one in (isArray(arguments.given) ? arguments.given : [])) {
+			if (not isStruct(one) or not isNumeric(one.toLat ?: "") or not isNumeric(one.toLon ?: "") or not isNumeric(one.lat ?: "") or not isNumeric(one.lon ?: "") or arrayLen(out) gte 20) {
+				continue;
+			}
+			line = [];
+			for (place in (isArray(one.line ?: "") ? one.line : [])) {
+				if (isArray(place) and arrayLen(place) eq 2 and isNumeric(place[1]) and isNumeric(place[2]) and abs(place[1]) lte 180 and abs(place[2]) lte 85 and arrayLen(line) lt 1600) {
+					arrayAppend(line, [round(place[1] * 100000) / 100000, round(place[2] * 100000) / 100000]);
+				}
+			}
+			if (arrayLen(line) gt 1) {
+				arrayAppend(out, {
+					"lat": round(one.lat * 1000000) / 1000000, "lon": round(one.lon * 1000000) / 1000000, "name": plainText(one.name ?: "", 120),
+					"toLat": round(one.toLat * 1000000) / 1000000, "toLon": round(one.toLon * 1000000) / 1000000,
+					"miles": wholeNumber(one.miles ?: 15, 0, 3000, 15), "line": line
+				});
+			}
+		}
+		return out;
+	}
+
+	private string function secureLink(required any value) output="false" hint="An https address (Wikipedia's have letters of every language, and brackets); empty for anything else." {
+		var address = isSimpleValue(arguments.value) ? trim(arguments.value) : "";
+		return len(address) lte 1000 and reFind("^https://[^/\s""'<>\\]+/[^\s""'<>\\]*$", address) ? address : "";
 	}
 
 	private string function oneOf(required any value, required string choices, string otherwise = "") output="false" hint="The value when it is one of the choices; otherwise the first." {

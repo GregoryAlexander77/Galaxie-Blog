@@ -1899,7 +1899,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		provider="Azure Maps",
 		required locationGeoCoordinates="" hint="This is a sting that has the location, latitude and longitude separated by underscores and the rows are separated using a colon (ie Seattle_xxx_xxx:Bellevue_xxx_xxx:Denver_xxx_xxx)",
 		mapZoom="",
-		mapType="" hint="This is also known as the Map Style when using Azure Maps"
+		mapType="" hint="This is also known as the Map Style when using Azure Maps",
+		string stops="" hint="What each stop is, with its place card, as JSON (2026-12-26, Journeys.cfc saveStops)"
 	) output="false" returnformat="json" hint="This function saves the address and waypoints when creating a map route" { // returnformat="json"
 
 		// Verify the token
@@ -1940,6 +1941,9 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 					mapType = arguments.mapType,
 					mapZoom = arguments.mapZoom
 				);
+				if (len(arguments.stops)) {
+					application.blog.journeys.saveStops(mapId, arguments.stops);
+				}
 				// The public collection pages are cached - clear them so the new route shows.
 				if (len(arguments.pageCollectionId)) {
 					application.blog.flushGalaxieCache('pageCollection');
@@ -1997,6 +2001,28 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 			}
 		}
 		// Lucee serializes a string of JSON a second time.
+		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+	}
+
+	remote any function journeyConnector(
+		required string csrfToken="",
+		string postId="" hint="Mutually exclusive with pageCollectionId",
+		string pageCollectionId="",
+		string fromLat="", string fromLon="", string toLat="", string toLon=""
+	) output="false" returnformat="json" hint="The Journey window's connectors (2026-12-26): the road from a place on the journey to another place. Nothing is saved." {
+		var response = { "success": false, "message": "", "road": "" };
+		var road = {};
+		if (not verifyCsrfToken(arguments.csrfToken)) {
+			response.message = "This window has been open too long. Please close it and open it again.";
+			return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+		}
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
+		if (isNumeric(arguments.fromLat) and isNumeric(arguments.fromLon) and isNumeric(arguments.toLat) and isNumeric(arguments.toLon)) {
+			road = application.blog.journeys.findRoad([{ "lat": arguments.fromLat, "lon": arguments.fromLon }, { "lat": arguments.toLat, "lon": arguments.toLon }], "road");
+			response.success = road.success;
+			response.message = replace(road.message, ", or choose Straight lines", "");
+			response.road = road.road;
+		}
 		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
 	}
 

@@ -3,12 +3,16 @@
 	interfaces consistent, please and use Kendo"). admin/adminInterface/placeSearch.cfm draws the search and loads this file; places are
 	looked up through assets/js/galaxieMaps.js.
 
+		galaxiePlaces.settings({ upload: "address", wikipedia: "en", alertWidth: "425px" })   for the place cards, before stops()
 		galaxiePlaces.search({ id: "je", near: function () {...}, take: function (place) {...}, say: function (text) {...} })
 			suggests as you type. take gets { name, address, lat, lon, bounds }. keepText leaves the choice in the box.
 		galaxiePlaces.stops($("#list"), { points: function () { return [...]; }, changed, moved, remove, more })
 			the numbered list, dragged into order by its handle. A point is { name, lat, lon, via }.
 		galaxiePlaces.azureMap("myMap", { zoom: 7 }, [styles], function (map, points) {...})
-			an Azure map with its zoom and style buttons.
+			an Azure map with its zoom and style buttons. azurePins, azureAsk and azureFit put the pins on it, show the buttons where it was
+			clicked, and show all the places, the way the Journey window's own map does.
+		galaxiePlaces.window($("#root"), { title: "Map", changed: function () {...}, lost: "...", close: function () {...} })
+			the window's size and place, and the question before it closes with changes. Gives back the function that closes it.
 */
 (function () {
 	"use strict";
@@ -30,9 +34,16 @@
 		if (a.municipality && !a.streetName) { return a.municipality; }
 		return /^\d/.test(first) ? a.freeformAddress : first;
 	}
+	// What the search says the place is, to start with (2026-12-26, owner). The list of stops is where it's changed.
+	var SERVICES = { HOTEL_MOTEL: "lodging", HOLIDAY_RENTAL: "lodging", CAMPING_GROUND: "lodging", PETROL_STATION: "gas", RESTAURANT: "food", CAFE_PUB: "food" };
+	function kindOf(f) {
+		var codes = ((f.poi && f.poi.classifications) || []).map(function (c) { return c.code; }), found = codes.map(function (c) { return SERVICES[c]; }).filter(Boolean);
+		return found.length ? { kind: "services", services: [found[0]] } : { kind: codes.length && isLandmark(f) ? "poi" : "stop", services: [] };
+	}
 	function toPlace(f) {
-		var v = f.viewport, name = nameOf(f);
+		var v = f.viewport, name = nameOf(f), is = kindOf(f);
 		return {
+			kind: is.kind, services: is.services,
 			name: name, address: (f.address && f.address.freeformAddress) || name, lat: f.position.lat, lon: f.position.lon,
 			// West, south, east, north.
 			bounds: v ? [v.topLeftPoint.lon, v.btmRightPoint.lat, v.btmRightPoint.lon, v.topLeftPoint.lat] : null
@@ -81,7 +92,8 @@
 	}
 
 	function search(o) {
-		var input = $("#" + o.id + "Search"), chosen = countries($("#" + o.id + "Countries")), hasSearch = input.data("search") === 1, say = o.say || $.noop;
+		// A second box in the same window (input) uses the first one's countries.
+		var first = $("#" + o.id + "Search"), input = o.input || first, hasSearch = first.data("search") === 1, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries")), say = o.say || $.noop, failed = false;
 		var box = input.kendoAutoComplete({
 			minLength: 3, delay: 300, height: 340, dataTextField: "name", highlightFirst: true,
 			template: function (p) {
@@ -98,7 +110,8 @@
 					// A place's numbers work too, and need no search.
 					if (typed && Math.abs(typed[1]) <= 85 && Math.abs(typed[2]) <= 180) { options.success([{ name: typed[1] + ", " + typed[2], address: "This latitude and longitude", lat: +typed[1], lon: +typed[2], bounds: null, typed: true }]); return; }
 					if (!hasSearch) { say("Looking places up needs the Azure Maps key in Blog Options. A latitude and longitude, like 37.62, -112.17, works without it."); options.success([]); return; }
-					lookUp(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { say(""); options.success(places); }, function (error) {
+					lookUp(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { if (failed) { failed = false; say(""); } options.success(places); }, function (error) {
+						failed = true;
 						say("The search didn't answer. Please try again.");
 						options.error(error);
 					});
@@ -107,13 +120,13 @@
 			select: function (e) {
 				var p = e.dataItem || this.dataItem(e.item.index());
 				if (!p) { return; }
-				p = { name: p.name, address: p.address, lat: +p.lat, lon: +p.lon, bounds: p.bounds ? [].slice.call(p.bounds) : null, typed: !!p.typed };
+				p = { name: p.name, address: p.address, kind: p.kind || "stop", services: p.services ? [].slice.call(p.services) : [], lat: +p.lat, lon: +p.lon, bounds: p.bounds ? [].slice.call(p.bounds) : null, typed: !!p.typed };
 				// Kendo writes the choice in the box after this.
 				setTimeout(function () { if (!o.keepText) { box.value(""); } o.take(p); }, 0);
 			}
 		}).data("kendoAutoComplete");
 		escOnlyCloses(box);
-		escOnlyCloses(chosen);
+		if (!o.input) { escOnlyCloses(chosen); }
 		// Enter picks a suggestion. It never sends a form.
 		input.on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); } });
 		return box;
@@ -128,6 +141,139 @@
 		if (text) { b.append(document.createTextNode(text)); }
 		return title ? b.attr({ title: title, "aria-label": title }) : b;
 	}
+	var set = { upload: "", wikipedia: "en" };
+	function settings(values) { $.extend(set, values); }
+
+	// Sends one picture to the blog, made smaller first (galaxiePictures.js), and gives back its address there.
+	function upload(file) {
+		var form = new FormData();
+		return galaxiePictures.fill(form, file, file.name || "place.jpg", set.upload).then(function () {
+			return $.ajax({ url: set.upload, type: "POST", data: form, processData: false, contentType: false, dataType: "json" });
+		}).then(function (r) {
+			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+			if (!r || !r.location) { throw new Error("The picture could not be uploaded"); }
+			return r.location;
+		});
+	}
+
+	// A card to start from: the beginning of the place's Wikipedia article, and its picture when that one is free to use. Wikipedia is asked
+	// from this window only when the button is pressed. The picture is copied to the blog, so readers get nothing from Wikipedia.
+	function wiki(host, values) {
+		return fetch("https://" + host + "/w/api.php?" + $.param($.extend({ format: "json", formatversion: 2, origin: "*", action: "query" }, values))).then(function (r) {
+			if (!r.ok) { throw new Error("Wikipedia answered " + r.status); }
+			return r.json();
+		});
+	}
+	function plain(html) { return $.trim(new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent.replace(/\s+/g, " ")); }
+	function shorter(text, most) {
+		var cut;
+		text = $.trim(String(text || "").replace(/\s+/g, " ").replace(/ \(\s*[;,]?\s+[^()]*\)/g, "").replace(/ \(\s*\)/g, ""));
+		if (text.length <= most) { return text; }
+		// At the end of a sentence (not after the "U.S."), or else of a word. How a name is said, which arrives as "( ray-NEER)", is left out.
+		cut = text.slice(0, most).replace(/^(.*[a-z0-9)][.!?])\s.*$/, "$1");
+		return /[.!?]$/.test(cut) && cut.length > most * 0.4 ? cut : text.slice(0, most - 1).replace(/\s+\S*$/, "") + "\u2026";
+	}
+	function suggest(p) {
+		var near = "nearcoord:40km," + (+p.lat).toFixed(4) + "," + (+p.lon).toFixed(4) + " ", name = $.trim(p.name.split(",")[0]);
+		var ask = function (words) {
+			return wiki(set.wikipedia + ".wikipedia.org", { generator: "search", gsrsearch: near + words, gsrlimit: 5, prop: "extracts|pageimages|info", exintro: 1, explaintext: 1, exlimit: 5, piprop: "thumbnail|name", pithumbsize: 1280, pilicense: "free", pilimit: 5, inprop: "url" }).then(function (r) {
+				return ((r.query && r.query.pages) || []).filter(function (a) { return a.extract; }).sort(function (a, b) { return a.index - b.index; })[0];
+			});
+		};
+		// The search's names end in a state and a ZIP code, an article's don't. First an article named like the place, then one that mentions it.
+		return ask('intitle:"' + name.replace(/"/g, "") + '"').then(function (a) { return a || ask(name); }).then(function (a) {
+			var out;
+			if (!a) { return null; }
+			out = { text: shorter(a.extract, 260), source: a.fullurl || "", picture: "", credit: "", pictureLink: "", from: a.title };
+			if (!a.pageimage || !a.thumbnail) { return out; }
+			// Who made the picture and its license go with it. Without them the picture is left out.
+			return wiki("commons.wikimedia.org", { titles: "File:" + a.pageimage, prop: "imageinfo", iiprop: "extmetadata|url", iiextmetadatafilter: "Artist|LicenseShortName|Copyrighted" }).then(function (r) {
+				var page = ((r.query && r.query.pages) || [])[0] || {}, info = (page.imageinfo || [])[0], meta = (info && info.extmetadata) || {}, by = plain(meta.Artist && meta.Artist.value), license = plain(meta.LicenseShortName && meta.LicenseShortName.value);
+				if (!info || !license || (!by && !/^(public domain|pd|cc0)/i.test(license))) { return out; }
+				return fetch(a.thumbnail.source).then(function (r) { if (!r.ok) { throw new Error("The picture answered " + r.status); } return r.blob(); }).then(function (blob) {
+					blob.name = "place-" + (a.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card") + (blob.type === "image/png" ? ".png" : ".jpg");
+					return upload(blob);
+				}).then(function (address) {
+					out.picture = address; out.credit = shorter(by, 80) + (by ? ", " : "") + license; out.pictureLink = info.descriptionurl || "";
+					return out;
+				});
+			}).catch(function (error) { console.log("The place's picture: " + error); return out; });
+		});
+	}
+
+	// What a stop is, and its card, under its name in both windows.
+	var KINDS = [["stop", "Just a stop"], ["poi", "Point of interest"], ["services", "Services"]], OFFERS = [["lodging", "Lodging"], ["gas", "Gas"], ["food", "Food"]];
+	var opened = [], number = 0;
+	function details(li, p, o, again) {
+		var row = $('<div class="gpRow"></div>').appendTo(li), list = $("<select></select>").attr("aria-label", "What this stop is").appendTo(row), isOpen = opened.indexOf(p) > -1;
+		KINDS.forEach(function (k) { list.append($("<option></option>").val(k[0]).text(k[1])); });
+		list.val(p.kind || "stop").kendoDropDownList({ autoWidth: true, change: function () {
+			p.kind = this.value(); p.services = p.services || [];
+			o.changed(p); again(".gpRow .k-dropdown");
+		} });
+		if (p.kind === "services") {
+			OFFERS.forEach(function (s) {
+				var id = "gpOffer" + (++number), box = $('<input type="checkbox" class="k-checkbox">').attr("id", id).prop("checked", (p.services || []).indexOf(s[0]) > -1).on("change", function () {
+					p.services = (p.services || []).filter(function (x) { return x !== s[0]; }).concat(this.checked ? [s[0]] : []);
+					o.changed(p);
+				});
+				row.append($('<span class="gpOffer"></span>').append(box, $('<label class="k-checkbox-label"></label>').attr("for", id).text(s[1])));
+			});
+		}
+		row.append(button(galaxieStops.hasCard(p) ? "Place card" : "Add a place card", "address-card", "", function () {
+			var fresh = !isOpen && !galaxieStops.hasCard(p);
+			opened = opened.filter(function (x) { return x !== p; });
+			if (!isOpen) { opened.push(p); }
+			again(".gpCard textarea, .gpRow .k-button");
+			if (fresh && $.trim(p.name)) { $(".gpCard").filter(function () { return $(this).data("point") === p; }).find(".gpSuggest").trigger("click"); }
+		}).attr("aria-expanded", isOpen ? "true" : "false"));
+		if (isOpen) { li.append(cardBox(p, o, again)); }
+		return row;
+	}
+	var FROM = "The words are from Wikipedia. Its name and license are shown under them.";
+	// Whether four words in a row of one text are in the other.
+	function shares(text, other) {
+		var words = text.toLowerCase().match(/[^\s.,;:!?()"]+/g) || [], all = " " + (other.toLowerCase().match(/[^\s.,;:!?()"]+/g) || []).join(" ") + " ", i;
+		for (i = 0; i + 4 <= words.length; i++) { if (all.indexOf(" " + words.slice(i, i + 4).join(" ") + " ") > -1) { return true; } }
+		return false;
+	}
+	function cardBox(p, o, again) {
+		var c = p.card = $.extend({ text: "", picture: "", credit: "", pictureLink: "", source: "" }, p.card), box = $('<div class="gpCard"></div>').data("point", p), words = $("<div></div>"), say = $('<div class="k-form-hint" role="status"></div>'), given = c.text, from = c.text ? c.source : "";
+		var file = $('<input type="file" accept="image/*" style="display: none;" aria-hidden="true" tabindex="-1">').on("change", function () {
+			if (!this.files[0]) { return; }
+			say.text("Uploading the picture\u2026");
+			upload(this.files[0]).then(function (address) { c.picture = address; c.credit = ""; c.pictureLink = ""; o.changed(p); again(".gpCard .k-button"); }, function () { say.text("The picture could not be uploaded."); });
+		});
+		var by = $('<input type="text" class="k-textbox" maxlength="160" placeholder="Photo by (optional)" aria-label="Photo by">').val(c.credit).on("input", function () { c.credit = this.value; o.changed(p); });
+		words.append($('<textarea class="k-textbox" rows="4" maxlength="600" placeholder="A few words about this place" aria-label="A few words about this place"></textarea>').val(c.text).on("input", function () {
+			c.text = this.value;
+			// Words of your own aren't Wikipedia's: its name stays only while some of its words do.
+			c.source = from && shares(c.text, given) ? from : "";
+			say.text(c.source ? FROM : "");
+			o.changed(p);
+		}));
+		if (c.picture) { words.append(by); }
+		words.append($('<div class="gpCardFoot"></div>').append(
+			button("Suggest", "wand-magic-sparkles", "Suggest a card from Wikipedia", function () {
+				var self = $(this), go;
+				if (!$.trim(p.name)) { say.text("Give the stop a name first."); return; }
+				go = function () {
+					self.prop("disabled", true); say.text("Looking for " + p.name + "\u2026");
+					suggest(p).then(function (found) {
+						if (!found) { self.prop("disabled", false); say.text("Nothing found for this name. You can write your own."); return; }
+						p.card = { text: found.text, picture: found.picture || c.picture, credit: found.picture ? found.credit : c.credit, pictureLink: found.picture ? found.pictureLink : c.pictureLink, source: found.source };
+						o.changed(p); again(".gpCard textarea");
+					}).catch(function (error) { console.log("The card: " + error); self.prop("disabled", false); say.text("Wikipedia didn't answer. Please try again, or write your own."); });
+				};
+				if (c.text || c.picture) { galaxieConfirm("Suggest another card?", "It takes the place of these words, and of the picture if it finds one.", go); } else { go(); }
+			}).addClass("gpSuggest"),
+			button(c.picture ? "Change picture" : "Add a picture", "camera-retro", "", function () { file.trigger("click"); }),
+			c.picture ? button("", "trash-can", "Remove the picture", function () { c.picture = c.credit = c.pictureLink = ""; o.changed(p); again(".gpCard .k-button"); }) : null
+		), say, file);
+		if (from) { say.text(FROM); }
+		return box.append(c.picture ? $('<img alt="">').attr("src", c.picture) : null, words);
+	}
+
 	function stops(list, o) {
 		// Esc while dragging puts the stop back. Without this it also closed the window.
 		function esc(e) {
@@ -159,8 +305,11 @@
 				head.append(button("", "arrow-up", "Move up", function () { arrow(i, -1, 0); }).prop("disabled", i === 0));
 				head.append(button("", "arrow-down", "Move down", function () { arrow(i, 1, 1); }).prop("disabled", i === points.length - 1));
 				head.append(button("", "trash-can", "Remove", function () { o.remove(i); }));
-				if (o.more) { o.more(li, p, number); }
 				list.append(li);
+				if (p.via) { return; }
+				// Drawn again when what it shows changes; the keyboard stays where it was.
+				var row = details(li, p, o, function (focus) { var top = list.scrollTop(); (o.draw || draw)(); list.scrollTop(top); list.children().eq(points.indexOf(p)).find(focus).filter(":visible").first().trigger("focus"); });
+				if (o.more) { o.more(li, p, number, row); }
 			});
 		}
 		if ($.fn.kendoSortable) {
@@ -187,6 +336,39 @@
 			list.css("touch-action", "");
 		}
 		return { draw: draw };
+	}
+
+	// Where a new place belongs, so that the way through all of them grows the least.
+	function bestPlace(points, p) {
+		var best = points.length, least = Infinity, i, a, b, more;
+		var far = function (x, y) { var c = Math.cos(x.lat * Math.PI / 180); return Math.hypot((x.lon - y.lon) * c, x.lat - y.lat); };
+		for (i = 1; i < points.length; i++) {
+			a = points[i - 1]; b = points[i]; more = far(a, p) + far(p, b) - far(a, b);
+			if (more < least) { least = more; best = i; }
+		}
+		return best;
+	}
+
+	// ---------- the window ----------
+
+	// Miles where people use them.
+	function units() { return /^(US|GB|LR|MM)$/.test((navigator.language || "").split("-")[1] || "US") ? "mi" : "km"; }
+
+	// All three windows have the same size and place. It's set here too, because an admin page still open from before an update opens them its
+	// own way: without a title and at the bottom right (2026-12-25, owner: "the window is not centered when opening").
+	function openWindow(root, o) {
+		var box = root.closest(".k-window-content"), w = box.data("kendoWindow"), room = Math.floor($(window).height() * 0.92) - 45, phone = $(window).width() < 700;
+		function shut() { try { o.close(); } catch (e) { console.log("Closing the map: " + e); } if (box.data("kendoWindow")) { box.data("kendoWindow").destroy(); } else { box.remove(); } }
+		if (!w) { return shut; }
+		w.setOptions({ title: o.title, width: $(window).width() < 1220 ? "98%" : 1180, height: phone ? room : Math.min(860, room) });
+		w.center();
+		// Closing with changes asks first.
+		w.unbind("close");
+		w.bind("close", function (e) {
+			if (o.changed() && e.userTriggered) { e.preventDefault(); galaxieConfirm("Close without saving?", o.lost, shut); return; }
+			setTimeout(shut, 0);
+		});
+		return shut;
 	}
 
 	// ---------- the Azure map ----------
@@ -219,5 +401,44 @@
 		}).catch(function (error) { console.log("Error loading Azure Maps: " + error); });
 	}
 
-	window.galaxiePlaces = { search: search, stops: stops, button: button, azureMap: azureMap };
+	function pinElement(text, via) { return $('<div class="gpPin"></div>').toggleClass("via", !!via).text(text)[0]; }
+	// Letting go of a pin also counts as a click on the map under it.
+	var dragged = false;
+	function azurePins(map, places, moved, numbered) {
+		map.markers.clear();
+		places.forEach(function (p, i) {
+			var element = pinElement(numbered ? i + 1 : ""), pin;
+			element.addEventListener("click", function (e) { e.stopPropagation(); });
+			pin = new atlas.HtmlMarker({ htmlContent: element, position: [Number(p.lon), Number(p.lat)], anchor: "center", draggable: true });
+			map.events.add("dragstart", pin, function () { dragged = true; });
+			map.events.add("dragend", pin, function () {
+				setTimeout(function () { dragged = false; }, 300);
+				var at = pin.getOptions().position;
+				p.lat = +(+at[1]).toFixed(6); p.lon = +(+at[0]).toFixed(6); p.bounds = null;
+				moved(p);
+			});
+			map.markers.add(pin);
+		});
+	}
+	// choices is [[text, function (lat, lon) {...}], ...], asked for at every click.
+	function azureAsk(map, choices) {
+		var popup = new atlas.Popup({ closeButton: false, pixelOffset: [0, -4] });
+		map.events.add("click", function (e) {
+			var ask = $('<div class="gpAsk"></div>');
+			if (!e.position || dragged) { return; }
+			choices().forEach(function (c) { ask.append(button(c[0], "location-dot", "", function () { popup.close(); c[1](+e.position[1].toFixed(6), +e.position[0].toFixed(6)); })); });
+			popup.setOptions({ content: ask[0], position: e.position });
+			popup.open(map);
+		});
+	}
+	// A popup or pin already taken off makes the map complain, and stay.
+	function azureClose(map) { ["popups", "markers"].forEach(function (k) { try { map[k].clear(); } catch (e) {} }); map.dispose(); }
+	function azureFit(map, places) {
+		var only = places[0];
+		if (!only) { return; }
+		if (places.length === 1) { map.setCamera(only.bounds ? { bounds: only.bounds, padding: 0 } : { center: [Number(only.lon), Number(only.lat)], zoom: only.zoom || 10 }); return; }
+		map.setCamera({ bounds: atlas.data.BoundingBox.fromPositions(places.map(function (p) { return [Number(p.lon), Number(p.lat)]; })), padding: 50, maxZoom: 11, type: "ease", duration: 600 });
+	}
+
+	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, bestPlace: bestPlace, units: units, window: openWindow, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
 })();

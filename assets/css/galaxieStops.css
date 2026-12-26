@@ -1,0 +1,27 @@
+/* What a stop is, and its place card (2026-12-26): assets/js/galaxieStops.js, in the journey player and on the route maps. */
+.gs-badge { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 32px; height: 32px; padding: 0 6px; justify-content: center; border-radius: 16px; background: #d9412f; color: #fff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.gs-badge svg { height: 14px; width: auto; max-width: 18px; fill: currentColor; display: block; }
+/* A mark that opens a card. */
+button.gs-mark { display: block; border: 0; padding: 0; background: none; cursor: pointer; }
+button.gs-mark:focus-visible .gs-badge { outline: 3px solid #1d2b26; outline-offset: 1px; }
+.gs-mark .gs-name { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; white-space: nowrap; font: 600 12px/1.2 "Segoe UI", system-ui, sans-serif; color: #222; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+
+.gs-card { box-sizing: border-box; display: flex; flex-direction: column; background: #0f1a16; color: #fff; font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.gs-picture { display: block; width: 100%; flex: 1 1 0; min-height: 0; object-fit: cover; }
+.gs-say { flex: none; padding: 12px 16px 12px; }
+.gs-say h3 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.gs-kinds { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; line-height: 1.3; }
+.gs-kinds span { display: inline-flex; align-items: center; gap: 6px; }
+.gs-kinds svg { height: 13px; width: auto; fill: #f7b955; }
+.gs-text { margin: 7px 0 0; font-size: 14.5px; line-height: 1.42; }
+.gs-from { margin: 7px 0 0; font-size: 11px; line-height: 1.35; opacity: .85; }
+.gs-from a { color: inherit; }
+
+/* Over a route map: down the left side, with a button to close it. */
+.gs-over { position: absolute; z-index: 5; left: 12px; top: 12px; width: 320px; max-width: calc(100% - 76px); max-height: calc(100% - 24px); overflow-y: auto; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.gs-over .gs-card { background: #0f1a16; }
+.gs-over .gs-picture { flex: none; height: 170px; }
+.gs-close { position: absolute; right: 8px; top: 8px; z-index: 1; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(8,14,12,.7); color: #fff; font: 400 22px/1 sans-serif; cursor: pointer; }
+.gs-close:focus-visible { outline: 3px solid #fff; }
+@media (max-height: 380px) { .gs-over .gs-picture { height: 110px; } }
+div.gs-mark, .gs-name { pointer-events: none; }

@@ -94,6 +94,16 @@
 			return Math.max(0.3, (moved[b] - moved[a]) / ((b - a) * step));
 		};
 	}
+	// What comes up at a stop: its place card first (2026-12-26, owner), then its pictures. The blogger's own first picture goes on the card,
+	// and isn't shown again by itself unless it has a caption. The card stays long enough to read.
+	function slides(point) {
+		var own = point.pictures || [], out = own.map(function (p) { return { src: p.src, caption: p.caption, credit: p.credit, stop: String(point.name), seconds: J.photoSeconds }; }), text;
+		if (!window.galaxieStops.hasCard(point)) { return out; }
+		text = String(point.card.text || "");
+		if (own.length && !own[0].caption) { out.shift(); }
+		out.unshift({ src: own.length ? own[0].src : point.card.picture || "", place: point, own: own[0], stop: String(point.name), seconds: Math.max(J.photoSeconds, Math.min(14, 1.5 + text.split(/\s+/).length / 3.6)) });
+		return out;
+	}
 	function measure() {
 		box.classList.toggle("fill", !inCard()); box.classList.toggle("card", inCard());
 		var p = J.road ? decode(J.road) : J.points.map(function (q) { return [q.lon, q.lat]; }), d = [0], i, sum = 0, whole = 0, at, best, near, span;
@@ -115,14 +125,14 @@
 					at = near;
 				}
 			}
-			if (!point.via) { road.stops.push({ at: at, name: String(point.name), score: +point.score || 0, pictures: point.pictures || [] }); }
+			if (!point.via) { road.stops.push({ at: at, name: String(point.name), score: +point.score || 0, pictures: slides(point), kind: point.kind, services: point.services, card: point.card }); }
 		});
 		// The speed: time for each stop and each mile, and in the card, time for every picture on the way.
 		var pictures = 0, seconds;
-		road.stops.forEach(function (s) { pictures += s.pictures.length; });
+		road.stops.forEach(function (s) { s.pictures.forEach(function (p) { pictures += p.seconds; }); });
 		seconds = Math.max(16, road.stops.length * 3.5 + Math.min(90, road.miles * 0.11));
 		zoom = zoomFor(road.km / seconds);
-		if (inCard()) { seconds = Math.max(seconds, pictures * J.photoSeconds * 1.08); }
+		if (inCard()) { seconds = Math.max(seconds, pictures * 1.08); }
 		road.seconds = seconds;
 		cameraPath(Math.min(Math.max(0.2, road.km / 12), 3 * Math.pow(2, 9.15 - zoom)));
 		cruise = road.moved / seconds;
@@ -195,11 +205,21 @@
 					map.addSource("gj-road", { type: "geojson", data: lines(), tolerance: 0.2 });
 					map.addLayer({ id: "gj-edge", type: "line", source: "gj-road", layout: round, paint: { "line-color": hasSatellite ? "#ffffff" : "#4a3520", "line-width": 9 } }, first);
 					map.addLayer({ id: "gj-line", type: "line", source: "gj-road", layout: round, paint: { "line-color": ["get", "c"], "line-width": 5.5 } }, first);
-					map.addSource("gj-stops", { type: "geojson", data: { type: "FeatureCollection", features: road.stops.slice(0, -1).map(function (s) {
+					map.addSource("gj-stops", { type: "geojson", data: { type: "FeatureCollection", features: road.stops.slice(0, -1).filter(function (s) { return !marked(s); }).map(function (s) {
 						return { type: "Feature", properties: { name: s.name }, geometry: { type: "Point", coordinates: pointAt(s.at) } };
 					}) } });
 					// The same dot as the end's (.gj-end .circle), 2026-12-25, owner.
 					map.addLayer({ id: "gj-stop", type: "circle", source: "gj-stops", paint: { "circle-radius": 7, "circle-color": "#d9412f", "circle-stroke-color": "#ffffff", "circle-stroke-width": 4 } });
+					// Connectors (2026-12-26, owner): short dotted lines that point the way to other places.
+					(J.connectors || []).forEach(function (c, i) {
+						var f = { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: c.line } } };
+						map.addSource("gj-way" + i, f);
+						map.addLayer({ id: "gj-way-edge" + i, type: "line", source: "gj-way" + i, layout: round, paint: { "line-color": "#ffffff", "line-width": 9, "line-dasharray": [0, 1.2] } }, "gj-stop");
+						map.addLayer({ id: "gj-way" + i, type: "line", source: "gj-way" + i, layout: round, paint: { "line-color": "#1c6b43", "line-width": 6, "line-dasharray": [0, 1.8] } }, "gj-stop");
+						var sign = window.galaxieStops.sign(fill(words.to, { name: c.name }), c.line, "gj-sign");
+						new gl.Marker({ element: sign, anchor: sign.side }).setLngLat(c.line[c.line.length - 1]).addTo(map);
+					});
+					road.stops.slice(0, -1).filter(marked).forEach(function (s) { new gl.Marker({ element: markOf(s) }).setLngLat(pointAt(s.at)).addTo(map); });
 					e.className = "gj-car";
 					car = new gl.Marker({ element: e, subpixelPositioning: true }).setLngLat(pointAt(0)).addTo(map);
 					drawEnd();
@@ -221,10 +241,15 @@
 		["dragRotate", "boxZoom", "touchPitch"].forEach(function (k) { map[k].disable(); });
 		$("map").classList.toggle("free", on);
 	}
+	// A stop that is a point of interest, or has services or a place card, has its own mark. Pressing it goes there and shows the card.
+	function marked(s) { return window.galaxieStops.icons(s).length > 0 || window.galaxieStops.hasCard(s); }
+	function markOf(s) { return window.galaxieStops.mark(s, function () { if (box.classList.contains("on")) { jump(s.at, false); } }); }
 	function drawEnd() {
 		var e = document.createElement("div"), i = document.createElement("div"), kind = J.end, picture = J.endPicture;
-		var lastStop = road.stops[road.stops.length - 1];
-		if (kind === "picture" && !picture) { picture = lastStop.pictures.length ? lastStop.pictures[0].src : ""; kind = picture ? kind : "circle"; }
+		var lastStop = road.stops[road.stops.length - 1], firstPicture = (J.points[J.points.length - 1].pictures || [])[0];
+		// An icon or a picture chosen for the end wins over what the stop is.
+		if (kind === "circle" && marked(lastStop)) { new window.maplibregl.Marker({ element: markOf(lastStop) }).setLngLat(pointAt(road.km)).addTo(map); return; }
+		if (kind === "picture" && !picture) { picture = firstPicture ? firstPicture.src : ""; kind = picture ? kind : "circle"; }
 		e.className = "gj-end";
 		i.className = kind === "circle" || kind === "picture" ? kind : "icon";
 		if (i.className === "icon") { i.innerHTML = svg(ICONS[kind] || ICONS.flag); }
@@ -311,24 +336,29 @@
 		return pictures[src];
 	}
 	function nextPicture() {
-		var p = queue.shift(), me = {};
+		var p = queue.shift(), me = p || {};
 		if (!p) { closePictures(); return; }
 		showing = me; shown = -1e9;
 		picture(p.src).then(function (img) {
 			if (showing !== me) { return; }
-			// A picture that can't be read is passed over.
-			if (!img) { nextPicture(); return; }
-			var f = document.createElement("figure"), i = img.cloneNode(), blur, hold = $("pic"), text = [p.caption, p.credit ? fill(words.photo, { name: p.credit }) : ""].filter(Boolean);
+			// A picture that can't be read is passed over. A place card still has its words.
+			if (!img && !p.place) { nextPicture(); return; }
+			var f = document.createElement("figure"), i = img && img.cloneNode(), blur, hold = $("pic"), text = [p.caption, p.credit ? fill(words.photo, { name: p.credit }) : ""].filter(Boolean);
+			if (p.place) { f.className = "place"; f.appendChild(window.galaxieStops.card(p.place, words, p.own && { src: p.own.src, caption: p.own.caption, credit: p.own.credit ? fill(words.photo, { name: p.own.credit }) : "" })); put(f); return; }
 			i.alt = p.caption || p.stop;
 			// An upright picture in a wide space is shown whole, over a soft copy of itself.
 			if (img.naturalHeight > img.naturalWidth && hold.clientWidth > hold.clientHeight * 1.1) { f.className = "tall"; blur = img.cloneNode(); blur.className = "blur"; blur.alt = ""; f.appendChild(blur); }
 			f.appendChild(i);
 			if (text.length) { blur = document.createElement("figcaption"); blur.textContent = text.join(" · "); f.appendChild(blur); }
-			hold.appendChild(f); hold.classList.add("on"); void f.offsetWidth; f.classList.add("in");
-			shown = 0;
-			setTimeout(function () { while (f.previousElementSibling) { f.previousElementSibling.remove(); } }, 900);
-			if (queue[0]) { picture(queue[0].src); }
+			put(f);
 		});
+	}
+	function put(f) {
+		var hold = $("pic");
+		hold.appendChild(f); hold.classList.add("on"); void f.offsetWidth; f.classList.add("in");
+		shown = 0;
+		setTimeout(function () { while (f.previousElementSibling) { f.previousElementSibling.remove(); } }, 900);
+		if (queue[0]) { picture(queue[0].src); }
 	}
 	function closePictures() {
 		showing = null; open = 0;
@@ -337,7 +367,7 @@
 		setTimeout(function () { if (!hold.classList.contains("on")) { hold.textContent = ""; } }, 750);
 	}
 	function visit(s) {
-		s.pictures.forEach(function (p) { queue.push({ src: p.src, caption: p.caption, credit: p.credit, stop: s.name }); });
+		s.pictures.forEach(function (p) { queue.push(Object.assign({}, p)); });
 		if (queue.length && !showing) { nextPicture(); }
 	}
 
@@ -365,7 +395,7 @@
 		last = t;
 		if (showing) {
 			shown += dt; open = $("pic").classList.contains("on") ? open + dt : 0;
-			if (shown >= J.photoSeconds) { nextPicture(); }
+			if (shown >= showing.seconds) { nextPicture(); }
 		}
 		if (stop && stop.pictures[0]) { picture(stop.pictures[0].src); }
 		// In the card the pictures come up a little before the car is there.

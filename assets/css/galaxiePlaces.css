@@ -1,22 +1,29 @@
 /* The Map, Map Routes and Journey windows (2026-12-25): the search, the list of stops and the map beside them look the same in all three.
    Loaded by admin/adminInterface/placeSearch.cfm, used by assets/js/galaxiePlaces.js. */
 .gpTwo { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
-.gpFull { box-sizing: border-box; height: 100%; padding: 4px 8px; align-items: stretch; }
-.gpFull > div:first-child { overflow-y: auto; min-height: 0; }
-.gpMap { position: relative; height: 100%; min-height: 360px; border-radius: 6px; overflow: hidden; }
+.gpWindow { padding: 4px 8px; }
+.gpWindow .k-button .fontAwesomeIcon { margin-right: 6px; }
+.gpMap { position: relative; height: 520px; border-radius: 6px; overflow: hidden; }
 .gpField { margin-bottom: 8px; }
 .gpField > label { display: block; margin-bottom: 3px; }
 .gpField .k-autocomplete, .gpField .k-multiselect, .gpField .k-dropdown { width: 100%; box-sizing: border-box; }
 .gpAddress { font-size: .85em; opacity: .75; }
 .gpName, .gpAddress { white-space: normal; line-height: 1.35; }
 
-.gpStops { list-style: none; margin: 10px 0 0; padding: 0; }
+.gpStops { list-style: none; margin: 10px 0 0; padding: 0; max-height: 400px; overflow-y: auto; }
 .gpStop { border: 1px solid rgba(128,128,128,.4); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
 .gpHead { display: flex; align-items: center; gap: 6px; }
 .gpHead .k-textbox, .gpWords { flex: 1; min-width: 0; }
 .gpHead .k-button { flex: none; }
-.gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
+.gpWindow .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
 .gpSmall { white-space: nowrap; }
+.gpRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gpOffer { white-space: nowrap; }
+.gpCard { margin: 8px 0 0 30px; padding: 8px; border-radius: 6px; background: rgba(128,128,128,.12); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.gpCard > img { width: 100%; max-height: 150px; object-fit: cover; border-radius: 4px; display: block; }
+.gpCard .k-textbox { width: 100%; box-sizing: border-box; margin-bottom: 5px; }
+.gpCard textarea.k-textbox { height: auto; resize: vertical; line-height: 1.4; padding: 6px 8px; }
+.gpCardFoot { display: flex; flex-wrap: wrap; gap: 6px; }
 .gpGrip { flex: none; padding: 6px; margin: -6px -2px -6px -6px; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
 .gpGrip:hover { opacity: 1; }
 .gpGrip i { margin: 0; }
@@ -26,10 +33,13 @@
 .gpDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: min(420px, 60vw); box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
 .gpDragHint b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gpStatus { min-height: 22px; margin: 8px 0; }
+.gpFoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.gpPin { width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #23352c; color: #fff; text-align: center; font: 700 12px/20px sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
+.gpPin.via { width: 18px; height: 18px; background: #fff; border-color: #23352c; }
+.gpAsk { display: grid; gap: 6px; color: #222; }
+.popup-content-container .gpAsk { padding: 10px; }
 
 @media (max-width: 900px) {
 	.gpTwo { grid-template-columns: 1fr; }
-	.gpFull { height: auto; }
-	.gpFull > div:first-child { overflow-y: visible; }
 	.gpMap { height: 360px; }
 }

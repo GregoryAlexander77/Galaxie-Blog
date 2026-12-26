@@ -3462,10 +3462,11 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					writeOutput('
 					// Set the vars using longitude, latitude
 					var geoCoordinates' & i & ' = [' & Data[i]["Longitude"] & ',' & Data[i]["Latitude"] & '];
-					var ' & 'location' & i & ' = ''' & Data[i]["Location"] & ''';
+					var ' & 'location' & i & ' = ''' & encodeForJavaScript(Data[i]["Location"]) & ''';
 					// Create our waypoints
 					var waypoint' & i & ' = new atlas.data.Feature(new atlas.data.Point(geoCoordinates' & i & '), {
 						title: location' & i & ',
+						stop: ' & i & ',
 						iconImage: ');
 					if (i eq arrayLen(Data)) {
 						writeOutput('''pin-red''');
@@ -3500,6 +3501,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 						datasource.add(routeLine);
 					}).catch(function (error) { console.log(''Error loading the route: '' + error); });
 
+					' & stopsScript(arguments.mapId, Data) & '
 					// Add the controls
 					// Create a zoom control.
 					map.controls.add(new atlas.control.ZoomControl({
@@ -3528,6 +3530,36 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				
 	}
 			
+	public string function stopsScript(required any mapId, required array routes) output="false" hint="For a route map's script, once its pins are in datasource: shows what its stops are (a point of interest, lodging, gas, food) and their place cards (2026-12-26). Empty when the map has none. Also used by preview/maps.cfm." {
+		var stops = application.blog.journeys.getStops(arguments.mapId);
+		var words = {};
+		var word = "";
+		var folder = application.baseUrl & "/assets/";
+		var files = {};
+		var file = "";
+		var said = false;
+		var i = 0;
+		for (i = 1; i lte arrayLen(stops); i++) {
+			said = said or stops[i].kind neq "stop" or not structIsEmpty(stops[i].card);
+			structAppend(stops[i], { "name": toString(arguments.routes[i]["Location"]), "lat": val(arguments.routes[i]["Latitude"]), "lon": val(arguments.routes[i]["Longitude"]) });
+		}
+		if (not said) {
+			return "";
+		}
+		for (word in ["poi", "lodging", "gas", "food", "from", "closeCard"]) {
+			words[word] = application.blog.t("journey." & word);
+		}
+		for (file in ["js/galaxieStops.js", "css/galaxieStops.css"]) {
+			files[listFirst(file, "/")] = folder & file & "?v=" & dateTimeFormat(getFileInfo(expandPath(folder & file)).lastModified, "yyyymmddHHnnss");
+		}
+		return "(function (map, pins, stops, words, files) {
+						var go = function () { galaxieStops.onAzure(map, pins, stops, words); }, css = document.createElement('link'), js = document.createElement('script');
+						css.rel = 'stylesheet'; css.href = files.css; document.head.appendChild(css);
+						if (window.galaxieStops) { go(); return; }
+						js.src = files.js; js.onload = go; document.head.appendChild(js);
+					})(map, datasource, " & replace(serializeJSON(stops), "</", "<\/", "all") & ", " & replace(serializeJSON(words), "</", "<\/", "all") & ", " & serializeJSON(files) & ");";
+	}
+
 	public string function renderMapPreview(
 		required string mapId,
 		boolean renderThumbnail="false",

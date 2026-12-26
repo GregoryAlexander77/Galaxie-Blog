@@ -32,6 +32,11 @@
 			if (arrayLen(routeStops)) {
 				mapRouteId = routeStops[1].id;
 			}
+			// What each stop is, and its place card (2026-12-26).
+			routeDetails = application.blog.journeys.getStops(enclosureMapId);
+			for (i = 1; i lte arrayLen(routeDetails); i++) {
+				structAppend(routeStops[i], routeDetails[i], true);
+			}
 		}
 		routeStopsJson = replace(serializeJSON(routeStops), "</", "<\/", "all");
 	</cfscript>
@@ -44,25 +49,30 @@
 	
 
 	<cfset placeSearch = { "id": "route", "label": "Add a place" }>
-	<div class="gpTwo gpFull" id="routeEditor">
-		<div>
-			<cfinclude template="placeSearch.cfm">
-			<div class="gpField">
-				<label for="routeTravelMode">Travel by</label>
-				<select id="routeTravelMode">
-					<option value="bicycle">Bicycle</option>
-					<option value="bus">Bus</option>
-					<option value="car" selected>Car</option>
-					<option value="motorcycle">Motorcycle</option>
-					<option value="pedestrian">On foot</option>
-				</select>
+	<div class="gpWindow" id="routeEditor">
+		<div class="gpTwo">
+			<div>
+				<cfinclude template="placeSearch.cfm">
+				<div class="gpField">
+					<label for="routeTravelMode">Travel by</label>
+					<select id="routeTravelMode">
+						<option value="bicycle">Bicycle</option>
+						<option value="bus">Bus</option>
+						<option value="car" selected>Car</option>
+						<option value="motorcycle">Motorcycle</option>
+						<option value="pedestrian">On foot</option>
+					</select>
+				</div>
+				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, and drag a pin to move it.</div>
+				<ol class="gpStops" id="routeStops"></ol>
 			</div>
-			<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order.</div>
-			<ol class="gpStops" id="routeStops"></ol>
-			<div class="gpStatus" id="routeStatus" role="status"></div>
-			<button type="button" class="k-button k-primary" id="routeSave">Save map</button>
+			<div><div class="gpMap" id="routeMap"></div></div>
 		</div>
-		<div><div class="gpMap" id="routeMap"></div></div>
+		<div class="gpStatus" id="routeStatus" role="status"></div>
+		<div class="gpFoot">
+			<button type="button" class="k-button k-primary" id="routeSave">Save map routes</button>
+			<span class="k-form-hint"><cfif isSceneMap>It goes into the scene.<cfelseif URL.otherArgs eq "enclosureEditor">It takes the place of the hero this <cfif isPageCollectionEnclosure>collection<cfelse>post</cfif> has now.<cfelse>It goes into the text, where the cursor is.</cfif></span>
+		</div>
 	</div>
 
 	<script>
@@ -70,7 +80,7 @@
 		var stops = <cfoutput>#routeStopsJson#</cfoutput>;
 		<!--- The blog asks Azure for the road between 31 stops at the most (MapRequests.cfc). --->
 		var MOST = 31;
-		var map = null, points = null, ready = false, starting = false, asking = 0;
+		var map = null, points = null, ready = false, edited = false, asking = 0;
 		var travelMode = $("#routeTravelMode").kendoDropDownList({ change: function () { draw(); } }).data("kendoDropDownList");
 
 		function status(text) { $("#routeStatus").text(text || ""); }
@@ -79,73 +89,64 @@
 
 		var list = galaxiePlaces.stops($("#routeStops"), {
 			points: function () { return stops; },
-			<!--- Typing a name changes its pin only. --->
-			changed: function () { drawPins(); },
+			changed: function () { edited = true; },
 			moved: function () { changed(); },
 			remove: function (i) { stops.splice(i, 1); changed(); }
 		});
+		function add(place, at) {
+			if (stops.length >= MOST) { status("A route can have " + MOST + " stops at the most."); return false; }
+			stops.splice(at === undefined ? stops.length : at, 0, place);
+			changed();
+			return true;
+		}
 		galaxiePlaces.search({
 			id: "route", say: status,
 			near: function () { return stops[stops.length - 1]; },
 			take: function (place) {
-				if (stops.length >= MOST) { status("A route can have " + MOST + " stops at the most."); return; }
-				stops.push({ name: place.typed ? "" : place.name, lat: place.lat, lon: place.lon, bounds: place.bounds });
-				changed();
+				if (add({ name: place.typed ? "" : place.name, lat: place.lat, lon: place.lon, bounds: place.bounds, kind: place.kind, services: place.services }) && ready) { galaxiePlaces.azureFit(map, stops); }
 				$("#routeSearch").trigger("focus");
 			}
 		});
-		function changed() { list.draw(); draw(); }
+		function changed() { edited = true; list.draw(); draw(); }
+		var shut = galaxiePlaces.window($("#routeEditor"), {
+			title: "Map Routes", lost: "The changes to this route are lost.",
+			changed: function () { return edited; },
+			close: function () { edited = false; asking++; if (map) { galaxiePlaces.azureClose(map); map = null; ready = false; } }
+		});
 
 		<!--- ---------- the map ---------- --->
 
-		var road = null;
-		function drawPins() {
-			if (!ready) { return; }
-			points.clear();
-			points.add(stops.map(function (stop, i) {
-				<!--- The place the trip ends is red. --->
-				return new atlas.data.Feature(new atlas.data.Point([Number(stop.lon), Number(stop.lat)]), { title: nameOf(stop, i), iconImage: i && i === stops.length - 1 ? "pin-red" : "pin-blue" });
-			}));
-			if (road) { points.add(new atlas.data.LineString(road)); }
-		}
 		function draw() {
-			var mine = ++asking, only = stops[0];
-			road = null;
-			if (!starting) { start(); return; }
-			if (!stops.length) { drawPins(); status(""); return; }
+			var mine = ++asking;
 			if (!ready) { return; }
-			drawPins();
-			if (stops.length === 1) {
-				map.setCamera(only.bounds ? { bounds: only.bounds, padding: 0 } : { center: [Number(only.lon), Number(only.lat)], zoom: 10 });
-				status("Add the next place.");
-				return;
-			}
-			map.setCamera({ bounds: atlas.data.BoundingBox.fromPositions(stops.map(function (stop) { return [Number(stop.lon), Number(stop.lat)]; })), padding: 100 });
+			galaxiePlaces.azurePins(map, stops, changed, true);
+			if (stops.length < 2) { points.clear(); status(stops.length ? "Add the next place." : ""); return; }
 			status("Finding the road\u2026");
 			galaxieMaps.route({ query: stops.map(function (stop) { return stop.lat + "," + stop.lon; }).join(":"), travelMode: travelMode.value() }).then(function (directions) {
+				var road = [], found = directions.routes[0], meters = (found.summary || {}).lengthInMeters;
 				<!--- The stops changed while Azure looked: a newer answer is on its way. --->
 				if (mine !== asking) { return; }
-				road = [];
-				directions.routes[0].legs.forEach(function (leg) { leg.points.forEach(function (at) { road.push([at.longitude, at.latitude]); }); });
-				drawPins();
-				status("");
+				found.legs.forEach(function (leg) { leg.points.forEach(function (at) { road.push([at.longitude, at.latitude]); }); });
+				points.clear();
+				points.add(new atlas.data.LineString(road));
+				status(!meters ? "" : galaxiePlaces.units() === "km" ? Math.round(meters / 1000) + " km" : Math.round(meters / 160.9344) / 10 + " miles");
 			}).catch(function (error) {
 				console.log("Error loading the route: " + error);
-				if (mine === asking) { status("No road was found between these places."); }
+				if (mine === asking) { points.clear(); status("No road was found between these places."); }
 			});
 		}
 		<!--- One map for the whole window, so the style chosen with its buttons stays when a stop is added or moved. --->
 		function start() {
-			starting = true;
 			galaxiePlaces.azureMap("routeMap", { center: [-98, 39], zoom: 3, style: "road_shaded_relief" }, ["road", "road_shaded_relief", "satellite", "satellite_road_labels"], function (made, source) {
 				map = made; points = source;
 				made.layers.add(new atlas.layer.LineLayer(points, null, { strokeColor: "#<cfoutput>#accentColor#</cfoutput>", strokeWidth: 5, lineJoin: "round", lineCap: "round" }), "labels");
-				made.layers.add(new atlas.layer.SymbolLayer(points, null, {
-					iconOptions: { image: ["get", "iconImage"], allowOverlap: true, ignorePlacement: true },
-					textOptions: { textField: ["get", "title"], offset: [0, 1] },
-					filter: ["any", ["==", ["geometry-type"], "Point"], ["==", ["geometry-type"], "MultiPoint"]]
-				}));
+				galaxiePlaces.azureAsk(made, function () {
+					var here = [["Add a stop here", function (lat, lon) { if (add({ name: "", lat: lat, lon: lon })) { $("#routeStops input").last().trigger("focus"); } }]];
+					if (stops.length > 1) { here.push(["Add a stop along the way", function (lat, lon) { var p = { name: "", lat: lat, lon: lon }; add(p, galaxiePlaces.bestPlace(stops, p)); }]); }
+					return here;
+				});
 				ready = true;
+				galaxiePlaces.azureFit(map, stops);
 				draw();
 			});
 		}
@@ -176,6 +177,7 @@
 				data: {
 					provider: 'Azure Maps',
 					locationGeoCoordinates: getWaypoints(),
+					stops: JSON.stringify(stops.map(function (stop) { return { lat: stop.lat, lon: stop.lon, kind: stop.kind || "stop", services: stop.services || [], card: stop.card || {} }; })),
 					<!--- Is this an enclosure? The otherArgs in the URL will determine what tinymce editor instance is being used. --->
 					isEnclosure: <cfif URL.otherArgs eq 'enclosureEditor'>true<cfelse>false</cfif>,
 					mapId: "<cfoutput>#enclosureMapId#</cfoutput>",
@@ -211,7 +213,7 @@
 			<!--- A scene's route map: back to the Scene editor, which places it. --->
 			kendo.ui.ExtWaitDialog.hide();
 			try { window.galaxieSceneMapSaved({ mapId: JSON.parse(response.mapId), routes: true, title: nameOf(stops[0], 0) }); } catch (e) {}
-			$('#mapRoutingWindow').kendoWindow('destroy');
+			shut();
 			return;
 			</cfif>
 
@@ -237,11 +239,12 @@
 				<!--- Refresh the thumbnail image on the post detail page --->
 				if (postId) { reloadEnclosureThumbnailPreview(postId); }
 				<!--- Close the window --->
-				$('#mapRoutingWindow').kendoWindow('destroy');
+				shut();
 			}, 500);
 
 		}
 
-		changed();
+		list.draw();
+		start();
 	})();
 	</script>

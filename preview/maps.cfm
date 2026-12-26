@@ -129,10 +129,11 @@
 						<cfloop from="1" to="#arrayLen(Data)#" index="i"><cfoutput>
 							<!--- Set the vars --->
 							var geoCoordinates#i# = [#listLast(Data[i]["GeoCoordinates"])#,#listFirst(Data[i]["GeoCoordinates"])#];
-							var location#i# = '#Data[i]["Location"]#';
+							var location#i# = '#encodeForJavaScript(Data[i]["Location"])#';
 							<!--- Create our waypoints --->
 							var waypoint#i# = new atlas.data.Feature(new atlas.data.Point(geoCoordinates#i#), {
 								title: location#i#,
+								stop: #i#,
 								iconImage: <cfif i eq arrayLen(Data)>'pin-red'<cfelse>'pin-blue'</cfif>
 							});
 						</cfoutput></cfloop>
@@ -157,6 +158,9 @@
 								<!--- Add it to the data source. --->
 								datasource.add(routeLine);
 							}).catch(function (error) { console.log('Error loading the route: ' + error); });
+
+							<!--- What the stops are, and their place cards (2026-12-26). --->
+							<cfoutput>#RendererObj.stopsScript(URL.mapId, Data)#</cfoutput>
 
 							<!--- Add the controls Create a zoom control. --->
 							map.controls.add(new atlas.control.ZoomControl({

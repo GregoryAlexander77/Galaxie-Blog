@@ -4,7 +4,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <cfsilent>
 <cfscript>
 	journeyWords = {};
-	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo")) {
+	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,poi,lodging,gas,food,from,to")) {
 		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
 	}
 	journeyCover = application.blog.journeys.coverOf(journey);
@@ -30,6 +30,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>#encodeForHtml(len(journey.title) ? journey.title : application.blog.t("journey.label"))#</title>
+	<link rel="stylesheet" href="#journeyFolder#/css/galaxieStops.css?v=#journeyFileVersion('css/galaxieStops.css')#">
 	<link rel="stylesheet" href="#journeyFolder#/css/galaxieJourney.css?v=#journeyFileVersion('css/galaxieJourney.css')#">
 </head>
 <body>
@@ -58,6 +59,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 	<button type="button" class="gj-b" id="gj-full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </div>
 <script>window.galaxieJourney = #replace(serializeJSON(journeyPage), "</", "<\/", "all")#;</script>
+<script src="#journeyFolder#/js/galaxieStops.js?v=#journeyFileVersion('js/galaxieStops.js')#"></script>
 <script src="#journeyFolder#/js/galaxieJourney.js?v=#journeyFileVersion('js/galaxieJourney.js')#"></script>
 </body>
 </html></cfoutput>

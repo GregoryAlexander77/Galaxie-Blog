@@ -792,14 +792,14 @@
 				var windowTitle = "Video Cover";
 			} else if (Id == 19){
 				var windowName = "mapWindow";
-				var windowHeight = "75%";
-				var windowWidth = "<cfif session.isMobile>95%<cfelse>85%</cfif>";
-				var windowTitle = "Create Map";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>1180px</cfif>";
+				var windowTitle = "Map";
 			} else if (Id == 20){
 				var windowName = "mapRoutingWindow";
-				var windowHeight = "75%";
-				var windowWidth = "<cfif session.isMobile>95%<cfelse>85%</cfif>";
-				var windowTitle = "Create Map Routes";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>1180px</cfif>";
+				var windowTitle = "Map Routes";
 			} else if (Id == 21){
 				var windowName = "cursorImageWindow";
 				var windowHeight = "75%";
