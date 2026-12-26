@@ -4,11 +4,13 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <cfsilent>
 <cfscript>
 	journeyWords = {};
-	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,poi,lodging,gas,food,from,to,detour,add,takeOut,inTrip,extra,minutes,hours,closeCard,alternate,take,mainRoad,instead")) {
+	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,poi,lodging,gas,food,from,to,detour,add,takeOut,inTrip,extra,minutes,hours,closeCard,alternate,take,mainRoad,instead,credits,madeWith")) {
 		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
 	}
-	journeyCover = application.blog.journeys.coverOf(journey);
+	journeyCover = application.blog.journeys.stillOf(journey);
 	journeyFull = (URL.full ?: "") eq "1";
+	// The Journey window's picture for the post cards: the player in a frame nobody sees, and how many dots the picture has for each of its own.
+	journeyPicture = (URL.picture ?: "") eq "1" ? 3 : 0;
 	journeyFolder = application.baseUrl & "/assets";
 	journeyFileVersion = function (required string file) {
 		return dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/" & arguments.file)).lastModified, "yyyymmddHHnnss");
@@ -21,6 +23,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 			"css": journeyFolder & "/libs/maplibre/maplibre-gl.css?v=5.24.0"
 		},
 		"full": journeyFull,
+		"picture": journeyPicture,
 		"fullUrl": application.baseUrl & "/preview/maps.cfm?" & (structKeyExists(URL, "journeyDraft") ? "journeyDraft=1" : "mapId=" & val(URL.mapId) & "&mapType=route") & "&full=1"
 	};
 </cfscript>
@@ -53,6 +56,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 			<button type="button" class="gj-b" id="gj-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 5H18v14h-2.500zM5 5v14l10-7z"/></svg></button>
 		</div>
 		<div id="gj-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="gj-line"></i><b id="gj-knob"></b></div>
+		<button type="button" id="gj-info" aria-expanded="true" aria-controls="gj-src"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.200v.1"/></svg></button>
 		<p id="gj-src"></p>
 	</div>
 	<nav id="gj-stops" aria-label="#encodeForHtmlAttribute(application.blog.t('journey.stops'))#"></nav>
@@ -61,5 +65,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <script>window.galaxieJourney = #replace(serializeJSON(journeyPage), "</", "<\/", "all")#;</script>
 <script src="#journeyFolder#/js/galaxieStops.js?v=#journeyFileVersion('js/galaxieStops.js')#"></script>
 <script src="#journeyFolder#/js/galaxieJourney.js?v=#journeyFileVersion('js/galaxieJourney.js')#"></script>
-</body>
+<cfif journeyPicture><style>*, *::before, *::after { transition: none !important; animation: none !important; } ##gj-cap { display: none; }</style>
+<script src="#journeyFolder#/js/galaxieJourneyPicture.js?v=#journeyFileVersion('js/galaxieJourneyPicture.js')#"></script>
+</cfif></body>
 </html></cfoutput>

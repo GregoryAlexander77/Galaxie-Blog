@@ -17,7 +17,8 @@
 	trip.connectors = trip.connectors || [];
 	trip.detours = trip.detours || [];
 	trip.alternates = trip.alternates || [];
-	var LISTS = { jeUnits: "units", jeSpeed: "speed", jePace: "pace", jeDistance: "distance", jeMapKind: "map", jeFollow: "follow", jePhotos: "photos", jePhotosPhone: "photosPhone", jePhotoSeconds: "photoSeconds", jeEnd: "end" };
+	trip.credits = trip.credits || "tucked";
+	var LISTS = { jeUnits: "units", jeSpeed: "speed", jePace: "pace", jeDistance: "distance", jeMapKind: "map", jeCredits: "credits", jeFollow: "follow", jePhotos: "photos", jePhotosPhone: "photosPhone", jePhotoSeconds: "photoSeconds", jeEnd: "end" };
 
 	function point(lat, lon, name, via) { return { lat: +lat, lon: +lon, name: name || "", via: !!via, score: 0, pictures: [], kind: "stop", services: [], card: null }; }
 	function status(text) { $("#jeStatus").text(text || ""); }
@@ -565,11 +566,35 @@
 	$("#jeAsPhone").on("click", function () { size(true); });
 	$("#jeAsComputer").on("click", function () { size(false); });
 
+	// The pictures of the journey for the post cards (3 to 2) and for shared links (1200 by 630), drawn by the player itself in a frame that
+	// nobody sees (2026-12-26, owner). Nothing in the way of saving: without them (no answer from a map server), the ones it had stay.
+	function pictures() {
+		var done = $.Deferred(), frame, late, out = {};
+		function end() { clearTimeout(late); if (frame) { frame.remove(); } done.resolve(out); }
+		if (trip.cover) { return done.resolve(out); }
+		late = setTimeout(end, 60000);
+		post("previewJourney").then(function (r) {
+			if (!r || !r.success) { end(); return; }
+			// In sight of the browser, or it would not draw: see-through, and behind everything.
+			frame = $('<iframe aria-hidden="true" tabindex="-1" title=""></iframe>').css({ position: "fixed", left: 0, top: 0, width: 420, height: 280, border: 0, opacity: 0, zIndex: -1, pointerEvents: "none" });
+			frame.on("load", function () {
+				var player = frame[0].contentWindow.galaxieJourney;
+				if (!player || !player.still) { end(); return; }
+				player.still().then(function (card) {
+					out.cardPicture = card;
+					frame.css({ width: 600, height: 315 });
+					return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { return player.still(); }).then(function (share) { out.sharePicture = share; });
+				}).then(end, end);
+			}).attr("src", S.base + "/preview/maps.cfm?journeyDraft=1&picture=1&n=" + Date.now()).appendTo(document.body);
+		}, end);
+		return done;
+	}
+
 	$("#jeSave").on("click", function () {
 		var save = $(this);
 		if (stops().length < 2) { warn("Add the stops first", "A journey needs a start and at least one more stop."); return; }
-		save.prop("disabled", true); status("Saving…");
-		post("saveJourney").then(function (r) {
+		save.prop("disabled", true); status("Making the picture for your post cards…");
+		pictures().then(function (made) { status("Saving…"); return post("saveJourney", made); }).then(function (r) {
 			save.prop("disabled", false); status("");
 			if (!r || !r.success) { warn("The journey wasn't saved", (r && r.message) || "Please try again."); return; }
 			changed = false;

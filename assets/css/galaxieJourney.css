@@ -70,6 +70,12 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj-track:focus-visible { outline: 2px solid #fff; outline-offset: 0; border-radius: 6px; }
 #gj-src { grid-column: 1 / -1; margin: 5px 0 0; font-size: 10.5px; line-height: 14px; opacity: .92; }
 #gj-src a { color: inherit; }
+/* The credits tucked away: only the button at the end of the bar. */
+#gj #gj-info { position: absolute; right: 12px; bottom: 7px; z-index: 2; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; opacity: .92; }
+#gj-info svg { width: 17px; height: 17px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#gj.tucked #gj-src { display: none; }
+#gj.tucked #gj-track { margin: -6px 34px 0 0; }
+#gj:not(.tucked) #gj-info:not([hidden]) ~ #gj-src { padding-right: 34px; }
 #gj-full { position: absolute; right: 14px; top: 14px; z-index: 7; }
 #gj.on.card #gj-full { right: auto; left: 14px; }
 
@@ -104,6 +110,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 	#gj-steps { grid-column: 3; margin-bottom: 4px; }
 	#gj #gj-speed { margin-bottom: 4px; }
 	#gj #gj-speed { min-width: 80px; padding: 0 10px 0 8px; font-size: 12.5px; }
+	#gj #gj-info { right: 6px; bottom: 5px; }
 	#gj-src { font-size: 9.5px; margin-top: 3px; }
 	.gj-b { width: 40px; height: 40px; }
 	#gj-pic .gs-say h3 { font-size: 17px; }

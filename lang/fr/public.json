@@ -242,6 +242,8 @@
 	"journey.take": "Prendre cette route",
 	"journey.mainRoad": "La route principale",
 	"journey.instead": "{way}, au lieu de {other}",
+	"journey.credits": "Crédits de la carte",
+	"journey.madeWith": "Voyage réalisé avec {name}",
 	"journey.poi": "À voir",
 	"journey.lodging": "Hébergement",
 	"journey.gas": "Essence",

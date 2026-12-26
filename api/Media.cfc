@@ -2043,7 +2043,9 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		required string csrfToken="",
 		string postId="" hint="Mutually exclusive with pageCollectionId",
 		string pageCollectionId="",
-		string journey="" hint="The Journey window's stops and options, as JSON"
+		string journey="" hint="The Journey window's stops and options, as JSON",
+		string cardPicture="" hint="The picture of the journey for the post cards, a JPEG as a data address (2026-12-26). Blank keeps the one it has.",
+		string sharePicture="" hint="The same for shared links, 1200 by 630 or larger"
 	) output="false" returnformat="json" hint="The Journey window (170, 2026-12-25): makes the journey the hero of the post or the collection (models/services/Journeys.cfc)." {
 		var response = { "success": false, "message": "", "mapId": 0, "miles": 0 };
 		var checked = {};
@@ -2058,7 +2060,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 			response.message = checked.message;
 		} else {
 			try {
-				response = application.blog.journeys.save(heroOwner, checked.journey);
+				response = application.blog.journeys.save(heroOwner, checked.journey, { "card": arguments.cardPicture, "share": arguments.sharePicture });
 			} catch (any cfcatch) {
 				response.message = "The journey could not be saved. The Error Log has the details.";
 				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "saveJourney: " & cfcatch.message & " " & (cfcatch.detail ?: ""));

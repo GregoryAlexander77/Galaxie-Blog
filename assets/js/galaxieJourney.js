@@ -25,7 +25,7 @@
 	var STYLE = "https://tiles.openfreemap.org/styles/liberty";
 	var GROUND = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/";
 	var CREDITS = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS</a>';
-	var MAP_CREDITS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+	var MAP_CREDITS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a>';
 	var ICONS = {
 		play: "M8 5v14l11-7z", pause: "M7 5h3.500v14H7zM13.500 5H17v14h-3.500z",
 		flag: "M6 3h2v1h10l-2 4 2 4H8v9H6z", star: "M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.7z",
@@ -290,7 +290,7 @@
 			return new Promise(function (ok, no) {
 				var gl = window.maplibregl, slow = setTimeout(function () { no(new Error("The map took too long")); }, 30000), going = false;
 				map = new gl.Map({ container: "gj-map", style: overLand(got[2]), center: pointAt(0), zoom: zoom, minZoom: 2, maxZoom: 15, maxPitch: 60, attributionControl: false,
-					fadeDuration: 200, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), interactive: true });
+					fadeDuration: page.picture ? 0 : 200, pixelRatio: page.picture || Math.min(window.devicePixelRatio || 1, 2), interactive: true });
 				hands(false);
 				// Outside the United States there are no pictures close up: the ones from far out stay underneath.
 				map.on("error", function () {});
@@ -652,12 +652,19 @@
 		i = Math.max(0, Math.min(road.stops.length - 1, i));
 		jump(road.stops[i].at, running);
 	}
+	// The credits fold into a small button (2026-12-26, owner), as OpenStreetMap allows (osmfoundation.org/wiki/Attribution): after five
+	// seconds, or as soon as the reader uses the map or the bar. The button opens them again. "Always shown" is the blogger's other choice.
+	function tuck(away) {
+		if (J.credits === "shown" || page.picture) { return; }
+		box.classList.toggle("tucked", away);
+		$("info").setAttribute("aria-expanded", away ? "false" : "true");
+	}
 	function play() {
 		var button = $("go"), word = button.lastElementChild;
 		button.disabled = true; word.textContent = words.loading;
 		load().then(function () {
 			button.disabled = false; word.textContent = words.play;
-			goTo(0); box.classList.add("on"); run(true); $("pp").focus({ preventScroll: true });
+			goTo(0); box.classList.add("on"); run(true); tuck(false); setTimeout(function () { tuck(true); }, 5000); $("pp").focus({ preventScroll: true });
 		}, function () { button.disabled = false; word.textContent = words.retry; });
 	}
 
@@ -742,11 +749,31 @@
 	$("full").hidden = page.full;
 	box.classList.toggle("full", isFull());
 	list();
-	$("src").innerHTML = (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "");
+	// Who made what: the blog's own line first and apart, so it doesn't seem that Galaxie made the map (2026-12-26, owner). The card's picture
+	// has no links and little room.
+	$("src").innerHTML = page.picture ? "© OpenStreetMap · OpenMapTiles" : '<a href="https://galaxieblog.org" target="_blank" rel="noopener"></a> &nbsp;|&nbsp; ' + (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "");
+	if (!page.picture) { $("src").firstElementChild.textContent = fill(words.madeWith, { name: "Galaxie Blog" }); }
+	$("info").setAttribute("aria-label", words.credits); $("info").title = words.credits;
+	$("info").hidden = J.credits === "shown" || !!page.picture;
+	$("info").addEventListener("click", function () { tuck(!box.classList.contains("tucked")); });
+	["map", "track", "steps", "speed"].forEach(function (id) { $(id).addEventListener("pointerdown", function () { if (box.classList.contains("on")) { tuck(true); } }); });
 	$("prev").setAttribute("aria-label", words.previous); $("prev").title = words.previous;
 	$("next").setAttribute("aria-label", words.next); $("next").title = words.next;
 	$("track").setAttribute("aria-label", words.seek);
 	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles) });
+	// The picture for the post cards (galaxieJourneyPicture.js): at the first stop on the way, as if the reader had just paused there. The
+	// Journey window calls this for each size of its frame. Resolves to a JPEG.
+	page.still = function () {
+		return load().then(function () {
+			box.classList.add("on"); run(false); map.resize(); measure();
+			goTo(road.stops.length > 2 ? road.stops[1].at : road.km * 0.4);
+			return new Promise(function (ok) {
+				// Every piece of the land, or what there is after a while.
+				var end = Date.now() + 20000;
+				(function look() { if (map.loaded() && map.areTilesLoaded() || Date.now() > end) { setTimeout(ok, 150); } else { setTimeout(look, 100); } })();
+			});
+		}).then(function () { return window.galaxieJourneyPicture(map, box, page.picture); }).then(function (canvas) { return canvas.toDataURL("image/jpeg", 0.86); });
+	};
 	// For the Journey window's preview, and for tests.
 	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, miles: road.miles, stops: road.stops, detours: detours, others: others, offer: !!offer }; };
 })();

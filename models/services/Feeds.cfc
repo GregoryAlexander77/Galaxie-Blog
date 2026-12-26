@@ -17,6 +17,29 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 		return javaCast("string", arguments.text).replaceAll("[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]", "");
 	}
 
+	private struct function journeyPictureOf(required struct post) output="false" hint="The picture of a post whose hero is a journey (2026-12-26, owner), for its enclosure: { url (the full address), type, size }. An empty url for any other post." {
+		var out = { "url": "", "type": "image/jpeg", "size": 0 };
+		var picture = "";
+		if (not val(arguments.post["EnclosureMapId"] ?: 0) or not structKeyExists(variables.blog, "journeys")) {
+			return out;
+		}
+		picture = variables.blog.journeys.getCover(arguments.post["EnclosureMapId"], "share");
+		if (not len(picture)) {
+			return out;
+		}
+		out.url = left(picture, 1) eq "/" ? reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1") & picture : picture;
+		picture = listFirst(picture, "?");
+		if (reFindNoCase("\.(webp|png|gif)$", picture)) {
+			out.type = "image/" & lCase(listLast(picture, "."));
+		}
+		try {
+			out.size = getFileInfo(expandPath(picture)).size;
+		} catch (any cfcatch) {
+			// A picture on another site.
+		}
+		return out;
+	}
+
 	public string function generateRSS(string mode="short" hint="If mode=short, show EXCERPT chars of entries. Otherwise, show all. Note: don't confuse this with the URL.mode for posts. This particular argument only applies to the RSS feed.", numeric excerpt="750" hint="If mode=short, this how many chars to show. The excerpt only applies to the body.", struct params=structNew() hint="Passed to getPost. Note, maxEntries can't be bigger than 30 and is always 9 on the landing page with the card layout.", numeric version="2" hint="Depracated. No longer supporting version 1", string additionalTitle="" hint="Adds a title to the end of your blog title. Used mainly by the cat view.", string selfUrl="" hint="A custom feed's own address (2026-12-14, CustomFeeds.cfc), for the atom:link rel=self that feed validators look for. Empty for the blog's usual feeds, which stay exactly as they were.") output="true" hint="Generates RSSa 2 feeds. This was updated and validated in Galaxie Blog 3.0" {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var blogTimeZone = "";
@@ -250,6 +273,14 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 				");
 					}
 					// cfif len(mimetype)
+				} else {
+					// A journey's picture (2026-12-26, owner).
+					local.journeyPicture = journeyPictureOf(getPost[i]);
+					if (len(local.journeyPicture.url)) {
+					writeOutput("
+				<enclosure url=""#xmlFormat(local.journeyPicture.url)#"" length=""#local.journeyPicture.size#"" type=""#local.journeyPicture.type#""></enclosure>
+				");
+					}
 				}
 				// cfif len(mediaPath)
 				writeOutput("
@@ -406,6 +437,11 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 						writeOutput(" length=""#thisPost["MediaSize"]#""");
 					}
 					writeOutput(" href=""#xmlFormat(feedHostUrl & '/enclosures/' & getFileFromPath(thisPost["MediaPath"]))#""/>");
+				} else {
+					local.journeyPicture = journeyPictureOf(thisPost);
+					if (len(local.journeyPicture.url)) {
+						writeOutput("<link rel=""enclosure"" type=""#local.journeyPicture.type#"" length=""#local.journeyPicture.size#"" href=""#xmlFormat(local.journeyPicture.url)#""/>");
+					}
 				}
 				writeOutput("
 	</entry>");

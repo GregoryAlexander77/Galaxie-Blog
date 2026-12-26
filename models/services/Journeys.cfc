@@ -25,7 +25,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	variables.maxPoints = 60;
 	variables.maxPictures = 12;
 	variables.routeUrl = "https://router.project-osrm.org/route/v1/driving/";
-	// mapId -> the cover's address ("" for none), so the post cards don't read a whole journey each time.
+	// mapId -> { card, share }, the addresses of its pictures ("" for none), so the post cards don't read a whole journey each time.
 	variables.covers = {};
 	// The last roads looked up, so saving right after a preview doesn't ask again.
 	variables.roads = {};
@@ -50,21 +50,31 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		return not structIsEmpty(getJourney(arguments.mapId));
 	}
 
-	public string function getCover(required any mapId) output="false" hint="The address of the picture a card shows for this map: the journey's cover, or its first picture. Empty when the map has no journey, or no pictures." {
+	public string function getCover(required any mapId, string use="card" hint="card or share") output="false" hint="The address of the picture a post card or a shared link shows for this map (coverOf). Empty when the map has no journey, or no picture." {
 		var key = "map" & val(arguments.mapId);
 		var journey = {};
 		if (not structKeyExists(variables.covers, key)) {
 			journey = getJourney(arguments.mapId);
-			variables.covers[key] = structIsEmpty(journey) ? "" : coverOf(journey);
+			variables.covers[key] = structIsEmpty(journey) ? { "card": "", "share": "" } : { "card": coverOf(journey), "share": coverOf(journey, "share") };
 		}
-		return variables.covers[key];
+		return variables.covers[key][arguments.use];
 	}
 
 	public void function forgetCover(required any mapId) output="false" hint="After the map is saved: the card's picture is worked out again." {
 		structDelete(variables.covers, "map" & val(arguments.mapId));
 	}
 
-	public string function coverOf(required struct journey) output="false" hint="The cover chosen, or the first picture of the first stop that has one." {
+	public string function coverOf(required struct journey, string use="card" hint="card or share") output="false" hint="The picture for the post cards or for shared links: the cover chosen, or the picture of the map made when the journey was saved (2026-12-26, owner). One saved before that has its first picture." {
+		if (len(arguments.journey.cover ?: "")) {
+			return arguments.journey.cover;
+		}
+		if (len(arguments.journey.mapPicture[arguments.use] ?: "")) {
+			return arguments.journey.mapPicture[arguments.use];
+		}
+		return stillOf(arguments.journey);
+	}
+
+	public string function stillOf(required struct journey) output="false" hint="What the hero shows until the reader presses Play: the cover chosen, or the first picture of the first stop that has one. Never the map's picture: it has buttons on it that can't be pressed." {
 		var point = {};
 		if (len(arguments.journey.cover ?: "")) {
 			return arguments.journey.cover;
@@ -75,6 +85,30 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			}
 		}
 		return "";
+	}
+
+	private struct function writePictures(required numeric mapId, required struct pictures, required struct kept) output="false" hint="Writes the pictures of the map the browser made, always under the same names, and gives their addresses: { card, share }. One that didn't come, or isn't a JPEG, leaves the one the journey had (kept)." {
+		var out = duplicate(arguments.kept);
+		var use = "";
+		var data = "";
+		var name = "";
+		for (use in ["card", "share"]) {
+			data = arguments.pictures[use] ?: "";
+			// About 4 MB. A JPEG in base64 always starts with /9j/.
+			if (len(data) gt 6000000 or left(data, 27) neq "data:image/jpeg;base64,/9j/") {
+				continue;
+			}
+			name = "journey-" & arguments.mapId & (use eq "share" ? "-share" : "") & ".jpg";
+			try {
+				data = binaryDecode(listLast(data, ","), "base64");
+				cffile(action="write", file=expandPath(application.baseUrl & "/enclosures/post") & "/" & name, output=data, mode="644");
+				// A new address each time, so that browsers don't show the one they have.
+				out[use] = application.baseUrl & "/enclosures/post/" & name & "?v=" & dateTimeFormat(now(), "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Journey picture: " & cfcatch.message & " " & (cfcatch.detail ?: ""));
+			}
+		}
+		return out;
 	}
 
 	public array function getStops(required any mapId) output="false" hint="What each stop of a route map is, with its place card (2026-12-26), in the order of its routes: { kind, services, card }. Empty when nothing was said about them, or the map's stops were changed since by something else." {
@@ -220,7 +254,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	//	Saving
 	// ********************************************************************************************
 
-	public struct function save(required struct owner hint="From Heroes.cfc ownerFromRequest.", required struct journey hint="From cleanJourney.") output="false" hint="Makes the journey the owner's hero. Returns { success, message, mapId, miles }." {
+	public struct function save(required struct owner hint="From Heroes.cfc ownerFromRequest.", required struct journey hint="From cleanJourney.", struct pictures={} hint="The pictures of the map from the Journey window: { card, share }, JPEGs as data addresses.") output="false" hint="Makes the journey the owner's hero. Returns { success, message, mapId, miles }." {
 		var out = { "success": false, "message": "", "mapId": 0, "miles": 0 };
 		var entity = variables.blog.heroes.loadEntity(arguments.owner);
 		var trip = arguments.journey;
@@ -229,13 +263,15 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		var road = {};
 		var list = [];
 		var point = {};
+		var before = {};
 		// Before anything is saved: a table can't be made inside a transaction on every database.
 		ensureTable();
 		// Saved over a map that already has routes, as Create Map Routes does; any other hero gets a new map.
 		if (not isNull(oldMap) and isObject(oldMap) and isBoolean(oldMap.getHasMapRoutes() ?: "") and oldMap.getHasMapRoutes()) {
 			oldMapId = oldMap.getMapId();
 		}
-		road = findRoad(trip.points, trip.follow, len(oldMapId) ? readJourney(oldMapId) : {});
+		before = len(oldMapId) ? readJourney(oldMapId) : {};
+		road = findRoad(trip.points, trip.follow, before);
 		if (not road.success) {
 			out.message = road.message;
 			return out;
@@ -256,23 +292,24 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			locationGeoCoordinates = arrayToList(list, ":"),
 			mapType = "road_shaded_relief"
 		);
+		trip["mapPicture"] = writePictures(out.mapId, arguments.pictures, isStruct(before.mapPicture ?: "") ? before.mapPicture : {});
 		writeJourney(out.mapId, serializeJSON(trip));
 		forgetCover(out.mapId);
-		shareCover(arguments.owner, coverOf(trip));
+		shareCover(arguments.owner, coverOf(trip, "share"), structIsEmpty(before) ? "" : coverOf(before, "share"));
 		variables.blog.heroes.flush(arguments.owner);
 		out.success = true;
 		out.miles = trip.miles;
 		return out;
 	}
 
-	private void function shareCover(required struct owner, required string cover) output="false" hint="Search engines and a shared link can't show a drive, so a post without a cover image of its own gets the journey's. One chosen by hand is never changed." {
+	private void function shareCover(required struct owner, required string cover, string before="" hint="The one the journey had until now.") output="false" hint="Search engines and a shared link can't show a drive, so a post without a cover image of its own gets the journey's, and follows it when that changes (2026-12-26). One chosen by hand is never changed." {
 		var entity = "";
 		if (arguments.owner.type neq "post" or not len(arguments.cover)) {
 			return;
 		}
 		transaction {
 			entity = variables.blog.heroes.loadEntity(arguments.owner);
-			if (not len(trim(entity.getHeroCoverImageUrl() ?: ""))) {
+			if (not len(trim(entity.getHeroCoverImageUrl() ?: "")) or (len(arguments.before) and compare(trim(entity.getHeroCoverImageUrl()), arguments.before) eq 0)) {
 				entity.setHeroCoverImageUrl(arguments.cover);
 				EntitySave(entity);
 			}
@@ -343,6 +380,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"cover": pictureUrl(from.cover ?: ""),
 			"follow": oneOf(from.follow ?: "", "road,straight"),
 			"map": oneOf(from.map ?: "", "satellite,map"),
+			"credits": oneOf(from.credits ?: "", "tucked,shown"),
 			"speed": oneOf(from.speed ?: "", "normal,slow,fast"),
 			"pace": oneOf(from.pace ?: "", "steady,interest"),
 			"photos": oneOf(from.photos ?: "", "card,fill"),

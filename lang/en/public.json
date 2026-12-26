@@ -242,6 +242,8 @@
 	"journey.take": "Take this road",
 	"journey.mainRoad": "The main road",
 	"journey.instead": "{way}, instead of {other}",
+	"journey.credits": "Map credits",
+	"journey.madeWith": "Journey by {name}",
 	"journey.poi": "Point of interest",
 	"journey.lodging": "Lodging",
 	"journey.gas": "Gas",
