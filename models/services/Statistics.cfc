@@ -721,6 +721,10 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			default:
 				result.note = "Nothing to show for this.";
 		}
+		// The visitors behind it, addresses masked (2026-12-26): every drill-down that comes from the visitor log.
+		if (listFindNoCase("country,region,city,site,engine,type,post,hour,visits", result.kind)) {
+			structAppend(result, visitorList(range, result.kind, result.kind eq "country" ? result.key : arguments.key, false), true);
+		}
 		return result;
 	}
 
@@ -866,17 +870,15 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			hint="The visits in one weekday and hour of the period (key 1-7|0-23, Monday is 1), from the visitor log: the posts read, the sites people came from and their countries." {
 		var w = val(listFirst(arguments.key, "|"));
 		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
-		var flavor = flavorName();
-		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)", "apacheDerby": "(MOD({fn TIMESTAMPDIFF(SQL_TSI_DAY, TIMESTAMP('1900-01-01 00:00:00'), v.#application.sqlDate#)}, 7) + 1)", "db2": "DAYOFWEEK_ISO(v.Date)" };
-		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)", "apacheDerby": "HOUR(v.#application.sqlDate#)", "db2": "HOUR(v.Date)" };
+		var slot = slotWhere(arguments.key);
 		var days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ];
 		var result = { "title": "", "note": "" };
-		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {
+		if (not len(slot.sql)) {
 			result.note = "Nothing to show for this.";
 			return result;
 		}
 		result.title = days[w] & "s, " & (h eq 0 ? "12" : (h gt 12 ? h - 12 : h)) & (h lt 12 ? " am" : " pm") & " to " & ((h + 1) mod 24 eq 0 ? "12" : ((h + 1) gt 12 ? h + 1 - 12 : h + 1)) & ((h + 1) lt 12 or (h + 1) eq 24 ? " am" : " pm");
-		structAppend(result, logDetail(arguments.range, " AND #weekday[flavor]# = :w AND #hourSql[flavor]# = :h", { w = { value = w, cfsqltype = "cf_sql_integer" }, h = { value = h, cfsqltype = "cf_sql_integer" } }), true);
+		structAppend(result, logDetail(arguments.range, slot.sql, slot.params), true);
 		return result;
 	}
 
@@ -995,10 +997,17 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 			LEFT JOIN Post p ON p.PostId = v.PostRef
 			WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", params, { datasource = application.dsn });
+		// Straight in counts as the chart does (2026-12-26, AdminHome getTrafficSources): people none of whose visits came from another site.
+		var cameFrom = {};
+		if (arguments.type eq "Straight in") {
+			cfloop(query="q") {
+				if (len(adminHome.sourceHost(q.HttpReferrer ?: ""))) { cameFrom[toString(q.AnonymousUserRef ?: "")] = true; }
+			}
+		}
 		cfloop(query="q") {
 			host = adminHome.sourceHost(q.HttpReferrer ?: "");
 			// Straight in: no referrer at all (a page of this blog as referrer is a step inside the site, not where they came from).
-			if (arguments.type eq "Straight in" ? not len(trim(q.HttpReferrer ?: "")) : (len(host) and adminHome.sourceType(host) eq arguments.type and (not len(arguments.engine) or engineName(host) eq arguments.engine))) {
+			if (arguments.type eq "Straight in" ? (not len(trim(q.HttpReferrer ?: "")) and not structKeyExists(cameFrom, toString(q.AnonymousUserRef ?: ""))) : (len(host) and adminHome.sourceType(host) eq arguments.type and (not len(arguments.engine) or engineName(host) eq arguments.engine))) {
 				visits++;
 				theDay = isDate(q.Date) ? ymd(q.Date) : "";
 				if (len(trim(q.PostRef ?: ""))) {
@@ -1040,6 +1049,148 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				& " Most search engines, Google among them, no longer pass them along.") & (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0 ? " The visitor log starts on " & logStart & ": earlier days aren't in the pages." : "");
 		}
 		return result;
+	}
+
+	public struct function getVisitors(required string kind, required string key, required string fromDay, required string toDay, boolean showIp = false) output="false"
+			hint="The visitors behind a drill-down (2026-12-26): see visitorList. showIp: the whole addresses (the API logs who asked)." {
+		return visitorList(makeRange(arguments.fromDay, arguments.toDay, ""), lCase(arguments.kind), arguments.key, arguments.showIp);
+	}
+
+	private struct function visitorList(required struct range, required string kind, required string key, boolean showIp = false) output="false"
+			hint="The visitors behind a drill-down, from the visitor log (2026-12-26, owner: 'In the city drill downs, can you show the ip addresses when i click on a point here?', then 'yes' to every chart that can): kind country, region, city, site, engine, type, post, hour or visits. Bots left out. { visitors: [{ id, ip, place, visits, days, last }] (the 100 with the most visits), visitorCount, visitorNote, ipShown }. Addresses are masked (203.0.113.x) unless showIp. Nothing more is stored for this: it reads the log as it is." {
+		var params = { since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" } };
+		var result = { "visitors": [], "visitorCount": 0, "visitorNote": "", "ipShown": arguments.showIp };
+		var adminHome = application.blog.getAdminHome();
+		var paths = application.blog.getVisitorPaths();
+		var logStart = logFrom();
+		var andSql = "";
+		var parts = listToArray(arguments.key, "|", true);
+		var bySite = listFindNoCase("site,engine,type", arguments.kind) gt 0;
+		var straightIn = (arguments.kind eq "site" and not len(arguments.key)) or (arguments.kind eq "type" and arguments.key eq "Straight in");
+		var slot = {};
+		var hosts = {};
+		var cameFrom = {};
+		var people = {};
+		var q = "";
+		var host = "";
+		var ref = "";
+		var id = "";
+		var ip = "";
+		var shortened = 0;
+		var row = {};
+		var keep = false;
+		switch (arguments.kind) {
+			case "country":
+				andSql = " AND i.CountryCode = :cc";
+				params.cc = { value = uCase(left(trim(arguments.key), 2)), cfsqltype = "cf_sql_varchar" };
+				break;
+			case "region": case "city":
+				andSql = " AND i.CountryCode = :cc AND COALESCE(i.Region, '') = :rg" & (arguments.kind eq "city" ? " AND COALESCE(i.City, '') = :ct" : "");
+				params.cc = { value = arrayLen(parts) ? uCase(parts[1]) : "", cfsqltype = "cf_sql_varchar" };
+				params.rg = { value = arrayLen(parts) gt 1 ? parts[2] : "", cfsqltype = "cf_sql_varchar" };
+				params.ct = { value = arrayLen(parts) gt 2 ? parts[3] : "", cfsqltype = "cf_sql_varchar" };
+				if (arguments.kind eq "region") { structDelete(params, "ct"); }
+				break;
+			case "post":
+				andSql = " AND v.PostRef = :postId";
+				params.postId = { value = isNumeric(arguments.key) ? int(arguments.key) : 0, cfsqltype = "cf_sql_integer" };
+				break;
+			case "hour":
+				slot = slotWhere(arguments.key);
+				if (not len(slot.sql)) { return result; }
+				andSql = slot.sql;
+				structAppend(params, slot.params, true);
+				break;
+			case "site": case "engine": case "type": case "visits":
+				break;
+			default:
+				return result;
+		}
+		if (len(logStart) and compare(ymd(arguments.range.to), logStart) lt 0) {
+			result.visitorNote = "These days have left the visitor log, which starts on " & logStart & ", so their visitors can't be listed: only the totals are kept.";
+			return result;
+		}
+		try {
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, h.HttpReferrer, i.IpAddress, i.City, i.Region, i.Country
+				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
+				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#andSql#", params, { datasource = application.dsn });
+		} catch (database noGeo) {
+			// Before the Visitor locations columns: no place, and nothing to list for a region or city.
+			if (listFindNoCase("country,region,city", arguments.kind)) { return result; }
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, h.HttpReferrer, i.IpAddress, '' AS City, '' AS Region, '' AS Country
+				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
+				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#andSql#", params, { datasource = application.dsn });
+		}
+		if (bySite) {
+			cfloop(query="q") {
+				ref = toString(q.HttpReferrer ?: "");
+				if (not structKeyExists(hosts, ref)) { hosts[ref] = adminHome.sourceHost(ref); }
+				if (len(hosts[ref])) { cameFrom[toString(q.AnonymousUserRef ?: "")] = true; }
+			}
+		}
+		cfloop(query="q") {
+			id = toString(q.AnonymousUserRef ?: "");
+			keep = len(id) gt 0;
+			if (keep and bySite) {
+				ref = toString(q.HttpReferrer ?: "");
+				host = hosts[ref];
+				if (straightIn) {
+					// As the chart counts straight in (AdminHome getTrafficSources): no referrer, and none of their visits came from another site.
+					keep = not len(trim(ref)) and not structKeyExists(cameFrom, id);
+				} else if (arguments.kind eq "site") {
+					keep = host eq arguments.key;
+				} else if (arguments.kind eq "engine") {
+					keep = len(host) and adminHome.sourceType(host) eq "Search" and engineName(host) eq arguments.key;
+				} else {
+					keep = len(host) and adminHome.sourceType(host) eq arguments.key;
+				}
+			}
+			if (keep) {
+				if (not structKeyExists(people, id)) {
+					ip = trim(toString(q.IpAddress ?: ""));
+					if (reFind("[.:]x$", ip)) { shortened++; }
+					people[id] = { "id": id, "ip": arguments.showIp or reFind("[.:]x$", ip) ? ip : paths.maskIp(ip), "place": arrayToList(listToArray(trim(toString(q.City ?: "")) & "|" & trim(toString(q.Region ?: "")) & "|" & trim(toString(q.Country ?: "")), "|"), ", "), "visits": 0, "dayList": {}, "lastAt": q.Date };
+				}
+				people[id].visits++;
+				if (isDate(q.Date)) {
+					people[id].dayList[ymd(q.Date)] = true;
+					if (not isDate(people[id].lastAt) or dateCompare(q.Date, people[id].lastAt) gt 0) { people[id].lastAt = q.Date; }
+				}
+			}
+		}
+		for (id in people) {
+			row = people[id];
+			arrayAppend(result.visitors, { "id": row.id, "ip": row.ip, "place": row.place, "visits": row.visits, "days": structCount(row.dayList), "last": isDate(row.lastAt) ? dateTimeText(row.lastAt) : "" });
+		}
+		arraySort(result.visitors, function (a, b) { return b.visits neq a.visits ? b.visits - a.visits : val(b.id) - val(a.id); });
+		result["visitorCount"] = arrayLen(result.visitors);
+		result["visitors"] = firstOf(result.visitors, 100);
+		if (not result.visitorCount) {
+			result.visitorNote = "No visitors in the visitor log for this.";
+		} else {
+			result.visitorNote = (arguments.showIp ? "Whole addresses, as asked for (noted in the admin log)." : "Addresses are shortened until you ask for them; showing them is noted in the admin log.") & " Click a visitor to open their details.";
+		}
+		if (shortened) {
+			result.visitorNote &= " " & shortened & (shortened eq 1 ? " address was" : " addresses were") & " shortened by Visitor Paths (visitors not seen for a while), so only the first part is kept.";
+		}
+		if (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0) {
+			result.visitorNote &= " The visitor log starts on " & logStart & ": earlier days aren't in this list.";
+		}
+		return result;
+	}
+
+	private struct function slotWhere(required string key) output="false" hint="The SQL (and its params) for the visits in one weekday and hour (key 1-7|0-23, Monday is 1); sql empty when the key or the database can't be used." {
+		var w = val(listFirst(arguments.key, "|"));
+		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
+		var flavor = flavorName();
+		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)", "apacheDerby": "(MOD({fn TIMESTAMPDIFF(SQL_TSI_DAY, TIMESTAMP('1900-01-01 00:00:00'), v.#application.sqlDate#)}, 7) + 1)", "db2": "DAYOFWEEK_ISO(v.Date)" };
+		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)", "apacheDerby": "HOUR(v.#application.sqlDate#)", "db2": "HOUR(v.Date)" };
+		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {
+			return { sql = "", params = {} };
+		}
+		return { sql = " AND #weekday[flavor]# = :w AND #hourSql[flavor]# = :h", params = { w = { value = w, cfsqltype = "cf_sql_integer" }, h = { value = h, cfsqltype = "cf_sql_integer" } } };
 	}
 
 	private string function searchWords(required string referrer) output="false" hint="The search words in a search engine's referring address (q, p, text, query, wd, word, k, searchfor), when it has them; empty otherwise." {

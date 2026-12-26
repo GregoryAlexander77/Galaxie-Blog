@@ -68,4 +68,32 @@ component displayName="Statistics" extends="ApiBase" output="false" hint="The St
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
+
+	remote function getVisitors(
+		required csrfToken="",
+		kind="" hint="country, region, city, site, engine, type, post, hour or visits",
+		key="",
+		fromDay="",
+		toDay="",
+		showIp="false" hint="true: the whole IP addresses (masked otherwise); noted in the admin log"
+	) returnformat="json" output="false" hint="The visitors behind a Statistics drill-down (2026-12-26): see models/services/Statistics.cfc visitorList. Only for someone who may open the Visitor Log." {
+		var response = {};
+		var show = isBoolean(arguments.showIp) and arguments.showIp;
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditUser');
+		try {
+			response = application.blog.getStatistics().getVisitors(kind = left(toString(arguments.kind), 20), key = left(toString(arguments.key), 255), fromDay = toString(arguments.fromDay), toDay = toString(arguments.toDay), showIp = show);
+			if (show) {
+				// As Visitor Paths does: who saw the whole addresses, and of what.
+				cflog(file="galaxieBlogAdmin", type="information", text=(request.galaxieLogSite ?: "") & "Statistics: full IP addresses shown to user #application.blog.users.getUsersId()# (#left(toString(arguments.kind), 20)# #left(toString(arguments.key), 100)#, #left(toString(arguments.fromDay), 10)# to #left(toString(arguments.toDay), 10)#).");
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text=(request.galaxieLogSite ?: "") & "Statistics: the visitors could not be listed: #cfcatch.message# #cfcatch.detail#");
+			response = { "error": "The visitors could not be listed. The error is in the galaxieBlogErrors log." };
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
 }
