@@ -2009,8 +2009,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		string postId="" hint="Mutually exclusive with pageCollectionId",
 		string pageCollectionId="",
 		string fromLat="", string fromLon="", string toLat="", string toLon=""
-	) output="false" returnformat="json" hint="The Journey window's connectors (2026-12-26): the road from a place on the journey to another place. Nothing is saved." {
-		var response = { "success": false, "message": "", "road": "" };
+	) output="false" returnformat="json" hint="The Journey window's connectors and detours (2026-12-26): the road from a place on the journey to another place. Nothing is saved." {
+		var response = { "success": false, "message": "", "road": "", "miles": 0, "minutes": 0 };
 		var road = {};
 		if (not verifyCsrfToken(arguments.csrfToken)) {
 			response.message = "This window has been open too long. Please close it and open it again.";
@@ -2022,6 +2022,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 			response.success = road.success;
 			response.message = replace(road.message, ", or choose Straight lines", "");
 			response.road = road.road;
+			response.miles = road.miles;
+			response.minutes = road.minutes ?: 0;
 		}
 		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
 	}

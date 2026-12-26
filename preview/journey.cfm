@@ -4,7 +4,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <cfsilent>
 <cfscript>
 	journeyWords = {};
-	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,poi,lodging,gas,food,from,to")) {
+	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,poi,lodging,gas,food,from,to,detour,add,takeOut,inTrip,extra,minutes,hours,closeCard")) {
 		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
 	}
 	journeyCover = application.blog.journeys.coverOf(journey);

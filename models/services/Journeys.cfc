@@ -308,36 +308,20 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		var out = { "message": "", "journey": {} };
 		var points = [];
 		var point = {};
-		var picture = {};
 		var given = {};
-		var givenPicture = {};
 		var stops = 0;
 
 		for (given in (isArray(from.points ?: "") ? from.points : [])) {
 			if (not isStruct(given) or not isNumeric(given.lat ?: "") or not isNumeric(given.lon ?: "") or abs(given.lat) gt 85 or abs(given.lon) gt 180) {
 				continue;
 			}
-			point = {
-				"lat": round(given.lat * 1000000) / 1000000,
-				"lon": round(given.lon * 1000000) / 1000000,
-				"via": trueOrFalse(given.via ?: false),
-				"name": plainText(given.name ?: "", 120),
-				"score": wholeNumber(given.score ?: 0, 0, 10, 0),
-				"pictures": []
-			};
+			point = cleanPlace(given);
 			if (not point.via) {
 				stops++;
 				if (not len(point.name)) {
 					point["name"] = "Stop " & stops;
 				}
-				for (givenPicture in (isArray(given.pictures ?: "") ? given.pictures : [])) {
-					if (isStruct(givenPicture) and len(pictureUrl(givenPicture.src ?: "")) and arrayLen(point.pictures) lt variables.maxPictures) {
-						picture = { "src": pictureUrl(givenPicture.src), "caption": plainText(givenPicture.caption ?: "", 200), "credit": plainText(givenPicture.credit ?: "", 120) };
-						arrayAppend(point.pictures, picture);
-					}
-				}
 			}
-			structAppend(point, cleanDetails(given));
 			arrayAppend(points, point);
 		}
 		// A road starts and ends at a stop.
@@ -371,7 +355,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"endPicture": pictureUrl(from.endPicture ?: ""),
 			"lineColor": reFind("^##[0-9a-fA-F]{6}$", from.lineColor ?: "") ? lCase(from.lineColor) : "##ff7a1a",
 			"points": points,
-			"connectors": cleanConnectors(from.connectors ?: "")
+			"connectors": cleanConnectors(from.connectors ?: ""),
+			"detours": cleanDetours(from.detours ?: "")
 		};
 		return out;
 	}
@@ -380,8 +365,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	//	The road
 	// ********************************************************************************************
 
-	public struct function findRoad(required array points, required string follow, struct kept = {}) output="false" hint="{ success, message, road, legs, miles }: the line of the road through the points (Google's encoded polyline format, five decimals), and each leg's length in meters. kept is the journey saved before: the same points keep their road." {
-		var out = { "success": false, "message": "", "road": "", "legs": [], "miles": 0 };
+	public struct function findRoad(required array points, required string follow, struct kept = {}) output="false" hint="{ success, message, road, legs, miles, minutes }: the line of the road through the points (Google's encoded polyline format, five decimals), and each leg's length in meters. kept is the journey saved before: the same points keep their road." {
+		var out = { "success": false, "message": "", "road": "", "legs": [], "miles": 0, "minutes": 0 };
 		var places = [];
 		var point = {};
 		var key = "";
@@ -426,6 +411,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			arrayAppend(out.legs, round(leg.distance));
 		}
 		out.miles = round(body.routes[1].distance / 160.9344) / 10;
+		out.minutes = round(val(body.routes[1].duration ?: 0) / 60);
 		out.success = true;
 		if (structCount(variables.roads) gte 20) {
 			variables.roads = {};
@@ -458,6 +444,52 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	private string function pictureUrl(required any value) output="false" hint="A picture's address, on this blog or a secure one elsewhere; empty for anything else." {
 		var address = isSimpleValue(arguments.value) ? trim(arguments.value) : "";
 		return len(address) lte 500 and reFind("^(https?://[^/\s]|/[^/\\])[^\s""'<>\\()]*$", address) ? address : "";
+	}
+
+	private struct function cleanPlace(required struct given hint="Its lat and lon are checked already.") output="false" hint="A stop, a point on the road or a detour, each value checked." {
+		var picture = {};
+		var point = {
+			"lat": round(arguments.given.lat * 1000000) / 1000000,
+			"lon": round(arguments.given.lon * 1000000) / 1000000,
+			"via": trueOrFalse(arguments.given.via ?: false),
+			"name": plainText(arguments.given.name ?: "", 120),
+			"score": wholeNumber(arguments.given.score ?: 0, 0, 10, 0),
+			"pictures": []
+		};
+		if (not point.via) {
+			for (picture in (isArray(arguments.given.pictures ?: "") ? arguments.given.pictures : [])) {
+				if (isStruct(picture) and len(pictureUrl(picture.src ?: "")) and arrayLen(point.pictures) lt variables.maxPictures) {
+					arrayAppend(point.pictures, { "src": pictureUrl(picture.src), "caption": plainText(picture.caption ?: "", 200), "credit": plainText(picture.credit ?: "", 120) });
+				}
+			}
+		}
+		structAppend(point, cleanDetails(arguments.given));
+		return point;
+	}
+
+	private array function cleanDetours(required any given) output="false" hint="Optional detours (2026-12-26, owner): places off the road that a reader can add to the trip. A stop's own values, and { fromLat, fromLon } where it leaves the road, line (the road there, as findRoad gives one), miles and minutes one way. Not among the points, so the plain route map, the trip's miles and a Galaxie from before detours don't have them." {
+		var out = [];
+		var one = {};
+		var place = {};
+		for (one in (isArray(arguments.given) ? arguments.given : [])) {
+			if (not isStruct(one) or not isNumeric(one.lat ?: "") or not isNumeric(one.lon ?: "") or abs(one.lat) gt 85 or abs(one.lon) gt 180 or arrayLen(out) gte 20) {
+				continue;
+			}
+			place = cleanPlace(one);
+			structAppend(place, {
+				"via": false,
+				"fromLat": isNumeric(one.fromLat ?: "") ? round(one.fromLat * 1000000) / 1000000 : place.lat,
+				"fromLon": isNumeric(one.fromLon ?: "") ? round(one.fromLon * 1000000) / 1000000 : place.lon,
+				"line": isSimpleValue(one.line ?: "") and len(one.line ?: "") lte 200000 and reFind("^[?-~]+$", one.line ?: "") ? one.line : "",
+				"miles": isNumeric(one.miles ?: "") ? min(3000, max(0, round(one.miles * 10) / 10)) : 0,
+				"minutes": wholeNumber(one.minutes ?: 0, 0, 10000, 0)
+			}, true);
+			if (not len(place.name)) {
+				place["name"] = "Detour " & (arrayLen(out) + 1);
+			}
+			arrayAppend(out, place);
+		}
+		return out;
 	}
 
 	private array function cleanConnectors(required any given) output="false" hint="The short dotted lines that point the way to other places (2026-12-26): { lat, lon, name, toLat, toLon, miles, line }. line is what shows, as [lon, lat] pairs. One without a place to lead to is left out." {

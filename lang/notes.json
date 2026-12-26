@@ -769,6 +769,13 @@
 	"journey.retry": "Shown on a journey when its map couldn't be loaded.",
 	"journey.label": "Heard by readers who use a screen reader, for a journey in a post's hero.",
 	"journey.to": "A small road sign on a journey, at the end of a dotted line that leads to another place: To St. George.",
+	"journey.detour": "On a journey: a place off the road that the reader can add to the trip.",
+	"journey.add": "Button: the detour becomes part of the trip.",
+	"journey.takeOut": "Button: the detour is no longer part of the trip.",
+	"journey.inTrip": "Said of a detour the reader added.",
+	"journey.extra": "What a detour adds: 24 miles and about 35 min more.",
+	"journey.minutes": "A driving time under an hour.",
+	"journey.hours": "A driving time of an hour or more.",
 	"journey.poi": "What a stop on a map is. Lodging, Gas and Food are the services there.",
 	"journey.from": "Under a place's words on a map. {name} is where they are from: Text: Wikipedia, CC BY-SA 4.0."
 }

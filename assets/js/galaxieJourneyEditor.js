@@ -13,8 +13,9 @@
 		points: (S.fromRoute || []).map(function (r) { return $.extend(point(r.lat, r.lon, r.name), r.details); })
 	};
 	var map = null, ready = false, pins = [], asking = 0, waiting = 0, changed = false, filesFor = null, popup = null, phone = false;
-	var root = $("#journeyEditor"), roadLine = [], signs = [], miles = "";
+	var root = $("#journeyEditor"), roadLine = [], signs = [], miles = "", boxes = 0, sides = [];
 	trip.connectors = trip.connectors || [];
+	trip.detours = trip.detours || [];
 	var LISTS = { jeUnits: "units", jeSpeed: "speed", jePace: "pace", jeDistance: "distance", jeMapKind: "map", jeFollow: "follow", jePhotos: "photos", jePhotosPhone: "photosPhone", jePhotoSeconds: "photoSeconds", jeEnd: "end" };
 
 	function point(lat, lon, name, via) { return { lat: +lat, lon: +lon, name: name || "", via: !!via, score: 0, pictures: [], kind: "stop", services: [], card: null }; }
@@ -32,6 +33,17 @@
 
 	// ---------- the stops ----------
 
+	// Under a stop, and under a detour, which is a stop off the road.
+	function more(li, p, number, row, side) {
+		var id = "jeOptional" + (++boxes), box = $('<input type="checkbox" class="k-checkbox">').attr("id", id).prop("checked", side);
+		row.append(button("Add pictures", "camera-retro", "", function () { pick(function (src) { p.pictures.push({ src: src, caption: "", credit: "" }); }, true); }));
+		// A trip keeps at least its start and its end.
+		if (side || stops().length > 2) {
+			box.on("change", function () { if (this.checked) { trip.points.splice(trip.points.indexOf(p), 1); addDetour(p, true); route(); } else { backToRoad(p); } });
+			row.append($('<span class="gpOffer"></span>').append(box, $('<label class="k-checkbox-label"></label>').attr("for", id).text("Optional detour")));
+		}
+		if (side) { row.append($('<span class="jeExtra"></span>').text(p.line ? "Adds " + lengthText(Math.round(p.miles * 20) / 10) + (p.minutes ? ", about " + Math.max(1, p.minutes * 2) + " minutes" : "") : "Its road isn't found yet")); }
+	}
 	// The list itself, with its drag and drop, is the one the map windows have too (galaxiePlaces.js). A stop here has pictures and a score.
 	var list = galaxiePlaces.stops($("#jeStops"), {
 		points: function () { return trip.points; },
@@ -41,7 +53,7 @@
 		draw: function () { draw(); },
 		more: function (li, p, number, row) {
 			var score;
-			row.append(button("Add pictures", "camera-retro", "", function () { pick(function (src) { p.pictures.push({ src: src, caption: "", credit: "" }); }, true); }));
+			more(li, p, number, row, false);
 			if (number > 1) {
 				score = $("<select class=\"jeScore\"></select>").attr("aria-label", "How scenic is the road to this stop");
 				score.append($("<option></option>").val(0).text("Scenic score: none"));
@@ -52,8 +64,20 @@
 			if (p.pictures.length) { row.after(drawPictures(p)); }
 		}
 	});
+	var side = galaxiePlaces.stops($("#jeDetours"), {
+		side: "signs-post",
+		points: function () { return trip.detours; },
+		changed: function () { changed = true; },
+		remove: function (i) {
+			var go = function () { trip.detours.splice(i, 1); changed = true; draw(); };
+			if (trip.detours[i].pictures.length) { galaxieConfirm("Remove this detour?", "Its pictures come off this journey too.", go); } else { go(); }
+		},
+		draw: function () { draw(); },
+		more: function (li, p, number, row) { more(li, p, number, row, true); if (p.pictures.length) { row.after(drawPictures(p)); } }
+	});
 	function draw() {
 		list.draw();
+		side.draw();
 		$("#jeStops").find("select.jeScore").each(function () { $(this).kendoDropDownList({ autoWidth: true }); });
 		drawPins();
 	}
@@ -89,7 +113,7 @@
 			status("Finding the road…");
 			post("previewJourney").then(function (r) {
 				if (mine !== asking) { return; }
-				if (r && r.success) { drawRoad(r.road); miles = trip.follow === "straight" ? "" : trip.units === "km" ? Math.round(r.miles * 1.609344) + " km" : r.miles + " miles"; status(miles); }
+				if (r && r.success) { drawRoad(r.road); keepDetours(); miles = trip.follow === "straight" ? "" : trip.units === "km" ? Math.round(r.miles * 1.609344) + " km" : r.miles + " miles"; status(miles); }
 				else { drawRoad(null); status((r && r.message) || "The road could not be found."); }
 			}, function () { if (mine === asking) { status("The road could not be looked up. Please try again."); } });
 		}, 500);
@@ -120,11 +144,12 @@
 			pin.on("dragend", function () { var at = pin.getLngLat(); p.lat = at.lat; p.lon = at.lng; route(); });
 			return pin;
 		});
+		drawDetours();
 	}
 	function fit() {
 		if (!map || !trip.points.length) { return; }
 		var b = new maplibregl.LngLatBounds();
-		trip.points.forEach(function (p) { b.extend([p.lon, p.lat]); });
+		trip.points.concat(trip.detours).forEach(function (p) { b.extend([p.lon, p.lat]); });
 		map.fitBounds(b, { padding: 50, maxZoom: 11, duration: 600 });
 	}
 	function startMap() {
@@ -137,6 +162,9 @@
 		map.once("style.load", function () {
 			map.addSource("road", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 			map.addLayer({ id: "road", type: "line", source: "road", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": trip.lineColor, "line-width": 5 } });
+			map.addSource("detours", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+			map.addLayer({ id: "detours-edge", type: "line", source: "detours", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0d4f6e", "line-width": 5 } }, "road");
+			map.addLayer({ id: "detours", type: "line", source: "detours", paint: { "line-color": "#ffffff", "line-width": 2.5, "line-dasharray": [2, 2] } }, "road");
 			map.addSource("connectors", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 			map.addLayer({ id: "connectors-edge", type: "line", source: "connectors", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-dasharray": [0, 1.2] } });
 			map.addLayer({ id: "connectors", type: "line", source: "connectors", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1c6b43", "line-width": 6, "line-dasharray": [0, 1.8] } });
@@ -150,12 +178,121 @@
 				ask.append(button("Add a stop along the way", "location-dot", "", function () { popup.remove(); var p = point(at.lat, at.lng, ""); add(p, galaxiePlaces.bestPlace(trip.points, p)); }));
 				ask.append(button("Make the road go through here", "route", "", function () { popup.remove(); var p = point(at.lat, at.lng, "", true); add(p, galaxiePlaces.bestPlace(trip.points, p)); }));
 			}
+			if (trip.points.length > 1) { ask.append(button("Add an optional detour here", "signs-post", "", function () { popup.remove(); addDetour(point(at.lat, at.lng, "")); $("#jeDetours input[type=text]").last().trigger("focus"); })); }
 			// On the road itself, or next to it.
 			var on = nearestOn(roadLine, at.lat, at.lng), there = on && map.project([on.lon, on.lat]);
 			if (on && Math.hypot(there.x - e.point.x, there.y - e.point.y) < 14) {
 				ask.append(button("Add a connector here", "diamond-turn-right", "", function () { popup.remove(); addConnector(on); }));
 			}
 			popup = new maplibregl.Popup({ closeButton: false }).setLngLat(at).setDOMContent(ask[0]).addTo(map);
+		});
+	}
+
+	// ---------- detours ----------
+
+	// An optional detour (2026-12-26, owner) is a place off the road that readers can add to the trip. It leaves the road at fromLat, fromLon,
+	// and comes back there. line is the road one way, in the same short text as the trip's own; miles and minutes are one way too.
+	function encode(line) {
+		var out = "", before = [0, 0];
+		line.forEach(function (p) {
+			[p[1], p[0]].forEach(function (x, i) {
+				var now = Math.round(x * 1e5), v = now - before[i]; before[i] = now;
+				v = v < 0 ? ~(v << 1) : v << 1;
+				while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; }
+				out += String.fromCharCode(v + 63);
+			});
+		});
+		return out;
+	}
+	function askRoad(from, to) {
+		return $.ajax({ type: "post", url: S.base + "/api/Media.cfc?method=journeyConnector", dataType: "json", data: $.extend({ csrfToken: S.csrfToken, fromLat: from.lat, fromLon: from.lon, toLat: to.lat, toLon: to.lon }, S.owner) }).then(function (r) {
+			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+			return r || {};
+		});
+	}
+	function longOf(line) { var sum = 0, i; for (i = 1; i < line.length; i++) { sum += km(line[i - 1], line[i]); } return sum; }
+	// later: the trip's road is about to be looked up again, and the detours are after that (keepDetours).
+	function addDetour(p, later) {
+		if (trip.detours.length >= 20) { status("A journey can have 20 detours at the most."); trip.points.splice(galaxiePlaces.bestPlace(trip.points, p), 0, p); return; }
+		p.via = false; p.score = 0; p.line = ""; p.miles = p.minutes = 0;
+		trip.detours.push(p); changed = true;
+		draw(); if (!later) { findDetour(p, true); }
+	}
+	function backToRoad(p) {
+		trip.detours.splice(trip.detours.indexOf(p), 1);
+		["fromLat", "fromLon", "line", "miles", "minutes"].forEach(function (k) { delete p[k]; });
+		add(p, galaxiePlaces.bestPlace(trip.points, p));
+	}
+	// The lists again, with the keyboard where it was: the answer can come while a name is being typed.
+	function drawAround() {
+		var had = document.activeElement, li = $(had).closest("#jeStops > li, #jeDetours > li"), box = li.parent(), n = li.index(), k = li.find("input, textarea").index(had), a = 0, z = 0, now;
+		try { a = had.selectionStart; z = had.selectionEnd; } catch (e) {}
+		draw();
+		if (k < 0) { return; }
+		now = box.children().eq(n).find("input, textarea")[k];
+		if (now) { now.focus({ preventScroll: true }); try { now.setSelectionRange(a, z); } catch (e) {} }
+	}
+	// Where a road from one of the trip's stops leaves the trip's own road for good: the rest of it is the detour.
+	function leaves(line) {
+		var near = {}, i, k, n, a, b, x, y, cell = function (p) { return Math.round(p[1] * 1000) + "," + Math.round(p[0] * 1000); };
+		for (i = 1; i < roadLine.length; i++) {
+			a = roadLine[i - 1]; b = roadLine[i]; n = Math.max(1, Math.ceil(km(a, b) / 0.07));
+			for (k = 0; k <= n; k++) { near[cell([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n])] = 1; }
+		}
+		for (i = line.length - 1; i >= 0; i--) {
+			for (x = -1; x <= 1; x++) { for (y = -1; y <= 1; y++) { if (near[(Math.round(line[i][1] * 1000) + y) + "," + (Math.round(line[i][0] * 1000) + x)]) { return i; } } }
+		}
+		return -1;
+	}
+	// fresh: also find the best place to leave the road. Otherwise from where it leaves now.
+	function findDetour(p, fresh) {
+		var asked = p.asked = (p.asked || 0) + 1, on, at, ends;
+		if (roadLine.length < 2) { p.line = ""; return; }
+		on = fresh || !p.fromLat ? nearestOn(roadLine, p.lat, p.lon) : nearestOn(roadLine, p.fromLat, p.fromLon);
+		p.fromLat = on.lat; p.fromLon = on.lon;
+		if (trip.follow === "straight") {
+			p.line = encode([[on.lon, on.lat], [p.lon, p.lat]]); p.miles = Math.round(km([on.lon, on.lat], [p.lon, p.lat]) / 0.1609344) / 10; p.minutes = 0;
+			draw(); return;
+		}
+		status("Finding the road to " + (p.name || "the detour") + "…");
+		at = galaxiePlaces.bestPlace(trip.points, p);
+		// From the stop before it and from the one after it, whichever has the shorter way off the road.
+		ends = fresh ? [trip.points[Math.max(0, at - 1)], trip.points[Math.min(trip.points.length - 1, at)]] : [{ lat: on.lat, lon: on.lon }];
+		$.when.apply($, ends.map(function (from) { return askRoad(from, p).then(null, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } return $.Deferred().resolve({}); }); })).then(function () {
+			var best = null, message = "";
+			if (asked !== p.asked || trip.detours.indexOf(p) < 0) { return; }
+			Array.prototype.forEach.call(arguments, function (r) {
+				var line, i, whole, rest, off;
+				if (!r || !r.success) { message = (r && r.message) || message; return; }
+				line = decode(r.road); i = fresh ? leaves(line) : 0; whole = longOf(line);
+				if (i < 0) { return; }
+				if (i >= line.length - 1) { i = line.length - 2; }
+				rest = line.slice(i); off = longOf(rest);
+				if (!best || off < best.off) { best = { off: off, line: rest, miles: r.miles * (whole ? off / whole : 1), minutes: r.minutes * (whole ? off / whole : 1) }; }
+			});
+			if (!best && fresh && message === "") { findDetour(p, false); return; }
+			if (!best) { status(message || "The road to the detour could not be looked up. Please try again."); draw(); return; }
+			on = nearestOn(roadLine, best.line[0][1], best.line[0][0]);
+			p.fromLat = on.lat; p.fromLon = on.lon; p.line = encode(best.line);
+			p.miles = Math.round(best.miles * 10) / 10; p.minutes = Math.round(best.minutes);
+			changed = true; status(miles); drawAround();
+		});
+	}
+	// The trip's road changed: a detour that left it where it no longer goes finds a new place.
+	function keepDetours() { trip.detours.forEach(function (p) { if (!p.line || nearestOn(roadLine, p.fromLat, p.fromLon).away > 0.15) { findDetour(p, true); } }); }
+	function drawDetours() {
+		if (!ready || !map) { return; }
+		sides.forEach(function (m) { m.remove(); }); sides = [];
+		map.getSource("detours").setData({ type: "FeatureCollection", features: trip.detours.filter(function (p) { return p.line; }).map(function (p) { return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[p.fromLon, p.fromLat]].concat(decode(p.line)) } }; }) });
+		trip.detours.forEach(function (p) {
+			var e = $('<div class="jeDetour"></div>').attr("title", p.name).append(galaxiePlaces.icon("signs-post"))[0], pin = new maplibregl.Marker({ element: e, draggable: true }).setLngLat([p.lon, p.lat]).addTo(map), from;
+			e.addEventListener("click", function (event) { event.stopPropagation(); });
+			pin.on("dragend", function () { var at = pin.getLngLat(); p.lat = at.lat; p.lon = at.lng; changed = true; findDetour(p, true); });
+			sides.push(pin);
+			if (!p.line) { return; }
+			from = new maplibregl.Marker({ element: $('<div class="jeFrom side" title="Where it leaves the road. Drag it along the road."></div>')[0], draggable: true }).setLngLat([p.fromLon, p.fromLat]).addTo(map);
+			from.on("dragend", function () { var at = from.getLngLat(); p.fromLat = at.lat; p.fromLon = at.lng; changed = true; findDetour(p, false); });
+			sides.push(from);
 		});
 	}
 
@@ -312,7 +449,8 @@
 		$("#" + id).val(String(trip[key])).css("width", 320).kendoDropDownList({ change: function () {
 			trip[key] = key === "photoSeconds" ? +this.value() : this.value(); changed = true;
 			if (key === "follow" || key === "units") { findRoad(); }
-			if (key === "units") { drawConnectors(); }
+			if (key === "units") { drawConnectors(); draw(); }
+			if (key === "follow") { trip.detours.forEach(function (p) { p.line = ""; }); }
 		} });
 	});
 	$("#jeTitle").val(trip.title).on("input", function () { trip.title = this.value; changed = true; });

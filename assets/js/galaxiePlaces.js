@@ -298,12 +298,18 @@
 			list.empty();
 			points.forEach(function (p, i) {
 				var li = $('<li class="gpStop"></li>').toggleClass("gpVia", !!p.via), head = $('<div class="gpHead"></div>').appendTo(li);
-				head.append($('<span class="gpGrip" title="Drag to change the order"></span>').append(icon("grip-vertical")));
-				head.append($('<span class="gpNumber"></span>').text(p.via ? "" : ++number));
+				// side: places next to the route, without an order (the Journey window's detours). It is their icon.
+				if (o.side) { number++; head.append($('<span class="gpSide"></span>').append(icon(o.side))); }
+				else {
+					head.append($('<span class="gpGrip" title="Drag to change the order"></span>').append(icon("grip-vertical")));
+					head.append($('<span class="gpNumber"></span>').text(p.via ? "" : ++number));
+				}
 				if (p.via) { head.append($('<span class="gpWords"></span>').text("The road goes through here")); }
-				else { head.append($('<input type="text" class="k-textbox" maxlength="120">').attr("aria-label", "Name of stop " + number).val(p.name).on("input", function () { p.name = this.value; o.changed(p); })); }
-				head.append(button("", "arrow-up", "Move up", function () { arrow(i, -1, 0); }).prop("disabled", i === 0));
-				head.append(button("", "arrow-down", "Move down", function () { arrow(i, 1, 1); }).prop("disabled", i === points.length - 1));
+				else { head.append($('<input type="text" class="k-textbox" maxlength="120">').attr("aria-label", (o.side ? "Name of detour " : "Name of stop ") + number).val(p.name).on("input", function () { p.name = this.value; o.changed(p); })); }
+				if (!o.side) {
+					head.append(button("", "arrow-up", "Move up", function () { arrow(i, -1, 0); }).prop("disabled", i === 0));
+					head.append(button("", "arrow-down", "Move down", function () { arrow(i, 1, 1); }).prop("disabled", i === points.length - 1));
+				}
 				head.append(button("", "trash-can", "Remove", function () { o.remove(i); }));
 				list.append(li);
 				if (p.via) { return; }
@@ -312,7 +318,7 @@
 				if (o.more) { o.more(li, p, number, row); }
 			});
 		}
-		if ($.fn.kendoSortable) {
+		if ($.fn.kendoSortable && !o.side) {
 			list.kendoSortable({
 				filter: "li.gpStop", handler: ".gpGrip, .gpGrip i", cursor: "grabbing", autoScroll: true,
 				// Everything but the handle: Kendo would cancel the mouse press on the whole stop, and its boxes would get no focus.

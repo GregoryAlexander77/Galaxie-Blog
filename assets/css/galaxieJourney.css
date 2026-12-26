@@ -38,6 +38,11 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj.fill #gj-pic .gs-from { max-width: 760px; }
 #gj.fill #gj-pic { inset: 0; width: auto; max-width: none; height: auto; max-height: none; border-radius: 0; box-shadow: none; transform: none; }
 #gj.fill #gj-pic figcaption { top: 0; bottom: auto; padding: 14px 64px 26px 20px; background: linear-gradient(rgba(8,14,12,.7), transparent); }
+/* Only words: as big as they are, and the map stays in sight. */
+#gj-pic:has(figure.words.in:last-child) { background: none !important; box-shadow: none; }
+#gj-pic .words .gs-card { bottom: auto; max-height: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+#gj.fill #gj-pic .words .gs-card { top: auto; bottom: 108px; left: 14px; right: 14px; max-width: 620px; }
+#gj.fill #gj-pic .words .gs-card .gs-say { padding: 12px 16px; }
 @keyframes gj-near { from { transform: scale(1); } to { transform: scale(1.08); } }
 
 /* The bar: one line of words, the speed, play and pause, and how far along. */
@@ -116,3 +121,27 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 	#gj-pic img { animation: none; }
 	#gj-pic, #gj-pic figure, #gj-still { transition: none !important; }
 }
+
+/* Optional detours (2026-12-26): their marks, the card with Add to trip, and the offer just before the turn. */
+.gj-side .gs-badge { background: #0d4f6e; }
+.gj-side.in .gs-badge { background: #d9412f; }
+.gj-panel { position: absolute; z-index: 8; left: 14px; top: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100% - 28px); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0f1a16; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.gj-panel .gs-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.gj-panel .gs-picture { flex: none; height: min(170px, 28cqh); }
+.gj-panel .gs-say { flex: none; }
+.gj-eyebrow { margin: 0 0 3px; font-size: 12.5px; font-weight: 600; color: #9fd3e6; }
+.gj-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px 16px; border-top: 1px solid rgba(255,255,255,.18); }
+.gj-foot p { margin: 0; font-size: 14px; line-height: 1.3; font-weight: 600; }
+#gj .gj-add { flex: none; min-height: 40px; padding: 0 15px; border: 0; border-radius: 20px; background: #c24f00; color: #fff; font-size: 14px; }
+.gj-offer { position: absolute; z-index: 5; left: 20px; bottom: 104px; max-width: calc(100% - 40px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgba(15,26,22,.92); box-shadow: 0 4px 18px rgba(0,0,0,.45); animation: gj-up .35s ease both; }
+#gj .gj-what { min-width: 0; border: 0; padding: 0; background: none; color: #fff; text-align: left; font-weight: 400; line-height: 1.3; }
+.gj-what small, .gj-what b, .gj-what span { display: block; }
+.gj-what small { font-size: 12px; font-weight: 600; color: #9fd3e6; }
+.gj-what b { font-size: 16px; overflow-wrap: anywhere; }
+.gj-what span { font-size: 13px; }
+@keyframes gj-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@container (max-width: 600px) {
+	.gj-panel { left: 8px; right: 8px; top: 8px; width: auto; max-width: none; max-height: calc(100% - 16px); }
+	.gj-offer { left: 10px; right: 10px; bottom: 112px; max-width: none; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { .gj-offer { animation: none; } }

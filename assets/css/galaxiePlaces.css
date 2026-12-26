@@ -28,6 +28,8 @@
 .gpGrip:hover { opacity: 1; }
 .gpGrip i { margin: 0; }
 .gpNumber { flex: none; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; background: #23352c; color: #fff; }
+.gpSide { flex: none; width: 24px; text-align: center; }
+.gpSide i { margin: 0; }
 .gpVia .gpNumber { background: #fff; color: #23352c; box-shadow: inset 0 0 0 3px #23352c; }
 .gpDrop { display: block; box-sizing: border-box; width: 100%; height: 6px; min-height: 0; padding: 0; margin: 0 0 8px; border: 0; border-radius: 3px; }
 .gpDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: min(420px, 60vw); box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
