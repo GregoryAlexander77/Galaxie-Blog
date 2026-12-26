@@ -22,6 +22,8 @@
 .gpField .k-multiselect-wrap > .k-input { flex: 1 1 24px; width: 24px !important; min-width: 24px; }
 .gpDefault { margin-top: 5px; font-size: .9em; }
 .gpAddress { font-size: .85em; opacity: .75; }
+.gpNothing { padding: 0 14px; white-space: normal; }
+.gpNothing p { margin: 0 0 6px; }
 .gpName, .gpAddress { white-space: normal; line-height: 1.35; }
 
 .gpStops { list-style: none; margin: 0; padding: 0; }
@@ -32,7 +34,7 @@
 .gpWindow .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
 .gpSmall { white-space: nowrap; }
 .gpRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.gpRow .k-dropdown { width: 190px; }
+.gpRow .k-dropdown { width: 150px; }
 .gpOffer { white-space: nowrap; }
 .gpCard > img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 4px; display: block; margin-bottom: 8px; }
 .gpCard .k-textbox { width: 100%; box-sizing: border-box; margin-bottom: 5px; }

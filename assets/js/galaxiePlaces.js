@@ -115,6 +115,17 @@
 	function search(o) {
 		// A second box in the same window (input) uses the first one's countries.
 		var first = $("#" + o.id + "Search"), input = o.input || first, hasSearch = first.data("search") === 1, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries"), $("#" + o.id + "Default"), o.say || $.noop), say = o.say || $.noop, failed = false;
+		// Why there is nothing (2026-12-26, owner): without a key, or when the search fails, it isn't the name. Kendo writes its own text only once.
+		function nothing() {
+			// The Journey window's own map needs no key. Azure draws the other two, so without one there is no map to click.
+			var ownMap = o.id === "je", also = "<p>You can still " + (ownMap || hasSearch ? "click the map, or " : "") + "type a latitude and longitude, like 37.62, -112.17.</p>";
+			if (!hasSearch) {
+				return '<div class="gpNothing"><p>' + (ownMap ? "Place search needs" : "The map and the place search need") + ' an Azure Maps key.</p>' + also
+					+ '<p><a href="javascript:void(0)" onclick="createAdminInterfaceWindow(38, \'azuremapslibrary\', \'azureMapsApiKey\')">Add the key in Blog Options</a></p></div>';
+			}
+			return failed ? '<div class="gpNothing"><p>The search didn\'t work. Please try again, or check the Azure Maps key in Blog Options.</p>' + also + "</div>" : "Nothing found. Try another name.";
+		}
+		function answer(options, places) { options.success(places); box.noData.children().first().html(nothing()); }
 		var box = input.kendoAutoComplete({
 			minLength: 3, delay: 300, height: 340, dataTextField: "name", highlightFirst: true,
 			template: function (p) {
@@ -130,11 +141,11 @@
 					var text = $.trim(input.val()), typed = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(text), near = o.near && o.near();
 					// A place's numbers work too, and need no search.
 					if (typed && Math.abs(typed[1]) <= 85 && Math.abs(typed[2]) <= 180) { options.success([{ name: typed[1] + ", " + typed[2], address: "This latitude and longitude", lat: +typed[1], lon: +typed[2], bounds: null, typed: true }]); return; }
-					if (!hasSearch) { say("Looking places up needs the Azure Maps key in Blog Options. A latitude and longitude, like 37.62, -112.17, works without it."); options.success([]); return; }
-					lookUp(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { if (failed) { failed = false; say(""); } options.success(places); }, function (error) {
+					if (!hasSearch) { answer(options, []); return; }
+					lookUp(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { failed = false; answer(options, places); }, function () {
 						failed = true;
-						say("The search didn't answer. Please try again.");
-						options.error(error);
+						// An empty list, not an error: the list then opens and says it.
+						answer(options, []);
 					});
 				} }
 			},
