@@ -695,9 +695,9 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				result.buckets = a.buckets;
 				result.title = arguments.key;
 				result.items = itemRows(a.keys, "site", 0);
-				if (arguments.key eq "Search") {
-					structAppend(result, landingDetail(range, ""), true);
-				}
+				// Every kind of site, not only Search (2026-12-26, owner: "can you show what pages were visitited instead? ... that would make it
+				// consistant with the other charts"): the pages people from it landed on.
+				structAppend(result, landingDetail(range, "", arguments.key), true);
 				break;
 			case "engagement":
 				result.list = engagementList(range, lCase(arguments.key));
@@ -973,7 +973,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		return result;
 	}
 
-	private struct function landingDetail(required struct range, required string engine) output="false"
+	private struct function landingDetail(required struct range, required string engine, string type = "Search") output="false"
 			hint="Where people from a search engine (empty: any) landed, from the visitor log (2026-12-24, owner: 'when I click on the search engines point, I would like to see the pages and potentially search query if possible'): { landing: [{ name, url, people, visits }], words: [{ name, people, visits }], landingNote }. Search words only where the referring address itself has them: most engines, Google among them, no longer send them." {
 		var params = { since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" } };
 		var adminHome = application.blog.getAdminHome();
@@ -992,12 +992,13 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var said = "";
 		var result = { "landing": [], "words": [], "landingNote": "" };
 		q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, v.VisitingHomePage, h.HttpReferrer, p.Title
-			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 			LEFT JOIN Post p ON p.PostId = v.PostRef
 			WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", params, { datasource = application.dsn });
 		cfloop(query="q") {
 			host = adminHome.sourceHost(q.HttpReferrer ?: "");
-			if (len(host) and not (adminHome.sourceType(host) neq "Search" or (len(arguments.engine) and engineName(host) neq arguments.engine))) {
+			// Straight in: no referrer at all (a page of this blog as referrer is a step inside the site, not where they came from).
+			if (arguments.type eq "Straight in" ? not len(trim(q.HttpReferrer ?: "")) : (len(host) and adminHome.sourceType(host) eq arguments.type and (not len(arguments.engine) or engineName(host) eq arguments.engine))) {
 				visits++;
 				theDay = isDate(q.Date) ? ymd(q.Date) : "";
 				if (len(trim(q.PostRef ?: ""))) {
@@ -1035,8 +1036,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		} else if (not visits) {
 			result.landingNote = "Nothing in the visitor log for this.";
 		} else {
-			result.landingNote = (withWords ? "The search words came with " & withWords & " of these " & visits & " visits." : "No search words came with these " & visits & " visits.")
-				& " Most search engines, Google among them, no longer pass them along." & (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0 ? " The visitor log starts on " & logStart & ": earlier days aren't in the pages." : "");
+			result.landingNote = (arguments.type neq "Search" ? "From " & visits & (visits eq 1 ? " visit" : " visits") & " in the visitor log." : (withWords ? "The search words came with " & withWords & " of these " & visits & " visits." : "No search words came with these " & visits & " visits.")
+				& " Most search engines, Google among them, no longer pass them along.") & (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0 ? " The visitor log starts on " & logStart & ": earlier days aren't in the pages." : "");
 		}
 		return result;
 	}
