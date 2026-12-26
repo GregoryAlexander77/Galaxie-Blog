@@ -111,6 +111,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
 	#statsDrillWin { font-size: 14px; }
 	#statsDrillWin .statsDrillNarrow { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
+	#statsDrillWin .statsShowIp { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
 	#statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
 	#statsDrillWin .statsDrillChart { height: 240px; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
@@ -763,7 +764,7 @@ $(document).ready(function () {
 			list.children(".statsRow").attr("title", function () { return $(this).find(".statsRowName").attr("title") + ". Click to open the visitor."; });
 		};
 		if (r.visitors.length) {
-			var btn = $('<button type="button" class="k-button statsDrillNarrow statsShowIp">Show addresses</button>');
+			var btn = $('<button type="button" class="k-button statsShowIp">Show addresses</button>');
 			if (r.ipShown) { btn.prop("disabled", true).text("Addresses shown"); }
 			box.append(btn, list);
 			show(r.visitors);

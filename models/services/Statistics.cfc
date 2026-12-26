@@ -997,7 +997,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 			LEFT JOIN Post p ON p.PostId = v.PostRef
 			WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", params, { datasource = application.dsn });
-		// Straight in counts as the chart does (2026-12-26, AdminHome getTrafficSources): people none of whose visits came from another site.
+		// Straight in counts as the chart does (2026-12-26, AdminHome getTrafficSources): people none of whose visits came from another site. A visit with no visitor recorded is left out: there is no telling where else they came from.
 		var cameFrom = {};
 		if (arguments.type eq "Straight in") {
 			cfloop(query="q") {
@@ -1007,7 +1007,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		cfloop(query="q") {
 			host = adminHome.sourceHost(q.HttpReferrer ?: "");
 			// Straight in: no referrer at all (a page of this blog as referrer is a step inside the site, not where they came from).
-			if (arguments.type eq "Straight in" ? (not len(trim(q.HttpReferrer ?: "")) and not structKeyExists(cameFrom, toString(q.AnonymousUserRef ?: ""))) : (len(host) and adminHome.sourceType(host) eq arguments.type and (not len(arguments.engine) or engineName(host) eq arguments.engine))) {
+			if (arguments.type eq "Straight in" ? (not len(trim(q.HttpReferrer ?: "")) and len(toString(q.AnonymousUserRef ?: "")) and not structKeyExists(cameFrom, toString(q.AnonymousUserRef ?: ""))) : (len(host) and adminHome.sourceType(host) eq arguments.type and (not len(arguments.engine) or engineName(host) eq arguments.engine))) {
 				visits++;
 				theDay = isDate(q.Date) ? ymd(q.Date) : "";
 				if (len(trim(q.PostRef ?: ""))) {
