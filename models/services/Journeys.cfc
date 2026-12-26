@@ -180,7 +180,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	}
 
 	private struct function cleanDetails(required struct given) output="false" hint="What a stop is and its place card, each value checked: { kind, services, card }. card is an empty struct when it has no words and no picture." {
-		var out = { "kind": oneOf(arguments.given.kind ?: "", "stop,poi,services"), "services": [], "card": {} };
+		var out = { "kind": oneOf(arguments.given.kind ?: "", "stop,photoStop,poi,services"), "services": [], "card": {} };
 		var card = isStruct(arguments.given.card ?: "") ? arguments.given.card : {};
 		var service = "";
 		if (out.kind eq "services") {

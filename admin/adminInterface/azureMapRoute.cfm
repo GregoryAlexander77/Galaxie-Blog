@@ -64,7 +64,7 @@
 					</select>
 				</div>
 				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, and drag a pin to move it.</div>
-				<ol class="gpStops" id="routeStops"></ol>
+				<div class="gpScroll"><ol class="gpStops" id="routeStops"></ol></div>
 			</div>
 			<div><div class="gpMap" id="routeMap"></div></div>
 		</div>

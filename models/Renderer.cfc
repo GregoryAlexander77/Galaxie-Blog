@@ -3546,7 +3546,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		if (not said) {
 			return "";
 		}
-		for (word in ["poi", "lodging", "gas", "food", "from", "closeCard"]) {
+		for (word in ["poi", "photoStop", "lodging", "gas", "food", "from", "closeCard"]) {
 			words[word] = application.blog.t("journey." & word);
 		}
 		for (file in ["js/galaxieStops.js", "css/galaxieStops.css"]) {

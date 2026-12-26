@@ -764,7 +764,7 @@
 	"journey.mile": "Shown on a journey, after the nearest stop's name: Bryce Canyon, mile 24.",
 	"journey.km": "The same, in kilometers.",
 	"journey.theEnd": "Shown on a journey after the last stop's name: Capitol Reef, the end of the road.",
-	"journey.scenic": "Shown on a journey when the blogger rates how scenic each stretch is.",
+	"journey.scenic": "Shown on a journey when the blogger rates how interesting each part of the road is, from 1 to 10.",
 	"journey.seek": "Heard by readers who use a screen reader, for the bar at the bottom of a journey.",
 	"journey.retry": "Shown on a journey when its map couldn't be loaded.",
 	"journey.label": "Heard by readers who use a screen reader, for a journey in a post's hero.",
@@ -783,5 +783,6 @@
 	"journey.credits": "Button on a journey: shows who made the map.",
 	"journey.madeWith": "In the credits of a journey; the name is Galaxie Blog.",
 	"journey.poi": "What a stop on a map is. Lodging, Gas and Food are the services there.",
+	"journey.photoStop": "What a stop on a map is: a place worth stopping at to take a picture.",
 	"journey.from": "Under a place's words on a map. {name} is where they are from: Text: Wikipedia, CC BY-SA 4.0."
 }

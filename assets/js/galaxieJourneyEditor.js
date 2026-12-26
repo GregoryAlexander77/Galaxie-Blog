@@ -38,7 +38,6 @@
 	// Under a stop, and under a detour, which is a stop off the road.
 	function more(li, p, number, row, side) {
 		var id = "jeOptional" + (++boxes), box = $('<input type="checkbox" class="k-checkbox">').attr("id", id).prop("checked", side);
-		row.append(button("Add pictures", "camera-retro", "", function () { pick(function (src) { p.pictures.push({ src: src, caption: "", credit: "" }); }, true); }));
 		// A trip keeps at least its start and its end.
 		if (side || stops().length > 2) {
 			box.on("change", function () { if (this.checked) { trip.points.splice(trip.points.indexOf(p), 1); addDetour(p, true); route(); } else { backToRoad(p); } });
@@ -46,24 +45,16 @@
 		}
 		if (side) { row.append($('<span class="jeExtra"></span>').text(p.line ? "Adds " + lengthText(Math.round(p.miles * 20) / 10) + (p.minutes ? ", about " + Math.max(1, p.minutes * 2) + " minutes" : "") : "Its road isn't found yet")); }
 	}
-	// The list itself, with its drag and drop, is the one the map windows have too (galaxiePlaces.js). A stop here has pictures and a score.
+	// The list itself, with its drag and drop, is the one the map windows have too (galaxiePlaces.js). A stop here has pictures.
 	var list = galaxiePlaces.stops($("#jeStops"), {
 		points: function () { return trip.points; },
 		changed: function () { changed = true; },
 		moved: function () { route(); },
 		remove: remove,
 		draw: function () { draw(); },
+		pictures: picturesWindow,
 		more: function (li, p, number, row) {
-			var score;
 			more(li, p, number, row, false);
-			if (number > 1) {
-				score = $("<select class=\"jeScore\"></select>").attr("aria-label", "How scenic is the road to this stop");
-				score.append($("<option></option>").val(0).text("Scenic score: none"));
-				for (var n = 1; n <= 10; n++) { score.append($("<option></option>").val(n).text("Scenic score: " + n)); }
-				score.val(p.score || 0).on("change", function () { p.score = +this.value; changed = true; });
-				row.append(score);
-			}
-			if (p.pictures.length) { row.after(drawPictures(p)); }
 		}
 	});
 	var side = galaxiePlaces.stops($("#jeDetours"), {
@@ -75,25 +66,46 @@
 			if (trip.detours[i].pictures.length) { galaxieConfirm("Remove this detour?", "Its pictures come off this journey too.", go); } else { go(); }
 		},
 		draw: function () { draw(); },
-		more: function (li, p, number, row) { more(li, p, number, row, true); if (p.pictures.length) { row.after(drawPictures(p)); } }
+		pictures: picturesWindow,
+		more: function (li, p, number, row) { more(li, p, number, row, true); }
 	});
 	function draw() {
 		list.draw();
 		side.draw();
-		$("#jeStops").find("select.jeScore").each(function () { $(this).kendoDropDownList({ autoWidth: true }); });
 		drawPins();
 	}
-	function drawPictures(p) {
-		var box = $('<div class="jePictures"></div>');
-		p.pictures.forEach(function (picture, i) {
-			var words = $("<div></div>");
-			words.append($('<input type="text" class="k-textbox" maxlength="200" placeholder="Caption (optional)" aria-label="Caption">').val(picture.caption).on("input", function () { picture.caption = this.value; changed = true; }));
-			words.append($('<input type="text" class="k-textbox" maxlength="120" placeholder="Photo by (optional)" aria-label="Photo by">').val(picture.credit).on("input", function () { picture.credit = this.value; changed = true; }));
-			box.append($('<div class="jePicture"></div>').append($('<img alt="">').attr("src", picture.src), words, $("<div></div>").append(
-				button("", "arrow-up", "Show earlier", function () { p.pictures.splice(i, 1); p.pictures.splice(i - 1, 0, picture); changed = true; draw(); }).prop("disabled", i === 0),
-				button("", "trash-can", "Remove this picture", function () { p.pictures.splice(i, 1); changed = true; draw(); }))));
+	// A stop's pictures, in a window of their own (2026-12-26, owner). They are the stop's once Save is pressed.
+	function picturesWindow(p) {
+		var draft = p.pictures.map(function (x) { return $.extend({}, x); }), was = JSON.stringify(draft), box = $('<div class="jePictures"></div>'), say = $('<div class="k-form-hint" role="status"></div>'), over;
+		var file = $('<input type="file" accept="image/*" multiple style="display: none;" aria-hidden="true" tabindex="-1">').on("change", function () {
+			var files = Array.prototype.slice.call(this.files), total = files.length, failed = 0;
+			// One after the other, so they keep their order.
+			(function next() {
+				var one = files.shift();
+				if (!one) { over.busy(false); say.text(failed ? (failed === 1 ? "One picture" : failed + " pictures") + " could not be uploaded. Please try again." : ""); over.center(); return; }
+				over.busy(true); say.text("Uploading picture " + (total - files.length) + " of " + total + "…");
+				galaxiePlaces.upload(one).then(function (src) { draft.push({ src: src, caption: "", credit: "" }); show(); }, function (xhr) { failed++; if (xhr && xhr.status === 403) { createLoginWindow(); files = []; } }).then(next);
+			})();
 		});
-		return box;
+		function show() {
+			box.empty();
+			draft.forEach(function (picture, i) {
+				var words = $("<div></div>");
+				words.append($('<input type="text" class="k-textbox" maxlength="200" placeholder="Caption (optional)" aria-label="Caption">').val(picture.caption).on("input", function () { picture.caption = this.value; }));
+				words.append($('<input type="text" class="k-textbox" maxlength="120" placeholder="Photo by (optional)" aria-label="Photo by">').val(picture.credit).on("input", function () { picture.credit = this.value; }));
+				box.append($('<div class="jePicture"></div>').append($('<img alt="">').attr("src", picture.src), words, $('<div class="gpHead"></div>').append(
+					button("", "arrow-up", "Show earlier", function () { draft.splice(i, 1); draft.splice(i - 1, 0, picture); show(); }).prop("disabled", i === 0),
+					button("", "trash-can", "Remove this picture", function () { draft.splice(i, 1); show(); }))));
+			});
+			if (!draft.length) { box.append($("<p></p>").text(p.kind === "photoStop" ? "Add the photo that makes this place worth a stop. You can also save without one: the map shows a camera here as a tip." : "Pictures show when the journey gets here.")); }
+		}
+		show();
+		over = galaxiePlaces.sheet({
+			title: "Pictures" + (p.name ? ": " + $("<i>").text(p.name).html() : ""),
+			body: $("<div></div>").append(box, $('<div class="gpCardFoot"></div>').append(button("Choose pictures", "camera-retro", "", function () { file.val("").trigger("click"); })), say, file),
+			changed: function () { return JSON.stringify(draft) !== was; },
+			save: function () { p.pictures = draft; changed = true; draw(); }
+		});
 	}
 	function remove(i) {
 		var p = trip.points[i], go = function () { trip.points.splice(i, 1); route(); };
@@ -546,9 +558,11 @@
 			if (key === "follow") { trip.detours.forEach(function (p) { p.line = ""; }); }
 		} });
 	});
+	$("#jeMore").on("click", function (e) { var open = $("#jeHelp").toggle().is(":visible"); e.preventDefault(); $(this).attr("aria-expanded", open ? "true" : "false").text(open ? "Hide this" : "What else can I do here?"); });
 	$("#jeTitle").val(trip.title).on("input", function () { trip.title = this.value; changed = true; });
 	$("#jeSubtitle").val(trip.subtitle).on("input", function () { trip.subtitle = this.value; changed = true; });
-	$("#jeShowScore").prop("checked", trip.showScore).on("change", function () { trip.showScore = this.checked; changed = true; });
+	$("#jeShowScore").prop("checked", trip.showScore).on("change", function () { trip.showScore = this.checked; changed = true; justOn = this.checked; $("#jeEditScores").toggle(this.checked); });
+	$("#jeEditScores").toggle(!!trip.showScore).on("click", function (e) { e.preventDefault(); if (stops().length > 1) { scoresWindow($.noop); } });
 	$("#jeLineColor").val(trip.lineColor).on("input", function () { trip.lineColor = this.value; changed = true; if (ready) { map.setPaintProperty("road", "line-color", this.value); } });
 
 	function preview() {
@@ -565,6 +579,24 @@
 	function size(isPhone) { phone = isPhone; $("#jeAsPhone").toggleClass("k-primary", phone); $("#jeAsComputer").toggleClass("k-primary", !phone); preview(); }
 	$("#jeAsPhone").on("click", function () { size(true); });
 	$("#jeAsComputer").on("click", function () { size(false); });
+
+	// The road details (2026-12-26, owner): a score for each part of the trip, all in one window. It opens after Save journey is pressed, when
+	// they were just turned on or a part has no score yet, and from the Options tab. Everything starts in the middle.
+	var justOn = false;
+	function scoresWindow(then) {
+		var parts = stops().slice(1), box = $('<div class="jeParts"></div>'), scores = parts.map(function (p) { return p.score || 5; });
+		parts.forEach(function (p, i) {
+			var list = $("<select></select>").attr("aria-label", "Interest from " + stops()[i].name + " to " + p.name), n;
+			for (n = 1; n <= 10; n++) { list.append($("<option></option>").val(n).text(n === 1 ? "1, nothing to see" : n === 10 ? "10, unforgettable" : n)); }
+			box.append($("<div></div>").text((stops()[i].name || "Stop " + (i + 1)) + " to " + (p.name || "Stop " + (i + 2))), $("<div></div>").append(list));
+			list.val(scores[i]).kendoDropDownList({ change: function () { scores[i] = +this.value(); } });
+		});
+		galaxiePlaces.sheet({
+			title: "Interest", width: 640, body: $("<div></div>").append($("<p></p>").text("How interesting is each part of the road? They all start at 5, so you only change the ones that stand out."), box),
+			changed: function () { return false; },
+			save: function () { parts.forEach(function (p, i) { if (p.score !== scores[i]) { p.score = scores[i]; changed = true; } }); justOn = false; then(); }
+		});
+	}
 
 	// The pictures of the journey for the post cards (3 to 2) and for shared links (1200 by 630), drawn by the player itself in a frame that
 	// nobody sees (2026-12-26, owner). Nothing in the way of saving: without them (no answer from a map server), the ones it had stay.
@@ -591,7 +623,11 @@
 	}
 
 	$("#jeSave").on("click", function () {
-		var save = $(this);
+		if (stops().length > 1 && trip.showScore && (justOn || stops().slice(1).some(function (p) { return !p.score; }))) { scoresWindow(saveAll); return; }
+		saveAll();
+	});
+	function saveAll() {
+		var save = $("#jeSave");
 		if (stops().length < 2) { warn("Add the stops first", "A journey needs a start and at least one more stop."); return; }
 		save.prop("disabled", true); status("Making the picture for your post cards…");
 		pictures().then(function (made) { status("Saving…"); return post("saveJourney", made); }).then(function (r) {
@@ -606,7 +642,7 @@
 			}
 			close();
 		}, function (xhr) { save.prop("disabled", false); status(""); if (xhr.status !== 403) { warn("The journey wasn't saved", "The blog didn't answer. Please try again."); } });
-	});
+	}
 
 	var close = galaxiePlaces.window(root, {
 		title: "Journey", lost: "The changes to this journey are lost.",

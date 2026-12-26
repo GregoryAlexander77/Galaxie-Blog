@@ -2004,6 +2004,25 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
 	}
 
+	remote any function saveMapCountries(
+		string csrfToken="",
+		string countries="" hint="Two-letter codes with commas between them, all for every country, or nothing for no default"
+	) output="false" returnformat="json" hint="The countries the map windows search in to start with (2026-12-26, owner: Make this my default). For the whole blog." {
+		var response = { "success": false, "message": "" };
+		if (not verifyCsrfToken(arguments.csrfToken)) {
+			response.message = "This window has been open too long. Please close it and open it again.";
+			return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+		}
+		secureFunction('AssetEditor,EditPost,ReleasePost');
+		if (not len(arguments.countries) or reFind("^(all|[A-Z]{2}(,[A-Z]{2}){0,59})$", arguments.countries)) {
+			application.blog.getScenes().setSetting("mapSearchCountries", arguments.countries);
+			response.success = true;
+		} else {
+			response.message = "These countries can't be saved.";
+		}
+		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+	}
+
 	remote any function journeyConnector(
 		required string csrfToken="",
 		string postId="" hint="Mutually exclusive with pageCollectionId",

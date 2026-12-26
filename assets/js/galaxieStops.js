@@ -2,7 +2,7 @@
 	What a stop on a map is, and its place card (2026-12-26, owner): the journey player, the route maps readers see and the windows that make
 	them all show it the same way. Looks: assets/css/galaxieStops.css. What is kept: models/services/Journeys.cfc cleanDetails.
 
-		stop.kind      "stop", "poi" (a point of interest) or "services"
+		stop.kind      "stop", "photoStop" (worth stopping for a picture), "poi" (a point of interest) or "services"
 		stop.services  for "services": lodging, gas, food, any of them
 		stop.card      { text, picture, credit, pictureLink, source }: the words, the picture, who made it, where it and the words are from
 
@@ -14,6 +14,7 @@
 
 	var ICONS = {
 		poi: ["0 0 576 512", "M316.9 18C311.6 7 300.4 0 288.1 0s-23.4 7-28.8 18L195 150.3 51.4 171.5c-12 1.8-22 10.2-25.7 21.7s-.7 24.2 7.9 32.7L137.8 329 113.2 474.7c-2 12 3 24.2 12.9 31.3s23 8 33.8 2.3l128.3-68.5 128.3 68.5c10.8 5.7 23.9 4.9 33.8-2.3s14.9-19.3 12.9-31.3L438.5 329 542.7 225.9c8.6-8.5 11.7-21.2 7.9-32.7s-13.7-19.9-25.7-21.7L381.2 150.3 316.9 18z"],
+		photoStop: ["0 0 512 512", "M149.1 64.8L138.7 96 64 96C28.7 96 0 124.7 0 160L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-256c0-35.3-28.7-64-64-64l-74.7 0L362.9 64.8C356.4 45.2 338.1 32 317.4 32L194.6 32c-20.7 0-39 13.2-45.5 32.8zM256 192a96 96 0 1 1 0 192 96 96 0 1 1 0-192z"],
 		lodging: ["0 0 640 512", "M32 32c17.7 0 32 14.3 32 32l0 256 224 0 0-160c0-17.7 14.3-32 32-32l224 0c53 0 96 43 96 96l0 224c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-32-224 0-32 0L64 416l0 32c0 17.7-14.3 32-32 32s-32-14.3-32-32L0 64C0 46.3 14.3 32 32 32zm144 96a80 80 0 1 1 0 160 80 80 0 1 1 0-160z"],
 		gas: ["0 0 512 512", "M32 64C32 28.7 60.7 0 96 0L256 0c35.3 0 64 28.7 64 64l0 192 8 0c48.6 0 88 39.4 88 88l0 32c0 13.3 10.7 24 24 24s24-10.7 24-24l0-154c-27.6-7.1-48-32.2-48-62l0-64L384 64c-8.8-8.8-8.8-23.2 0-32s23.2-8.8 32 0l77.3 77.3c12 12 18.7 28.3 18.7 45.3l0 13.5 0 24 0 32 0 152c0 39.8-32.2 72-72 72s-72-32.2-72-72l0-32c0-22.1-17.9-40-40-40l-8 0 0 144c17.7 0 32 14.3 32 32s-14.3 32-32 32L32 512c-17.7 0-32-14.3-32-32s14.3-32 32-32L32 64zM96 80l0 96c0 8.8 7.2 16 16 16l128 0c8.8 0 16-7.2 16-16l0-96c0-8.8-7.2-16-16-16L112 64c-8.8 0-16 7.2-16 16z"],
 		food: ["0 0 448 512", "M416 0C400 0 288 32 288 176l0 112c0 35.3 28.7 64 64 64l32 0 0 128c0 17.7 14.3 32 32 32s32-14.3 32-32l0-128 0-112 0-208c0-17.7-14.3-32-32-32zM64 16C64 7.8 57.9 1 49.7 .1S34.2 4.6 32.4 12.5L2.1 148.8C.7 155.1 0 161.5 0 167.9c0 45.9 35.1 83.6 80 87.7L80 480c0 17.7 14.3 32 32 32s32-14.3 32-32l0-224.4c44.9-4.1 80-41.8 80-87.7c0-6.4-.7-12.8-2.1-19.1L191.6 12.5c-1.8-8-9.3-13.3-17.4-12.4S160 7.8 160 16l0 134.2c0 5.4-4.4 9.8-9.8 9.8c-5.1 0-9.3-3.9-9.8-9L127.9 14.6C127.2 6.3 120.3 0 112 0s-15.2 6.3-15.9 14.6L83.7 151c-.5 5.1-4.7 9-9.8 9c-5.4 0-9.8-4.4-9.8-9.8L64 16zm48.3 152l-.3 0-.3 0 .3-.7 .3 .7z"],
@@ -23,7 +24,7 @@
 	function svg(name) { return '<svg viewBox="' + ICONS[name][0] + '" aria-hidden="true"><path d="' + ICONS[name][1] + '"/></svg>'; }
 	function services(stop) { return stop.kind === "services" ? ["lodging", "gas", "food"].filter(function (s) { return (stop.services || []).indexOf(s) > -1; }) : []; }
 	// The icons for a stop: none for just a stop.
-	function icons(stop) { return stop.kind === "poi" ? ["poi"] : services(stop); }
+	function icons(stop) { return stop.kind === "poi" || stop.kind === "photoStop" ? [stop.kind] : services(stop); }
 	function hasCard(stop) { return !!(stop.card && (stop.card.text || stop.card.picture)); }
 
 	function element(tag, name, text) { var e = document.createElement(tag); if (name) { e.className = name; } if (text) { e.textContent = text; } return e; }

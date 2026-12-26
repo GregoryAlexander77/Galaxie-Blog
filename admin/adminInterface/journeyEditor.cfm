@@ -44,19 +44,14 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 
 <style>
 	#jeTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-	.jePictures { margin: 8px 0 0 30px; display: grid; gap: 6px; }
-	.jePicture { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-	.jePicture img { width: 76px; height: 52px; object-fit: cover; border-radius: 4px; }
+	.jePictures { display: grid; gap: 10px; margin-bottom: 10px; }
+	.jePicture { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+	.jePicture img { width: 132px; height: 88px; object-fit: cover; border-radius: 4px; }
 	.jePicture .k-textbox { width: 100%; margin-bottom: 3px; }
 	.jeSign { padding: 3px 8px; border-radius: 5px; border: 2px solid #fff; background: #1c6b43; color: #fff; font: 700 12px/16px sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
 	.jeSign svg { width: 12px; height: 12px; margin-left: 6px; vertical-align: -1px; fill: currentColor; }
 	.jeFrom { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 4px solid #1c6b43; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
 	#jeConnectors:empty, #jeDetours:empty, #jeAlternates:empty { display: none; }
-	/* The lists share the height: Save journey stays in sight. */
-	#jeStops:has(~ ol > li) { max-height: 240px; }
-	#jeStops ~ ol { max-height: 150px; }
-	#jeStops:has(~ ol > li ~ li), #jeStops:has(~ ol:not(:empty) ~ ol:not(:empty)) { max-height: 190px; }
-	#jeStops ~ ol:not(:empty) ~ ol, #jeStops ~ ol:has(~ ol:not(:empty)) { max-height: 105px; }
 	#jeAlternates .gpRow { margin-left: 0; }
 	#jeAlternates .gpRow .k-textbox { flex: 1; min-width: 160px; }
 	.jeWay { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 4px solid #7a2f8f; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
@@ -69,6 +64,8 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	#jeConnectors .fa-diamond-turn-right { flex: none; width: 24px; text-align: center; }
 	.jeFrame { width: 854px; max-width: 100%; height: 564px; border: 0; display: block; margin: 0 auto; border-radius: 4px; }
 	.jeFrame.phone { width: 340px; height: 350px; }
+	.jeParts { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 8px 14px; align-items: center; }
+	.jeParts .k-dropdown { width: 100%; }
 	.jeThumb { width: 120px; height: 74px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 8px; }
 </style>
 
@@ -84,11 +81,19 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 			<div>
 				<cfset placeSearch = { "id": "je", "label": "Add a place" }>
 				<cfinclude template="placeSearch.cfm">
-				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it. Click the road itself to add an alternate route, another road readers can take, or a connector, a short dotted line that points the way to another place. Tick Optional detour on a stop to take it off the road: readers can add it to the trip, or drive past.</div>
-				<ol class="gpStops" id="jeStops"></ol>
-				<ol class="gpStops" id="jeDetours" aria-label="Optional detours"></ol>
-				<ol class="gpStops" id="jeAlternates" aria-label="Alternate routes"></ol>
-				<ol class="gpStops" id="jeConnectors" aria-label="Connectors"></ol>
+				<div class="k-form-hint">Add the places in the order you drove them, or click the map.&nbsp; <a href="##" id="jeMore" role="button" aria-expanded="false" aria-controls="jeHelp">What else can I do here?</a></div>
+				<ul class="k-form-hint" id="jeHelp" style="display: none;">
+					<li>Drag a stop by its handle to change the order, or drag its pin on the map to move it.</li>
+					<li>Click the map to add a stop, or to make the road go a certain way.</li>
+					<li>Click the road to add an <b>alternate route</b>, another road readers can take, or a <b>connector</b>, a short dotted line that points the way to another place.</li>
+					<li>Tick <b>Optional detour</b> to take a stop off the road: readers can add it to the trip, or drive past.</li>
+				</ul>
+				<div class="gpScroll">
+					<ol class="gpStops" id="jeStops"></ol>
+					<ol class="gpStops" id="jeDetours" aria-label="Optional detours"></ol>
+					<ol class="gpStops" id="jeAlternates" aria-label="Alternate routes"></ol>
+					<ol class="gpStops" id="jeConnectors" aria-label="Connectors"></ol>
+				</div>
 			</div>
 			<div><div class="gpMap" id="jeMap"></div></div>
 		</div>
@@ -118,8 +123,8 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 				[ "The end" ],
 				[ "Last stop:", '<select id="jeEnd"><option value="circle">A circle</option><option value="flag">A flag</option><option value="star">A star</option><option value="camera">A camera</option><option value="heart">A heart</option><option value="picture">A small round picture</option></select>', "The mark on the map where the trip ends. The map moves in on it when the drive is over." ],
 				[ "Round picture:", '<span id="jeEndPick"></span>', "Without one, the last stop's first picture is used." ],
-				[ "Scenic scores" ],
-				[ "Show scores:", '<input type="checkbox" id="jeShowScore" class="k-checkbox"> <label for="jeShowScore" class="k-checkbox-label">Color the road by how scenic each stretch is, and show its score</label>', "Give each stop a score from 1 to 10 for the road that leads to it, under Route and pictures." ]
+				[ "Road details" ],
+				[ "Interest:", '<input type="checkbox" id="jeShowScore" class="k-checkbox"> <label for="jeShowScore" class="k-checkbox-label">Score the road from 1 to 10, and color it by its score</label> <a href="##" id="jeEditScores" role="button" style="margin-left: 10px;">Edit the scores</a>', "A window with every part of the trip opens after you press Save journey." ]
 			]>
 			<cfloop array="#journeyRowsOut#" index="journeyLine">
 				<cfif arrayLen(journeyLine) eq 1>

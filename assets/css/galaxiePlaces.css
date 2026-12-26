@@ -1,28 +1,43 @@
 /* The Map, Map Routes and Journey windows (2026-12-25): the search, the list of stops and the map beside them look the same in all three.
    Loaded by admin/adminInterface/placeSearch.cfm, used by assets/js/galaxiePlaces.js. */
-.gpTwo { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
-.gpWindow { padding: 4px 8px; }
+/* The window is most of the screen (2026-12-26, owner). The map gets what the list doesn't need, and only the list scrolls. */
+.gpWindow { padding: 4px 8px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+.gpTwo, .jeView { flex: 1; min-height: 0; }
+#jeView-route .gpTwo { height: 100%; }
+#jeView-options, #jeView-preview { overflow-y: auto; }
+.gpTwo { display: grid; grid-template-columns: minmax(320px, min(47%, 740px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; }
+.gpTwo > div { min-height: 0; display: flex; flex-direction: column; }
+.gpScroll { flex: 1; min-height: 120px; overflow-y: auto; margin-top: 10px; }
+.gpSearch { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 12px; }
 .gpWindow .k-button .fontAwesomeIcon { margin-right: 6px; }
-.gpMap { position: relative; height: 520px; border-radius: 6px; overflow: hidden; }
+.gpMap { position: relative; flex: 1; min-height: 240px; border-radius: 6px; overflow: hidden; }
 .gpField { margin-bottom: 8px; }
 .gpField > label { display: block; margin-bottom: 3px; }
 .gpField .k-autocomplete, .gpField .k-multiselect, .gpField .k-dropdown { width: 100%; box-sizing: border-box; }
+.gpDefault { margin-top: 5px; font-size: .9em; }
 .gpAddress { font-size: .85em; opacity: .75; }
 .gpName, .gpAddress { white-space: normal; line-height: 1.35; }
 
-.gpStops { list-style: none; margin: 10px 0 0; padding: 0; max-height: 400px; overflow-y: auto; }
+.gpStops { list-style: none; margin: 0; padding: 0; }
 .gpStop { border: 1px solid rgba(128,128,128,.4); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
 .gpHead { display: flex; align-items: center; gap: 6px; }
 .gpHead .k-textbox, .gpWords { flex: 1; min-width: 0; }
 .gpHead .k-button { flex: none; }
 .gpWindow .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
 .gpSmall { white-space: nowrap; }
-.gpRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gpRow { margin: 8px 0 0 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gpRow .k-dropdown { width: 190px; }
 .gpOffer { white-space: nowrap; }
-.gpCard { margin: 8px 0 0 30px; padding: 8px; border-radius: 6px; background: rgba(128,128,128,.12); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.gpCard > img { width: 100%; max-height: 150px; object-fit: cover; border-radius: 4px; display: block; }
+.gpCard > img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 4px; display: block; margin-bottom: 8px; }
 .gpCard .k-textbox { width: 100%; box-sizing: border-box; margin-bottom: 5px; }
 .gpCard textarea.k-textbox { height: auto; resize: vertical; line-height: 1.4; padding: 6px 8px; }
+.gpHas { font-weight: 700; }
+.gpSheet .k-form-hint { min-height: 20px; margin-top: 8px; }
+.gpSheet .k-button .fontAwesomeIcon { margin-right: 6px; }
+.gpSheet .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
+#jeHelp { margin: 6px 0 0; padding-left: 18px; }
+#jeHelp li { margin-bottom: 3px; }
+.jeExtra { order: 9; }
 .gpCardFoot { display: flex; flex-wrap: wrap; gap: 6px; }
 .gpGrip { flex: none; padding: 6px; margin: -6px -2px -6px -6px; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
 .gpGrip:hover { opacity: 1; }
@@ -42,6 +57,12 @@
 .popup-content-container .gpAsk { padding: 10px; }
 
 @media (max-width: 900px) {
-	.gpTwo { grid-template-columns: 1fr; }
+	/* A phone: one under the other, and the whole window scrolls. */
+	.gpWindow { height: auto; display: block; }
+	#jeView-route .gpTwo { height: auto; }
+	.gpTwo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+	.gpTwo > div { display: block; }
+	.gpScroll { overflow: visible; }
 	.gpMap { height: 360px; }
+	.gpSearch { grid-template-columns: minmax(0, 1fr); }
 }

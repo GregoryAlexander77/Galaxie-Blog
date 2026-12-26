@@ -7,14 +7,28 @@ galaxiePlaces.search({ id: ..., take: ... }), assets/js/galaxiePlaces.js. --->
 <script src="#placeFile('js/galaxieStops.js')#"></script>
 <script src="#placeFile('js/galaxiePlaces.js')#"></script>
 <!--- A place card's picture is uploaded like a post's, and its words are suggested in the blog's language. --->
-<script>galaxiePlaces.settings({ upload: "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=#encodeForURL(csrfToken)#", wikipedia: "#reFind('^[a-z]{2,3}$', listFirst(application.blog.getMainLanguage(), '-_')) ? listFirst(application.blog.getMainLanguage(), '-_') : 'en'#" });</script>
+<script>galaxiePlaces.settings({ countries: "#application.baseUrl#/api/Media.cfc?method=saveMapCountries&csrfToken=#encodeForURL(csrfToken)#", upload: "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=#encodeForURL(csrfToken)#", wikipedia: "#reFind('^[a-z]{2,3}$', listFirst(application.blog.getMainLanguage(), '-_')) ? listFirst(application.blog.getMainLanguage(), '-_') : 'en'#" });</script>
+<cfscript>
+	// "Search in" starts with (2026-12-26, owner): the blog's own default, or the last countries picked in this browser, or the country of
+	// this visitor's address (the visitor locations plugin, a file on the server), or the United States.
+	placeDefault = application.blog.getScenes().getSetting("mapSearchCountries");
+	placeHere = "";
+	if (not len(placeDefault)) {
+		try {
+			placeHere = uCase(application.blog.plugins.geo(cgi.remote_addr).countryCode ?: "");
+		} catch (any cfcatch) {
+			// No location plugin, or it can't tell.
+		}
+	}
+</cfscript>
+<div class="gpSearch">
 <div class="gpField">
 	<label for="#placeSearch.id#Search">#placeSearch.label ?: "Find a place"#</label>
 	<input type="text" id="#placeSearch.id#Search" autocomplete="off" placeholder="#encodeForHTMLAttribute(placeSearch.placeholder ?: "Start typing, for example Bryce Canyon")#" value="#encodeForHTMLAttribute(placeSearch.value ?: "")#" data-search="#len(application.azureMapsApiKey ?: "") gt 0 ? 1 : 0#">
 </div>
 <div class="gpField">
 	<label for="#placeSearch.id#Countries">Search in</label>
-	<select id="#placeSearch.id#Countries" multiple="multiple">
+	<select id="#placeSearch.id#Countries" multiple="multiple" data-default="#encodeForHTMLAttribute(placeDefault)#" data-here="#encodeForHTMLAttribute(reFind("^[A-Z]{2}$", placeHere) ? placeHere : "US")#">
 </cfoutput>
 			<option value="AF">Afghanistan</option>
 			<option value="AX">&#197;land Islands</option>
@@ -266,4 +280,8 @@ galaxiePlaces.search({ id: ..., take: ... }), assets/js/galaxiePlaces.js. --->
 			<option value="ZM">Zambia</option>
 			<option value="ZW">Zimbabwe</option>
 	</select>
+<cfoutput>
+	<div class="gpDefault"><input type="checkbox" class="k-checkbox" id="#placeSearch.id#Default"><label class="k-checkbox-label" for="#placeSearch.id#Default">Make this my default</label></div>
+</cfoutput>
+</div>
 </div>

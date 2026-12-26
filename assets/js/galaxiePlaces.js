@@ -19,7 +19,7 @@
 	// The admin loads the windows more than once.
 	if (window.galaxiePlaces) { return; }
 
-	var COUNTRIES = "galaxiePlaceCountries";
+	var COUNTRIES = "galaxiePlaceCountriesPicked";
 
 	// ---------- finding a place ----------
 
@@ -74,14 +74,35 @@
 		});
 	}
 
-	// The countries last chosen are kept for the next window.
-	function countries(select) {
-		var kept = [];
-		try { kept = JSON.parse(localStorage.getItem(COUNTRIES)) || []; } catch (e) {}
-		return select.kendoMultiSelect({
-			filter: "contains", placeholder: "All countries", downArrow: true, value: kept,
-			change: function () { try { localStorage.setItem(COUNTRIES, JSON.stringify(this.value())); } catch (e) {} }
+	// The countries to search in (2026-12-26, owner). They start with the blog's default. Without one: the last ones picked in this browser,
+	// or the country this browser is in (placeSearch.cfm). With a default, another pick is for this window only.
+	function countries(select, check, say) {
+		var ALL = "all", own = select.attr("data-default") || "", kept = null, list;
+		function key(values) { return values.length ? values.slice().sort().join(",") : ALL; }
+		function values(text) { return text === ALL ? [] : text.split(",").filter(Boolean); }
+		try { kept = localStorage.getItem(COUNTRIES); } catch (e) {}
+		function show() { check.prop("checked", !!own && key(list.value()) === own); }
+		list = select.kendoMultiSelect({
+			filter: "contains", placeholder: "All countries", downArrow: true, value: values(own || kept || select.attr("data-here") || "US"),
+			change: function () {
+				if (!own) { try { localStorage.setItem(COUNTRIES, key(this.value())); } catch (e) {} }
+				show();
+			}
 		}).data("kendoMultiSelect");
+		if (own) { own = key(values(own)); }
+		show();
+		check.on("change", function () {
+			var wanted = this.checked ? key(list.value()) : "";
+			$.ajax({ type: "post", url: set.countries, dataType: "json", data: { countries: wanted } }).then(function (r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				if (!r || !r.success) { say((r && r.message) || "The default wasn't saved. Please try again."); show(); return; }
+				own = wanted;
+				// Without a default, it goes on with this one.
+				if (!own) { try { localStorage.setItem(COUNTRIES, key(list.value())); } catch (e) {} }
+				say(own ? "Saved. Maps on this blog now start with this." : "The default is off.");
+			}, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } say("The default wasn't saved. Please try again."); show(); });
+		});
+		return list;
 	}
 
 	// Esc with the list open closes the list. Without this it closed the whole window with it.
@@ -93,7 +114,7 @@
 
 	function search(o) {
 		// A second box in the same window (input) uses the first one's countries.
-		var first = $("#" + o.id + "Search"), input = o.input || first, hasSearch = first.data("search") === 1, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries")), say = o.say || $.noop, failed = false;
+		var first = $("#" + o.id + "Search"), input = o.input || first, hasSearch = first.data("search") === 1, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries"), $("#" + o.id + "Default"), o.say || $.noop), say = o.say || $.noop, failed = false;
 		var box = input.kendoAutoComplete({
 			minLength: 3, delay: 300, height: 340, dataTextField: "name", highlightFirst: true,
 			template: function (p) {
@@ -141,7 +162,7 @@
 		if (text) { b.append(document.createTextNode(text)); }
 		return title ? b.attr({ title: title, "aria-label": title }) : b;
 	}
-	var set = { upload: "", wikipedia: "en" };
+	var set = { upload: "", countries: "", wikipedia: "en" };
 	function settings(values) { $.extend(set, values); }
 
 	// Sends one picture to the blog, made smaller first (galaxiePictures.js), and gives back its address there.
@@ -201,15 +222,35 @@
 		});
 	}
 
-	// What a stop is, and its card, under its name in both windows.
-	var KINDS = [["stop", "Just a stop"], ["poi", "Point of interest"], ["services", "Services"]], OFFERS = [["lodging", "Lodging"], ["gas", "Gas"], ["food", "Food"]];
-	var opened = [], number = 0;
+	// A small window over the map window (2026-12-26, owner: "these two buttons should open a new kendo window. once the user saves ... it
+	// should automatically close"). What is in it is a draft until Save: o.save() keeps it, and Cancel, Esc or the X leave everything as it
+	// was. o: { title, body, save, changed }. Gives back { busy(yes), center() }: busy while a picture is on its way.
+	function sheet(o) {
+		var root = $('<div class="gpSheet"></div>'), save = button("Save", "", "", function () { o.save(); shut(); }).addClass("k-primary"), w;
+		function shut() { w.destroy(); if (o.closed) { o.closed(); } }
+		root.append(o.body, $('<div class="gpFoot"></div>').append(save, button("Cancel", "", "", function () { w.close(); })));
+		w = root.appendTo(document.body).kendoWindow({
+			title: o.title, modal: true, width: Math.min(o.width || 620, $(window).width() - 20), maxHeight: Math.floor($(window).height() * 0.92) - 45, resizable: false, actions: ["Close"], animation: false,
+			close: function (e) {
+				e.preventDefault();
+				if (o.changed()) { galaxieConfirm("Close without saving?", "The changes in this window are lost.", shut); } else { shut(); }
+			}
+		}).data("kendoWindow");
+		w.center();
+		return { busy: function (yes) { save.prop("disabled", yes); }, center: function () { w.center(); } };
+	}
+
+	// What a stop is, under its name in both windows.
+	var KINDS = [["stop", "Just a stop"], ["photoStop", "Photo stop"], ["poi", "Point of interest"], ["services", "Services"]], OFFERS = [["lodging", "Lodging"], ["gas", "Gas"], ["food", "Food"]];
+	var number = 0;
 	function details(li, p, o, again) {
-		var row = $('<div class="gpRow"></div>').appendTo(li), list = $("<select></select>").attr("aria-label", "What this stop is").appendTo(row), isOpen = opened.indexOf(p) > -1;
+		var row = $('<div class="gpRow"></div>').appendTo(li), list = $("<select></select>").attr("aria-label", "What this stop is").appendTo(row);
 		KINDS.forEach(function (k) { list.append($("<option></option>").val(k[0]).text(k[1])); });
 		list.val(p.kind || "stop").kendoDropDownList({ autoWidth: true, change: function () {
 			p.kind = this.value(); p.services = p.services || [];
 			o.changed(p); again(".gpRow .k-dropdown");
+			// A photo stop is there for its photo: straight to it.
+			if (p.kind === "photoStop") { if (o.pictures) { if (!p.pictures.length) { o.pictures(p); } } else if (!(p.card && p.card.picture)) { cardWindow(p, o, again); } }
 		} });
 		if (p.kind === "services") {
 			OFFERS.forEach(function (s) {
@@ -220,15 +261,11 @@
 				row.append($('<span class="gpOffer"></span>').append(box, $('<label class="k-checkbox-label"></label>').attr("for", id).text(s[1])));
 			});
 		}
-		row.append(button(galaxieStops.hasCard(p) ? "Place card" : "Add a place card", "address-card", "", function () {
-			var fresh = !isOpen && !galaxieStops.hasCard(p);
-			opened = opened.filter(function (x) { return x !== p; });
-			if (!isOpen) { opened.push(p); }
-			again(".gpCard textarea, .gpRow .k-button");
-			if (fresh && $.trim(p.name)) { $(".gpCard").filter(function () { return $(this).data("point") === p; }).find(".gpSuggest").trigger("click"); }
-		}).attr("aria-expanded", isOpen ? "true" : "false"));
-		if (isOpen) { li.append(cardBox(p, o, again)); }
 		return row;
+	}
+	function cardButton(p, o, again) {
+		var has = galaxieStops.hasCard(p);
+		return button(has ? "Place card" : "Add a place card", "address-card", "", function () { cardWindow(p, o, again); }).addClass("gpCardButton").toggleClass("gpHas", has);
 	}
 	var FROM = "The words are from Wikipedia. Its name and license are shown under them.";
 	// Whether four words in a row of one text are in the other.
@@ -237,41 +274,52 @@
 		for (i = 0; i + 4 <= words.length; i++) { if (all.indexOf(" " + words.slice(i, i + 4).join(" ") + " ") > -1) { return true; } }
 		return false;
 	}
-	function cardBox(p, o, again) {
-		var c = p.card = $.extend({ text: "", picture: "", credit: "", pictureLink: "", source: "" }, p.card), box = $('<div class="gpCard"></div>').data("point", p), words = $("<div></div>"), say = $('<div class="k-form-hint" role="status"></div>'), given = c.text, from = c.text ? c.source : "";
-		var file = $('<input type="file" accept="image/*" style="display: none;" aria-hidden="true" tabindex="-1">').on("change", function () {
+	function cardWindow(p, o, again) {
+		var c = $.extend({ text: "", picture: "", credit: "", pictureLink: "", source: "" }, p.card), was = JSON.stringify(c), given = c.text, from = c.text ? c.source : "", box = $('<div class="gpCard"></div>'), over;
+		var say = $('<div class="k-form-hint" role="status"></div>'), file = $('<input type="file" accept="image/*" style="display: none;" aria-hidden="true" tabindex="-1">').on("change", function () {
 			if (!this.files[0]) { return; }
-			say.text("Uploading the picture\u2026");
-			upload(this.files[0]).then(function (address) { c.picture = address; c.credit = ""; c.pictureLink = ""; o.changed(p); again(".gpCard .k-button"); }, function () { say.text("The picture could not be uploaded."); });
+			say.text("Uploading the picture\u2026"); over.busy(true);
+			upload(this.files[0]).then(function (address) { c.picture = address; c.credit = ""; c.pictureLink = ""; say.text(""); draw(); }, function () { say.text("The picture could not be uploaded. Please try again."); }).then(function () { over.busy(false); });
 		});
-		var by = $('<input type="text" class="k-textbox" maxlength="160" placeholder="Photo by (optional)" aria-label="Photo by">').val(c.credit).on("input", function () { c.credit = this.value; o.changed(p); });
-		words.append($('<textarea class="k-textbox" rows="4" maxlength="600" placeholder="A few words about this place" aria-label="A few words about this place"></textarea>').val(c.text).on("input", function () {
-			c.text = this.value;
-			// Words of your own aren't Wikipedia's: its name stays only while some of its words do.
-			c.source = from && shares(c.text, given) ? from : "";
-			say.text(c.source ? FROM : "");
-			o.changed(p);
-		}));
-		if (c.picture) { words.append(by); }
-		words.append($('<div class="gpCardFoot"></div>').append(
-			button("Suggest", "wand-magic-sparkles", "Suggest a card from Wikipedia", function () {
-				var self = $(this), go;
-				if (!$.trim(p.name)) { say.text("Give the stop a name first."); return; }
-				go = function () {
-					self.prop("disabled", true); say.text("Looking for " + p.name + "\u2026");
-					suggest(p).then(function (found) {
-						if (!found) { self.prop("disabled", false); say.text("Nothing found for this name. You can write your own."); return; }
-						p.card = { text: found.text, picture: found.picture || c.picture, credit: found.picture ? found.credit : c.credit, pictureLink: found.picture ? found.pictureLink : c.pictureLink, source: found.source };
-						o.changed(p); again(".gpCard textarea");
-					}).catch(function (error) { console.log("The card: " + error); self.prop("disabled", false); say.text("Wikipedia didn't answer. Please try again, or write your own."); });
-				};
-				if (c.text || c.picture) { galaxieConfirm("Suggest another card?", "It takes the place of these words, and of the picture if it finds one.", go); } else { go(); }
-			}).addClass("gpSuggest"),
-			button(c.picture ? "Change picture" : "Add a picture", "camera-retro", "", function () { file.trigger("click"); }),
-			c.picture ? button("", "trash-can", "Remove the picture", function () { c.picture = c.credit = c.pictureLink = ""; o.changed(p); again(".gpCard .k-button"); }) : null
-		), say, file);
+		function draw() {
+			box.empty().append(c.picture ? $('<img alt="">').attr("src", c.picture).on("load", function () { over.center(); }) : null);
+			box.append($('<textarea class="k-textbox" rows="6" maxlength="600" placeholder="A few words about this place" aria-label="A few words about this place"></textarea>').val(c.text).on("input", function () {
+				c.text = this.value;
+				// Words of your own aren't Wikipedia's: its name stays only while some of its words do.
+				c.source = from && shares(c.text, given) ? from : "";
+				say.text(c.source ? FROM : "");
+			}));
+			if (c.picture) { box.append($('<input type="text" class="k-textbox" maxlength="160" placeholder="Photo by (optional)" aria-label="Photo by">').val(c.credit).on("input", function () { c.credit = this.value; })); }
+			box.append($('<div class="gpCardFoot"></div>').append(
+				button("Suggest", "wand-magic-sparkles", "Suggest a card from Wikipedia", ask).addClass("gpSuggest"),
+				button(c.picture ? "Change picture" : "Add a picture", "camera-retro", "", function () { file.val("").trigger("click"); }),
+				c.picture ? button("Remove the picture", "trash-can", "", function () { c.picture = c.credit = c.pictureLink = ""; draw(); }) : null
+			));
+		}
+		function ask() {
+			var go = function () {
+				var self = box.find(".gpSuggest").prop("disabled", true);
+				say.text("Looking for " + p.name + "\u2026");
+				suggest(p).then(function (found) {
+					if (!found) { self.prop("disabled", false); say.text("Nothing found for this name. You can write your own."); return; }
+					c = { text: found.text, picture: found.picture || c.picture, credit: found.picture ? found.credit : c.credit, pictureLink: found.picture ? found.pictureLink : c.pictureLink, source: found.source };
+					given = c.text; from = c.source;
+					draw(); say.text(FROM); over.center();
+				}).catch(function (error) { console.log("The card: " + error); self.prop("disabled", false); say.text("Wikipedia didn't answer. Please try again, or write your own."); });
+			};
+			if (!$.trim(p.name)) { say.text("Give the stop a name first."); return; }
+			if (c.text || c.picture) { galaxieConfirm("Suggest another card?", "It takes the place of these words, and of the picture if it finds one.", go); } else { go(); }
+		}
+		draw();
 		if (from) { say.text(FROM); }
-		return box.append(c.picture ? $('<img alt="">').attr("src", c.picture) : null, words);
+		over = sheet({
+			title: "Place card" + (p.name ? ": " + $("<i>").text(p.name).html() : ""), body: $("<div></div>").append(box, say, file),
+			changed: function () { return JSON.stringify(c) !== was; },
+			save: function () { p.card = c; o.changed(p); },
+			closed: function () { again(".gpCardButton"); }
+		});
+		// A new card starts with what Wikipedia says; a photo stop's is for its photo.
+		if (!c.text && !c.picture && $.trim(p.name) && p.kind !== "photoStop") { ask(); } else { box.find("textarea").trigger("focus"); }
 	}
 
 	function stops(list, o) {
@@ -314,8 +362,11 @@
 				list.append(li);
 				if (p.via) { return; }
 				// Drawn again when what it shows changes; the keyboard stays where it was.
-				var row = details(li, p, o, function (focus) { var top = list.scrollTop(); (o.draw || draw)(); list.scrollTop(top); list.children().eq(points.indexOf(p)).find(focus).filter(":visible").first().trigger("focus"); });
+				var row = details(li, p, o, again);
+				function again(focus) { var box = list.closest(".gpScroll"), top = box.scrollTop(); (o.draw || draw)(); box.scrollTop(top); list.children().eq(points.indexOf(p)).find(focus).filter(":visible").first().trigger("focus"); }
 				if (o.more) { o.more(li, p, number, row); }
+				row.append(cardButton(p, o, again));
+				if (o.pictures) { row.append(button(p.pictures.length ? "Pictures (" + p.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { o.pictures(p); }).addClass("gpPicturesButton").toggleClass("gpHas", p.pictures.length > 0)); }
 			});
 		}
 		if ($.fn.kendoSortable && !o.side) {
@@ -360,13 +411,13 @@
 	// Miles where people use them.
 	function units() { return /^(US|GB|LR|MM)$/.test((navigator.language || "").split("-")[1] || "US") ? "mi" : "km"; }
 
-	// All three windows have the same size and place. It's set here too, because an admin page still open from before an update opens them its
+	// All three windows have the same size and place: most of the screen, with the room for the map (2026-12-26, owner). It's set here too, because an admin page still open from before an update opens them its
 	// own way: without a title and at the bottom right (2026-12-25, owner: "the window is not centered when opening").
 	function openWindow(root, o) {
 		var box = root.closest(".k-window-content"), w = box.data("kendoWindow"), room = Math.floor($(window).height() * 0.92) - 45, phone = $(window).width() < 700;
 		function shut() { try { o.close(); } catch (e) { console.log("Closing the map: " + e); } if (box.data("kendoWindow")) { box.data("kendoWindow").destroy(); } else { box.remove(); } }
 		if (!w) { return shut; }
-		w.setOptions({ title: o.title, width: $(window).width() < 1220 ? "98%" : 1180, height: phone ? room : Math.min(860, room) });
+		w.setOptions({ title: o.title, width: phone ? "98%" : Math.min(2300, Math.floor($(window).width() * 0.96)), height: room });
 		w.center();
 		// Closing with changes asks first.
 		w.unbind("close");
@@ -446,5 +497,5 @@
 		map.setCamera({ bounds: atlas.data.BoundingBox.fromPositions(places.map(function (p) { return [Number(p.lon), Number(p.lat)]; })), padding: 50, maxZoom: 11, type: "ease", duration: 600 });
 	}
 
-	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, bestPlace: bestPlace, units: units, window: openWindow, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
+	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, bestPlace: bestPlace, units: units, window: openWindow, sheet: sheet, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
 })();
