@@ -356,7 +356,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"lineColor": reFind("^##[0-9a-fA-F]{6}$", from.lineColor ?: "") ? lCase(from.lineColor) : "##ff7a1a",
 			"points": points,
 			"connectors": cleanConnectors(from.connectors ?: ""),
-			"detours": cleanDetours(from.detours ?: "")
+			"detours": cleanDetours(from.detours ?: ""),
+			"alternates": cleanAlternates(from.alternates ?: "")
 		};
 		return out;
 	}
@@ -465,6 +466,42 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		}
 		structAppend(point, cleanDetails(arguments.given));
 		return point;
+	}
+
+	private array function cleanAlternates(required any given) output="false" hint="Alternate routes (2026-12-26, owner): another road between two places on the trip, which a reader can take instead. { name, text, fromLat, fromLon, toLat, toLon, through: [{ lat, lon }], line (the road, as findRoad gives one), miles, minutes, mainMiles, mainMinutes (the trip's own road between the same two places) }. Kept next to the points, as the detours are." {
+		var out = [];
+		var one = {};
+		var place = {};
+		var row = {};
+		var key = "";
+		for (one in (isArray(arguments.given) ? arguments.given : [])) {
+			if (not isStruct(one) or arrayLen(out) gte 10 or not isNumeric(one.fromLat ?: "") or not isNumeric(one.fromLon ?: "") or not isNumeric(one.toLat ?: "") or not isNumeric(one.toLon ?: "")) {
+				continue;
+			}
+			row = {
+				"name": plainText(one.name ?: "", 120), "text": plainText(one.text ?: "", 200), "through": [],
+				"line": isSimpleValue(one.line ?: "") and len(one.line ?: "") lte 200000 and reFind("^[?-~]+$", one.line ?: "") ? one.line : ""
+			};
+			for (key in ["fromLat", "fromLon", "toLat", "toLon"]) {
+				row[key] = round(one[key] * 1000000) / 1000000;
+			}
+			for (key in ["miles", "mainMiles"]) {
+				row[key] = isNumeric(one[key] ?: "") ? min(10000, max(0, round(one[key] * 10) / 10)) : 0;
+			}
+			for (key in ["minutes", "mainMinutes"]) {
+				row[key] = wholeNumber(one[key] ?: 0, 0, 20000, 0);
+			}
+			for (place in (isArray(one.through ?: "") ? one.through : [])) {
+				if (isStruct(place) and isNumeric(place.lat ?: "") and isNumeric(place.lon ?: "") and abs(place.lat) lte 85 and abs(place.lon) lte 180 and arrayLen(row.through) lt 5) {
+					arrayAppend(row.through, { "lat": round(place.lat * 1000000) / 1000000, "lon": round(place.lon * 1000000) / 1000000 });
+				}
+			}
+			if (not len(row.name)) {
+				row["name"] = "Another way";
+			}
+			arrayAppend(out, row);
+		}
+		return out;
 	}
 
 	private array function cleanDetours(required any given) output="false" hint="Optional detours (2026-12-26, owner): places off the road that a reader can add to the trip. A stop's own values, and { fromLat, fromLon } where it leaves the road, line (the road there, as findRoad gives one), miles and minutes one way. Not among the points, so the plain route map, the trip's miles and a Galaxie from before detours don't have them." {

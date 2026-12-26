@@ -51,13 +51,16 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	.jeSign { padding: 3px 8px; border-radius: 5px; border: 2px solid #fff; background: #1c6b43; color: #fff; font: 700 12px/16px sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
 	.jeSign svg { width: 12px; height: 12px; margin-left: 6px; vertical-align: -1px; fill: currentColor; }
 	.jeFrom { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 4px solid #1c6b43; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
-	#jeConnectors:empty, #jeDetours:empty { display: none; }
-	#jeDetours { max-height: 160px; }
-	#jeConnectors { max-height: 150px; }
+	#jeConnectors:empty, #jeDetours:empty, #jeAlternates:empty { display: none; }
+	/* The lists share the height: Save journey stays in sight. */
 	#jeStops:has(~ ol > li) { max-height: 240px; }
-	#jeStops:has(~ #jeDetours > li):has(~ #jeConnectors > li) { max-height: 180px; }
-	#jeDetours:has(+ #jeConnectors > li) { max-height: 130px; }
-	#jeDetours:not(:empty) ~ #jeConnectors { max-height: 100px; }
+	#jeStops ~ ol { max-height: 150px; }
+	#jeStops:has(~ ol > li ~ li), #jeStops:has(~ ol:not(:empty) ~ ol:not(:empty)) { max-height: 190px; }
+	#jeStops ~ ol:not(:empty) ~ ol, #jeStops ~ ol:has(~ ol:not(:empty)) { max-height: 105px; }
+	#jeAlternates .gpRow { margin-left: 0; }
+	#jeAlternates .gpRow .k-textbox { flex: 1; min-width: 160px; }
+	.jeWay { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 4px solid #7a2f8f; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
+	.jeWay.through { width: 22px; height: 22px; background: #7a2f8f; border: 3px solid #fff; }
 	.jeDetour { width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #0d4f6e; color: #fff; text-align: center; font-size: 13px; line-height: 24px; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }
 	.jeDetour i { margin: 0; }
 	.jeFrom.side { border-color: #0d4f6e; }
@@ -81,9 +84,10 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 			<div>
 				<cfset placeSearch = { "id": "je", "label": "Add a place" }>
 				<cfinclude template="placeSearch.cfm">
-				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it. Click the road itself to add a connector: a short dotted line that points the way to another place. Tick Optional detour on a stop to take it off the road: readers can add it to the trip, or drive past.</div>
+				<div class="k-form-hint">Add the places in the order you drove them. Drag a stop by its handle to change the order. You can also click the map to add a stop, or to make the road go a certain way, and drag a pin to move it. Click the road itself to add an alternate route, another road readers can take, or a connector, a short dotted line that points the way to another place. Tick Optional detour on a stop to take it off the road: readers can add it to the trip, or drive past.</div>
 				<ol class="gpStops" id="jeStops"></ol>
 				<ol class="gpStops" id="jeDetours" aria-label="Optional detours"></ol>
+				<ol class="gpStops" id="jeAlternates" aria-label="Alternate routes"></ol>
 				<ol class="gpStops" id="jeConnectors" aria-label="Connectors"></ol>
 			</div>
 			<div><div class="gpMap" id="jeMap"></div></div>

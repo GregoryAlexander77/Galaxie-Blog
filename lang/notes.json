@@ -776,6 +776,10 @@
 	"journey.extra": "What a detour adds: 24 miles and about 35 min more.",
 	"journey.minutes": "A driving time under an hour.",
 	"journey.hours": "A driving time of an hour or more.",
+	"journey.alternate": "On a journey: another road between two places of the trip.",
+	"journey.take": "Button: the drive takes this road.",
+	"journey.mainRoad": "Names the trip's own road, while the reader drives another way.",
+	"journey.instead": "Compares two roads: 45 miles, 1 h 5 min, instead of 31 miles, 30 min.",
 	"journey.poi": "What a stop on a map is. Lodging, Gas and Food are the services there.",
 	"journey.from": "Under a place's words on a map. {name} is where they are from: Text: Wikipedia, CC BY-SA 4.0."
 }

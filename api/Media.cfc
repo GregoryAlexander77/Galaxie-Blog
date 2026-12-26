@@ -2008,17 +2008,28 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		required string csrfToken="",
 		string postId="" hint="Mutually exclusive with pageCollectionId",
 		string pageCollectionId="",
-		string fromLat="", string fromLon="", string toLat="", string toLon=""
+		string fromLat="", string fromLon="", string toLat="", string toLon="",
+		string places="" hint="Instead of from and to, for a road through more places: lat,lon;lat,lon, up to 25"
 	) output="false" returnformat="json" hint="The Journey window's connectors and detours (2026-12-26): the road from a place on the journey to another place. Nothing is saved." {
 		var response = { "success": false, "message": "", "road": "", "miles": 0, "minutes": 0 };
 		var road = {};
+		var through = [];
+		var place = "";
 		if (not verifyCsrfToken(arguments.csrfToken)) {
 			response.message = "This window has been open too long. Please close it and open it again.";
 			return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
 		}
 		secureHero(application.blog.heroes.ownerFromRequest(arguments));
-		if (isNumeric(arguments.fromLat) and isNumeric(arguments.fromLon) and isNumeric(arguments.toLat) and isNumeric(arguments.toLon)) {
-			road = application.blog.journeys.findRoad([{ "lat": arguments.fromLat, "lon": arguments.fromLon }, { "lat": arguments.toLat, "lon": arguments.toLon }], "road");
+		if (not len(arguments.places)) {
+			arguments.places = arguments.fromLat & "," & arguments.fromLon & ";" & arguments.toLat & "," & arguments.toLon;
+		}
+		for (place in listToArray(arguments.places, ";")) {
+			if (listLen(place) eq 2 and isNumeric(listFirst(place)) and isNumeric(listLast(place)) and abs(listFirst(place)) lte 85 and abs(listLast(place)) lte 180) {
+				arrayAppend(through, { "lat": listFirst(place), "lon": listLast(place) });
+			}
+		}
+		if (arrayLen(through) gt 1 and arrayLen(through) lte 25) {
+			road = application.blog.journeys.findRoad(through, "road");
 			response.success = road.success;
 			response.message = replace(road.message, ", or choose Straight lines", "");
 			response.road = road.road;

@@ -125,6 +125,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 /* Optional detours (2026-12-26): their marks, the card with Add to trip, and the offer just before the turn. */
 .gj-side .gs-badge { background: #0d4f6e; }
 .gj-side.in .gs-badge { background: #d9412f; }
+.gj-road { border: 2px solid #fff; border-radius: 13px; padding: 4px 11px; background: #7a2f8f; color: #fff; font: 700 13px/1.25 Roboto, system-ui, "Segoe UI", sans-serif; max-width: 190px; box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; }
 .gj-panel { position: absolute; z-index: 8; left: 14px; top: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100% - 28px); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0f1a16; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
 .gj-panel .gs-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .gj-panel .gs-picture { flex: none; height: min(170px, 28cqh); }

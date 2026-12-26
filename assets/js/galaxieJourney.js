@@ -33,7 +33,7 @@
 		heart: "M12 20.500C5 15.500 3 12 3 8.800A4.800 4.800 0 0 1 12 6.500a4.800 4.800 0 0 1 9 2.300c0 3.200-2 6.700-9 11.700z"
 	};
 	var map = null, car = null, loading = null, hasSatellite = J.map === "satellite";
-	var base = null, detours = [], added = {}, road, cruise, zoom, speed = SPEEDS.indexOf(J.speed) < 0 ? "normal" : J.speed;
+	var base = null, detours = [], added = {}, others = [], taken = {}, road, cruise, zoom, speed = SPEEDS.indexOf(J.speed) < 0 ? "normal" : J.speed;
 	var pos = 0, velocity = 0, next = 0, running = false, ended = false, frame = 0, last = 0, lastAhead = 0, wait = 0;
 	var queue = [], showing = null, shown = 0, open = 0, said = "";
 
@@ -134,7 +134,18 @@
 			detours.push({ id: "d" + n, n: n, side: true, at: along(+point.fromLon, +point.fromLat), line: line, miles: +point.miles || 0, minutes: +point.minutes || 0, place: line[line.length - 1],
 				name: String(point.name), score: 0, pictures: slides(point), own: (point.pictures || [])[0], kind: point.kind, services: point.services, card: point.card });
 		});
+		detours.forEach(function (j) { j.to = j.at; });
 		detours.sort(function (a, b) { return a.at - b.at; });
+		(J.alternates || []).forEach(function (w, n) {
+			if (!w.line) { return; }
+			var a = along(+w.fromLon, +w.fromLat), b = along(+w.toLon, +w.toLat), line = decode(w.line), same;
+			// It really leaves where the two roads part, which can be miles after the end that was put on the map, and comes back where they
+			// meet. A stop on a stretch they share stays in the trip.
+			same = shared(line, a, 1); line = line.slice(same.count); a = same.at;
+			same = shared(line.slice().reverse(), b, -1); line = line.slice(0, line.length - same.count); b = same.at;
+			if (b - a > 0.1 && line.length > 1) { others.push({ id: "w" + n, n: n, at: a, to: b, line: line, main: piece(a, b), name: String(w.name), text: String(w.text || ""), miles: +w.miles || 0, minutes: +w.minutes || 0, mainMiles: +w.mainMiles || 0, mainMinutes: +w.mainMinutes || 0 }); }
+		});
+		others.sort(function (a, b) { return a.at - b.at; });
 	}
 	// How far along the trip the place on it nearest to a point is.
 	function along(lon, lat) {
@@ -147,33 +158,70 @@
 		}
 		return where;
 	}
-	// The trip with the detours the reader added (2026-12-26, owner): the road up to where one leaves, there and back, and on.
-	function withDetours() {
-		var on = detours.filter(function (j) { return added[j.n]; }), p = [], from = 0, marks = [], d = [0], stops, i;
-		road = base;
-		if (!on.length) { detours.forEach(function (j) { j.start = j.at; }); base.toNew = base.toBase = function (x) { return x; }; return; }
-		on.forEach(function (j) {
-			p = p.concat(piece(from, j.at)); marks.push([p.length - 1]);
-			p = p.concat(j.line); marks[marks.length - 1].push(p.length - 1);
-			p = p.concat(j.line.slice(0, -1).reverse()); marks[marks.length - 1].push(p.length - 1);
-			from = j.at;
-		});
-		p = p.concat(piece(from, base.km));
-		for (i = 1; i < p.length; i++) { d.push(d[i - 1] + km(p[i - 1], p[i])); }
-		on.forEach(function (j, k) { j.start = d[marks[k][0]]; j.there = d[marks[k][1]]; j.back = d[marks[k][2]]; });
-		road = { p: p, d: d, km: d[d.length - 1], miles: base.miles };
-		// Between a place on the trip as it was made and the same place on this one. A detour that leaves from a stop comes after that stop.
-		road.toNew = function (x) { var more = 0; on.forEach(function (j) { if (j.at < x - 0.001) { more = j.back - j.at; } }); return x + more; };
-		road.toBase = function (y) { var out = null, more = 0; on.forEach(function (j) { if (out !== null || y <= j.start) { return; } if (y < j.back) { out = j.at; } else { more = j.back - j.at; } }); return out === null ? y - more : out; };
-		detours.forEach(function (j) { if (!added[j.n]) { j.start = road.toNew(j.at); } });
-		stops = base.stops.map(function (s, i) { return Object.assign({}, s, { at: i === base.stops.length - 1 ? road.km : i ? road.toNew(s.at) : 0 }); });
-		on.forEach(function (j) { road.miles += 2 * j.miles; stops.push(Object.assign({}, j, { at: j.there })); });
-		road.stops = stops.sort(function (a, b) { return a.at - b.at; });
+	// How many points of a line, from its start, lie on the trip's road when it is followed from there (way 1) or back (-1), and how far that is.
+	function shared(line, at, way) {
+		var count = 0, i, t, next, best, far, where;
+		for (i = 1; i < line.length - 1; i++) {
+			next = at + way * km(line[i - 1], line[i]); best = 1e9;
+			for (t = -5; t < 6; t++) { far = km(pointAt(Math.max(0, Math.min(base.km, next + t * 0.02))), line[i]); if (far < best) { best = far; where = next + t * 0.02; } }
+			if (best > 0.06 || where < 0 || where > base.km) { break; }
+			at = where; count = i;
+		}
+		return { count: count, at: at };
 	}
+	// The trip with what the reader chose (2026-12-26, owner): the detours, there and back from where each leaves the road, and the alternate
+	// routes, each in place of the trip's own road between its two ends. The stops on a road that isn't taken are left out.
+	function compose() {
+		var on = detours.filter(function (j) { return added[j.n]; }).concat(others.filter(function (w) { return taken[w.n]; })).sort(function (a, b) { return a.at - b.at; });
+		var p = [], from = 0, d = [0], marks, i;
+		if (!on.length) { road = Object.assign({}, base); road.toNew = road.toBase = function (x) { return x; }; }
+		else {
+			road = base;
+			marks = on.map(function (j) {
+				var m = [];
+				p = p.concat(piece(from, j.at)); m.push(p.length - 1);
+				p = p.concat(j.line); m.push(p.length - 1);
+				if (j.side) { p = p.concat(j.line.slice(0, -1).reverse()); }
+				m.push(p.length - 1);
+				from = j.to;
+				return m;
+			});
+			p = p.concat(piece(from, base.km));
+			for (i = 1; i < p.length; i++) { d.push(d[i - 1] + km(p[i - 1], p[i])); }
+			on.forEach(function (j, k) { j.start = d[marks[k][0]]; j.there = d[marks[k][1]]; j.back = d[marks[k][2]]; });
+			road = { p: p, d: d, km: d[d.length - 1], miles: base.miles, stops: [] };
+			// Between a place on the trip as it was made and the same place on this one. A detour that leaves from a stop comes after that stop.
+			road.toNew = function (x) {
+				var more = 0, inside = null;
+				on.forEach(function (j) {
+					if (j.side ? x > j.at + 0.001 : x >= j.to - 0.001) { more = j.back - j.to; }
+					else if (!j.side && x > j.at) { inside = j.start + (x - j.at) / (j.to - j.at) * (j.back - j.start); }
+				});
+				return inside === null ? x + more : inside;
+			};
+			road.toBase = function (y) {
+				var out = null, more = 0;
+				on.forEach(function (j) { if (out !== null || y <= j.start) { return; } if (y < j.back) { out = j.side ? j.at : j.at + (y - j.start) / (j.back - j.start) * (j.to - j.at); } else { more = j.back - j.to; } });
+				return out === null ? y - more : out;
+			};
+			base.stops.forEach(function (s, i) {
+				if (on.some(function (w) { return !w.side && s.at > w.at + 0.05 && s.at < w.to - 0.05; })) { return; }
+				road.stops.push(Object.assign({}, s, { at: i === base.stops.length - 1 ? road.km : i ? road.toNew(s.at) : 0 }));
+			});
+			on.forEach(function (j) { road.miles += j.side ? 2 * j.miles : j.miles - j.mainMiles; if (j.side) { road.stops.push(Object.assign({}, j, { at: j.there })); } });
+			road.stops.sort(function (a, b) { return a.at - b.at; });
+		}
+		// Where the ones that aren't in the trip leave it. One beside a road that isn't taken can't be offered on the way.
+		detours.concat(others).forEach(function (j) {
+			if (j.side ? !added[j.n] : !taken[j.n]) { j.start = road.toNew(j.at); }
+			j.off = on.some(function (w) { return w !== j && !w.side && clash(w, j); });
+		});
+	}
+	function clash(a, b) { return a.at < b.to - 0.02 && b.at < a.to - 0.02 || b.at > a.at + 0.02 && b.at < a.to - 0.02; }
 	function measure() {
 		box.classList.toggle("fill", !inCard()); box.classList.toggle("card", inCard());
 		if (!base) { survey(); }
-		withDetours();
+		compose();
 		// The speed: time for each stop and each mile, and in the card, time for every picture on the way.
 		var pictures = 0, seconds;
 		road.stops.forEach(function (s) { s.pictures.forEach(function (p) { pictures += p.seconds; }); });
@@ -261,6 +309,10 @@
 					map.addSource("gj-side", { type: "geojson", data: sideRoads() });
 					map.addLayer({ id: "gj-side-edge", type: "line", source: "gj-side", layout: round, paint: { "line-color": "#0d4f6e", "line-width": 6.5 } }, "gj-edge");
 					map.addLayer({ id: "gj-side", type: "line", source: "gj-side", paint: { "line-color": "#ffffff", "line-width": 3, "line-dasharray": [2, 2] } }, "gj-edge");
+					// The road not taken: another way, or the trip's own road while another way is taken.
+					map.addSource("gj-other", { type: "geojson", data: otherRoads() });
+					map.addLayer({ id: "gj-other-edge", type: "line", source: "gj-other", layout: round, paint: { "line-color": "#ffffff", "line-width": 7.5 } }, "gj-edge");
+					map.addLayer({ id: "gj-other", type: "line", source: "gj-other", layout: round, paint: { "line-color": "#7a2f8f", "line-width": 4.5 } }, "gj-edge");
 					// Connectors (2026-12-26, owner): short dotted lines that point the way to other places.
 					(J.connectors || []).forEach(function (c, i) {
 						var f = { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: c.line } } };
@@ -274,6 +326,11 @@
 					detours.forEach(function (j) {
 						j.mark = window.galaxieStops.mark(j, function () { openDetour(j); }, true);
 						new gl.Marker({ element: j.mark }).setLngLat(j.place).addTo(map);
+					});
+					others.forEach(function (w) {
+						w.mark = make("button", "gj-road"); w.mark.type = "button";
+						w.mark.addEventListener("click", function (event) { event.stopPropagation(); openDetour(w); });
+						w.pin = new gl.Marker({ element: w.mark }).setLngLat(middle(w)).addTo(map);
 					});
 					tellDetours();
 					e.className = "gj-car";
@@ -307,32 +364,48 @@
 	function sideRoads() {
 		return { type: "FeatureCollection", features: detours.filter(function (j) { return !added[j.n]; }).map(function (j) { return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: j.line } }; }) };
 	}
+	function otherRoads() { return { type: "FeatureCollection", features: others.map(function (w) { return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: taken[w.n] ? w.main : w.line } }; }) }; }
+	// Where the two roads are farthest apart, for the name.
+	function middle(w) {
+		var line = taken[w.n] ? w.main : w.line, other = taken[w.n] ? w.line : w.main, best = -1, where = line[line.length >> 1], step = Math.ceil(line.length / 60), near = Math.ceil(other.length / 80);
+		line.forEach(function (p, i) {
+			if (i % step) { return; }
+			var least = 1e9;
+			other.forEach(function (q, k) { if (k % near === 0) { least = Math.min(least, km(p, q)); } });
+			if (least > best) { best = least; where = p; }
+		});
+		return where;
+	}
+	function nameOf(w) { return taken[w.n] ? words.mainRoad : w.name; }
 	function tellDetours() {
+		others.forEach(function (w) { if (w.mark) { w.mark.textContent = nameOf(w); w.pin.setLngLat(middle(w)); } });
 		detours.forEach(function (j) {
 			if (!j.mark) { return; }
 			j.mark.classList.add("gj-side"); j.mark.classList.toggle("in", !!added[j.n]);
-			j.mark.setAttribute("aria-label", words.detour + ": " + j.name + (added[j.n] ? ", " + words.inTrip : ""));
+			j.mark.setAttribute("aria-label", what(j) + ": " + j.name + (added[j.n] ? ", " + words.inTrip : ""));
 		});
 	}
+	function hours(m) { m = Math.max(5, Math.round(m / 5) * 5); return m < 60 ? fill(words.minutes, { count: m }) : fill(words.hours, { hours: Math.floor(m / 60), minutes: m % 60 }); }
 	function distance(miles) { return fill(J.units === "km" ? words.kms : words.miles, { count: Math.max(1, Math.round(J.units === "km" ? miles * 1.609344 : miles)) }); }
-	// There and back.
+	// What it costs: a detour there and back; another road, next to the one the car is on.
 	function extra(j) {
-		var m = Math.max(5, Math.round(j.minutes * 2 / 5) * 5);
-		if (!j.minutes) { return "+ " + distance(j.miles * 2); }
-		return fill(words.extra, { distance: distance(j.miles * 2), time: m < 60 ? fill(words.minutes, { count: m }) : fill(words.hours, { hours: Math.floor(m / 60), minutes: m % 60 }) });
+		var way = function (miles, minutes) { return distance(miles) + (minutes ? ", " + hours(minutes) : ""); };
+		if (!j.side) { return taken[j.n] ? fill(words.instead, { way: way(j.mainMiles, j.mainMinutes), other: way(j.miles, j.minutes) }) : fill(words.instead, { way: way(j.miles, j.minutes), other: way(j.mainMiles, j.mainMinutes) }); }
+		return j.minutes ? fill(words.extra, { distance: distance(j.miles * 2), time: hours(j.minutes * 2) }) : "+ " + distance(j.miles * 2);
 	}
+	function what(j) { return j.side ? words.detour : words.alternate; }
 	function make(tag, name, text) { var e = document.createElement(tag); if (name) { e.className = name; } if (text) { e.textContent = text; } return e; }
 	function openDetour(j) {
 		if (!box.classList.contains("on")) { return; }
-		var x = make("button", "gs-close", "\u00d7"), foot = make("div", "gj-foot"), b = make("button", "gj-add", added[j.n] ? words.takeOut : words.add), was = panel ? resume : running, card;
+		var x = make("button", "gs-close", "\u00d7"), foot = make("div", "gj-foot"), b = make("button", "gj-add", j.side ? added[j.n] ? words.takeOut : words.add : words.take), was = panel ? resume : running, card;
 		closeDetour(true); closeOffer(); resume = was;
 		run(false);
-		panel = make("div", "gj-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", words.detour + ": " + j.name);
-		card = window.galaxieStops.card(j, words, j.own && { src: j.own.src, caption: j.own.caption, credit: j.own.credit ? fill(words.photo, { name: j.own.credit }) : "" });
-		card.querySelector("h3").insertAdjacentElement("beforebegin", make("p", "gj-eyebrow", added[j.n] ? words.inTrip : words.detour));
+		panel = make("div", "gj-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", what(j) + ": " + (j.side ? j.name : nameOf(j)));
+		card = window.galaxieStops.card(j.side ? j : { name: nameOf(j), card: { text: taken[j.n] ? "" : j.text } }, words, j.own && { src: j.own.src, caption: j.own.caption, credit: j.own.credit ? fill(words.photo, { name: j.own.credit }) : "" });
+		card.querySelector("h3").insertAdjacentElement("beforebegin", make("p", "gj-eyebrow", j.side && added[j.n] ? words.inTrip : what(j)));
 		x.type = b.type = "button"; x.setAttribute("aria-label", words.closeCard);
 		x.addEventListener("click", function () { closeDetour(); });
-		b.addEventListener("click", function () { closeDetour(true); change(j, !added[j.n]); });
+		b.addEventListener("click", function () { closeDetour(true); change(j, j.side ? !added[j.n] : !taken[j.n]); });
 		foot.appendChild(make("p", "", extra(j))); foot.appendChild(b);
 		panel.appendChild(card); panel.appendChild(foot); panel.appendChild(x);
 		panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeDetour(); } });
@@ -346,10 +419,15 @@
 	// Into the trip, or out of it. The car stays where it is on the road; one already past the turn goes back to it.
 	function change(j, on) {
 		var at = road.toBase(pos), to;
-		added[j.n] = on;
+		// Only one road can be driven: another way takes out the ones it crosses, and the detours beside the road it leaves. The other way round too.
+		if (on) {
+			others.forEach(function (w) { if (w !== j && clash(w, j)) { taken[w.n] = false; } });
+			if (!j.side) { detours.forEach(function (x) { if (clash(j, x)) { added[x.n] = false; } }); }
+		}
+		(j.side ? added : taken)[j.n] = on;
 		measure();
-		to = on && at > j.at + 0.01 ? j.start : road.toNew(at);
-		map.getSource("gj-road").setData(lines()); map.getSource("gj-side").setData(sideRoads());
+		to = on && at > j.at + 0.01 ? j.start : !on && !j.side && at < j.to ? road.toNew(Math.min(at, j.at)) : road.toNew(at);
+		map.getSource("gj-road").setData(lines()); map.getSource("gj-side").setData(sideRoads()); map.getSource("gj-other").setData(otherRoads());
 		tellDetours(); list(); said = "";
 		goTo(to); run(true); $("pp").focus({ preventScroll: true });
 	}
@@ -359,12 +437,12 @@
 		var soon = velocity * 3.5 / road.even(pos), j;
 		if (offer && (offerTime += dt) > 8) { closeOffer(); }
 		if (offer) { return; }
-		j = detours.filter(function (j) { return !added[j.n] && !offered[j.n] && pos <= j.start + 0.05 && j.start - pos < soon; })[0];
+		j = detours.concat(others).filter(function (j) { return !(j.side ? added : taken)[j.n] && !j.off && !offered[j.id] && pos <= j.start + 0.05 && j.start - pos < soon; })[0];
 		if (!j) { return; }
-		offered[j.n] = true; offerTime = 0;
-		var name = make("button", "gj-what"), b = make("button", "gj-add", words.add);
+		offered[j.id] = true; offerTime = 0;
+		var name = make("button", "gj-what"), b = make("button", "gj-add", j.side ? words.add : words.take);
 		offer = make("div", "gj-offer"); name.type = b.type = "button";
-		name.appendChild(make("small", "", words.detour)); name.appendChild(make("b", "", j.name)); name.appendChild(make("span", "", extra(j)));
+		name.appendChild(make("small", "", what(j))); name.appendChild(make("b", "", j.name)); name.appendChild(make("span", "", extra(j)));
 		name.addEventListener("click", function () { openDetour(j); });
 		b.addEventListener("click", function () { closeOffer(); change(j, true); });
 		offer.appendChild(name); offer.appendChild(b);
@@ -553,7 +631,7 @@
 		map.stop(); queue = []; closePictures(); closeOffer(); ended = false;
 		pos = Math.max(0, Math.min(road.km, at)); velocity = 0; wait = 0; next = 0;
 		while (next < road.stops.length && road.stops[next].at < pos - 0.01) { next++; }
-		detours.forEach(function (j) { if (j.start > pos) { offered[j.n] = false; } });
+		detours.concat(others).forEach(function (j) { if (j.start > pos) { offered[j.id] = false; } });
 		place();
 	}
 	// To a stop, or along the bar (2026-12-25, owner). A drive that was going goes on from there; a paused one shows the place and its
@@ -603,8 +681,8 @@
 		closeDetour(true);
 		if (ended) { goTo(0); run(true); } else if (running) { run(false); } else { if (map) { map.stop(); } run(true); }
 	});
-	// The full map in a tab of its own has the same detours in the trip.
-	function fullUrl() { return page.fullUrl + "#detours=" + detours.filter(function (j) { return added[j.n]; }).map(function (j) { return j.n; }).join(","); }
+	// The full map in a tab of its own has the same detours and roads in the trip.
+	function fullUrl() { return page.fullUrl + "#chosen=" + detours.concat(others).filter(function (j) { return (j.side ? added : taken)[j.n]; }).map(function (j) { return j.id; }).join(","); }
 	$("prev").addEventListener("click", function () { toStop(-1); });
 	$("next").addEventListener("click", function () { toStop(1); });
 	// Along the bar, with a finger, a mouse or the arrow keys.
@@ -657,7 +735,7 @@
 		Array.prototype.slice.call($("track").querySelectorAll("s")).forEach(function (e) { e.remove(); });
 		road.stops.slice(1, -1).forEach(function (s) { var mark = document.createElement("s"); mark.style.left = s.at / road.km * 100 + "%"; $("track").insertBefore(mark, $("knob")); });
 	}
-	(/^#detours=([\d,]+)$/.exec(location.hash) || ["", ""])[1].split(",").forEach(function (n) { if (n) { added[+n] = true; } });
+	(/^#chosen=([dw\d,]+)$/.exec(location.hash) || ["", ""])[1].split(",").forEach(function (id) { if (id) { (id.charAt(0) === "d" ? added : taken)[+id.slice(1)] = true; } });
 	measure();
 	setSpeed(speed);
 	// Opened on its own, there is nothing smaller to go back to: the post is in the other tab.
@@ -670,5 +748,5 @@
 	$("track").setAttribute("aria-label", words.seek);
 	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles) });
 	// For the Journey window's preview, and for tests.
-	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, miles: road.miles, stops: road.stops, detours: detours, offer: !!offer }; };
+	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, miles: road.miles, stops: road.stops, detours: detours, others: others, offer: !!offer }; };
 })();
