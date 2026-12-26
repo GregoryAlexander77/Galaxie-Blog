@@ -14,6 +14,12 @@
 .gpField { margin-bottom: 8px; }
 .gpField > label { display: block; margin-bottom: 3px; }
 .gpField .k-autocomplete, .gpField .k-multiselect, .gpField .k-dropdown { width: 100%; box-sizing: border-box; }
+/* The countries picked: one line each, with the place to type beside them. A long name took two lines and left an empty one under it. */
+.gpField .k-multiselect-wrap { display: flex; flex-wrap: wrap; align-items: center; }
+.gpField .k-multiselect-wrap > ul { display: contents; }
+.gpField .k-multiselect-wrap li.k-button { float: none; max-width: calc(100% - 42px); box-sizing: border-box; white-space: nowrap; }
+.gpField .k-multiselect-wrap li.k-button > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.gpField .k-multiselect-wrap > .k-input { flex: 1 1 24px; width: 24px !important; min-width: 24px; }
 .gpDefault { margin-top: 5px; font-size: .9em; }
 .gpAddress { font-size: .85em; opacity: .75; }
 .gpName, .gpAddress { white-space: normal; line-height: 1.35; }

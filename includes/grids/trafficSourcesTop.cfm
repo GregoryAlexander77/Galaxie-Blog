@@ -77,6 +77,11 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 			$("#trafficSourcesTop .trafficLegend").html($.map(trafficSourcesTypes, function (t, i) {
 				return '<span><i class="trafficDot trafficPart' + i + '"></i>' + t + " " + Number(types[t] || 0) + "</span>";
 			}).join(""));
+			// The dots take the chart's own colors (2026-12-26): Statistics names them --s1 to --s4, in the same order as the types.
+			$("#trafficSourcesTop .statsEmbed").first().each(function () {
+				var chart = getComputedStyle(this);
+				$("#trafficSourcesTop .trafficDot").each(function (i) { $(this).css("background", chart.getPropertyValue("--s" + (i + 1)).trim()); });
+			});
 			trafficSourcesCountries(result.countries, result.geoCredit, days);
 			render(result.rows || []);
 		}).fail(function () { $("#trafficSourcesTop .trafficLegend").text("The traffic sources couldn't be read."); });
