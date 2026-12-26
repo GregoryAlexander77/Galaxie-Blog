@@ -748,6 +748,14 @@ $(document).ready(function () {
 			}
 			visitorsSection(body, e, r);
 		}
+		// Never a blank window (2026-12-26, owner: "is there a reason why this did not get to the ip details?"): when nothing at all came
+		// back, say so. An answer without a visitors list is a server still running the code from before an update: restarting the
+		// blog's application (or the server) loads the new code.
+		if (!body.children().length && !chartEl.is(":visible") && !$.trim(p.find(".statsDrillNote").text())) {
+			body.append('<div class="statsNote">' + (r.visitors === undefined && /^(country|region|city|site|engine|type|post|hour|visits)$/.test(r.kind)
+				? "Nothing came back for this. If the blog was just updated, restart its application so the new Statistics code is used."
+				: "Nothing in the visitor log for this.") + "</div>");
+		}
 	}
 	/* The visitors behind a drill-down (2026-12-26, owner: "can you show the ip addresses when i click on a point here?", then "yes"
 	to every chart that can): addresses shortened (203.0.113.x) until Show addresses, which the admin log notes, as Visitor Paths
