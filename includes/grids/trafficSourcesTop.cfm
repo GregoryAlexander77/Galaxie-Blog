@@ -36,8 +36,16 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 	<div class="trafficPeriods" role="group" aria-label="Period">
 		<cfoutput><cfloop list="7,30,90,0" index="d"><button type="button" class="k-button<cfif d eq trafficDays> k-primary</cfif>" data-days="#d#">#d ? 'Last ' & d & ' days' : 'Everything in the log'#</button></cfloop></cfoutput>
 	</div>
-	<div class="trafficStack"></div>
 	<div class="trafficLegend"></div>
+	<!--- The Where people came from chart from Statistics in place of the bar (2026-12-26, owner: "should we make everything consistent", then
+	"yes"): a column opens the pages its people landed on and its visitors, in the same details window. It follows the period buttons. --->
+	<cfif application.blog.users.windowOpens(138)>
+		<cfset statsEmbedOnly = "sources">
+		<cfset statsEmbedDays = trafficDays eq 0 ? "all" : trafficDays>
+		<cfinclude template="../../admin/adminInterface/statisticsEmbed.cfm">
+	<cfelse>
+		<div class="trafficStack"></div>
+	</cfif>
 	<p>People, not visits, and no bots. Click a site to see its visits in the Visitor Log.</p>
 	<!--- Countries (2026-12-16): filled in while the Visitor locations plugin is on. --->
 	<div class="trafficCountries"></div>
@@ -56,6 +64,7 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 	function trafficSourcesDate(value) { return String(value || "").replace(/^\d\d(\d\d)-(\d\d)-(\d\d)$/, "$2/$3/$1"); }
 	function trafficSourcesLoad(days, render) {
 		trafficSourcesDays = days;
+		$("#trafficSourcesTop .statsEmbed").trigger("statsPeriod", [Number(days) === 0 ? "all" : Number(days)]);
 		$("#trafficSourcesTop .trafficPeriods .k-button").each(function () { $(this).toggleClass("k-primary", String($(this).data("days")) === String(days)); });
 		$.getJSON("<cfoutput>#trafficUrl#</cfoutput>&days=" + days).done(function (result) {
 			// Adobe ColdFusion sends the answer as a JSON string inside JSON (the ProxyController pattern); Lucee sends it as is.

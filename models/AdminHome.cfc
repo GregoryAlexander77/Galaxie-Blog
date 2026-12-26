@@ -677,7 +677,7 @@ public string function sourceType(required string host) output="false"
 		hint="Search, Social, Other site, or Straight in (no site) for a sourceHost name. The admin home's Where they came from card counts the same way." {
 	if (not len(arguments.host)) {
 		return "Straight in";
-	} else if (reFind("(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant)\.", arguments.host)) {
+	} else if (reFind("(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant|kagi)\.", arguments.host)) {
 		return "Search";
 	} else if (reFind("(^|\.)(facebook|fb|t\.co|twitter|x\.com|linkedin|lnkd|reddit|instagram|pinterest|youtube|mastodon|threads|bsky)", arguments.host)) {
 		return "Social";
