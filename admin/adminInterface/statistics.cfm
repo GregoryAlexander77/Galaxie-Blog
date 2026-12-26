@@ -775,7 +775,7 @@ $(document).ready(function () {
 	does. A visitor opens their own window. Only what the visitor log still has. */
 	function visitorsSection(body, e, r) {
 		if (!r.visitors) { return; }
-		var box = $('<div class="statsVisitors"></div>').appendTo(body);
+		var box = $('<div class="statsVisitorList"></div>').appendTo(body);
 		box.append('<h4 class="statsDrillHeading">Visitors' + (r.visitorCount > r.visitors.length ? " (the " + r.visitors.length + " with the most visits, of " + num(r.visitorCount) + ")" : r.visitorCount ? " (" + num(r.visitorCount) + ")" : "") + "</h4>");
 		var list = $("<div></div>"), note = $('<div class="statsNote statsVisitorNote"></div>');
 		var show = function (vs) {
