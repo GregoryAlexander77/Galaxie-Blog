@@ -19,6 +19,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 		"dataUrl": application.baseUrl & "/api/Statistics.cfc?method=getStatistics&csrfToken=" & csrfToken,
 		"postUrl": application.baseUrl & "/api/Statistics.cfc?method=getPostSeries&csrfToken=" & csrfToken,
 		"drillUrl": application.baseUrl & "/api/Statistics.cfc?method=getDrill&csrfToken=" & csrfToken,
+		"visitorsUrl": application.baseUrl & "/api/Statistics.cfc?method=getVisitors&csrfToken=" & csrfToken,
 		"chartJs": application.baseUrl & "/assets/libs/chartjs/chart.umd.min.js",
 		"zoomJs": application.baseUrl & "/assets/libs/chartjs/chartjs-plugin-zoom.min.js",
 		"kendo": javaCast("boolean", application.kendoCommercial),
@@ -110,6 +111,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
 	#statsDrillWin { font-size: 14px; }
 	#statsDrillWin .statsDrillNarrow { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
+	#statsDrillWin .statsShowIp { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
 	#statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
 	#statsDrillWin .statsDrillChart { height: 240px; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
@@ -670,7 +672,14 @@ $(document).ready(function () {
 		var buckets = r.buckets || [];
 		if (buckets.length > 1 && buckets.some(function (b) { return b.people > 0; })) {
 			chartEl.show();
-			draw.line(id, buckets.map(function (b) { return b.label; }), [{ name: "People", data: buckets.map(function (b) { return b.people; }), color: color("--s1") }]);
+			// A point narrows the window to its day (or week, or month), with its visitors (2026-12-26, owner: "In the city drill downs,
+			// can you show the ip addresses when i click on a point here?").
+			draw.line(id, buckets.map(function (b) { return b.label; }), [{ name: "People", data: buckets.map(function (b) { return b.people; }), color: color("--s1") }], function (i) {
+				if (i < 0 || !buckets[i]) { return; }
+				var to = i + 1 < buckets.length ? daysBefore(buckets[i + 1].from, 1) : e.to;
+				if (buckets[i].from === e.from && to === e.to) { return; }
+				drill(null, e.kind, e.key, buckets[i].from, to, buckets[i].label, true);
+			});
 		} else {
 			if (charts[id] && charts[id].destroy) { charts[id].destroy(); delete charts[id]; }
 			chartEl.empty().hide();
@@ -698,13 +707,7 @@ $(document).ready(function () {
 					pbox.append('<h4 class="statsDrillHeading">Other pages</h4>');
 					rows($("<div></div>").appendTo(pbox), r.pages, color("--s1"), function (x) { return esc(x.name); }, function (x) { return x.people; }, function (x) { return x.name + ": " + x.people + " people, " + x.visits + " visits"; });
 				}
-				if (r.people && r.people.length) {
-					var vbox = $("<div></div>").appendTo(body);
-					vbox.append('<h4 class="statsDrillHeading">People' + (r.peopleCount > r.people.length ? " (the " + r.people.length + " with the most visits)" : "") + "</h4>");
-					rows($("<div></div>").appendTo(vbox), r.people, color("--s2"), function (x) { return "Visitor " + esc(x.key) + (x.name ? " \u00B7 " + esc(x.name) : ""); }, function (x) { return x.visits; },
-						function (x) { return "Visitor " + x.key + (x.name ? ", " + x.name : "") + ": " + x.visits + " visits"; },
-						function (x) { createAdminInterfaceWindow(63, Number(x.key)); });
-				}
+				visitorsSection(body, e, r);
 				section("Where they came from", r.sites, "site");
 				section("Countries", r.countries, "country");
 			} else if (!r.note) {
@@ -715,7 +718,7 @@ $(document).ready(function () {
 			if (r.kind === "hour") { section("Posts read", r.posts, "post"); }
 			section("Where they came from", r.sites, "site");
 			section("Countries", r.countries, "country");
-			if (!r.visits) { body.append('<div class="statsNote">Nothing in the visitor log for this.</div>'); }
+			if (r.visits) { visitorsSection(body, e, r); } else { body.append('<div class="statsNote">Nothing in the visitor log for this.</div>'); }
 		} else if (r.kind === "engagement") {
 			var links = { comments: 1, subscribers: 26 };
 			if (r.list.length) {
@@ -727,7 +730,8 @@ $(document).ready(function () {
 			}
 			if (links[e.key]) { body.append('<div class="statsNote"><a href="javascript:createAdminInterfaceWindow(' + links[e.key] + ');">Open them in the admin</a></div>'); }
 		} else {
-			section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items);
+			// Straight in has no sites to list.
+			if (!(r.kind === "type" && e.key === "Straight in")) { section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items); }
 			// A search engine (or all of them): the pages people landed on, linked, and the search words where the address had them.
 			if (r.landing) {
 				var link = function (x) { return x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>" : esc(x.name); };
@@ -742,7 +746,40 @@ $(document).ready(function () {
 				plain("Search words", r.words || []);
 				if (r.landingNote) { body.append('<div class="statsNote">' + esc(r.landingNote) + "</div>"); }
 			}
+			visitorsSection(body, e, r);
 		}
+	}
+	/* The visitors behind a drill-down (2026-12-26, owner: "can you show the ip addresses when i click on a point here?", then "yes"
+	to every chart that can): addresses shortened (203.0.113.x) until Show addresses, which the admin log notes, as Visitor Paths
+	does. A visitor opens their own window. Only what the visitor log still has. */
+	function visitorsSection(body, e, r) {
+		if (!r.visitors) { return; }
+		var box = $('<div class="statsVisitors"></div>').appendTo(body);
+		box.append('<h4 class="statsDrillHeading">Visitors' + (r.visitorCount > r.visitors.length ? " (the " + r.visitors.length + " with the most visits, of " + num(r.visitorCount) + ")" : r.visitorCount ? " (" + num(r.visitorCount) + ")" : "") + "</h4>");
+		var list = $("<div></div>"), note = $('<div class="statsNote statsVisitorNote"></div>');
+		var show = function (vs) {
+			rows(list, vs, color("--s2"), function (x) { return esc(x.ip || "No address kept") + (x.place ? " \u00B7 " + esc(x.place) : ""); }, function (x) { return x.visits; },
+				function (x) { return "Visitor " + x.id + (x.place ? ", " + x.place : "") + ": " + x.visits + (x.visits === 1 ? " visit" : " visits") + " on " + x.days + (x.days === 1 ? " day" : " days") + (x.last ? ", last " + x.last : ""); },
+				function (x) { createAdminInterfaceWindow(63, Number(x.id)); });
+			list.children(".statsRow").attr("title", function () { return $(this).find(".statsRowName").attr("title") + ". Click to open the visitor."; });
+		};
+		if (r.visitors.length) {
+			var btn = $('<button type="button" class="k-button statsShowIp">Show addresses</button>');
+			if (r.ipShown) { btn.prop("disabled", true).text("Addresses shown"); }
+			box.append(btn, list);
+			show(r.visitors);
+			btn.on("click", function () {
+				btn.prop("disabled", true);
+				$.getJSON(cfg.visitorsUrl + "&kind=" + encodeURIComponent(e.kind) + "&key=" + encodeURIComponent(e.key) + "&fromDay=" + e.from + "&toDay=" + e.to + "&showIp=true").done(function (v) {
+					if (!v || typeof v !== "object" || v.error || !v.visitors) { btn.prop("disabled", false); note.html('<span class="statsError">' + esc(v && v.error ? v.error : "The addresses could not be loaded.") + "</span>"); return; }
+					r.visitors = v.visitors; r.ipShown = true; r.visitorNote = v.visitorNote;
+					show(v.visitors);
+					btn.text("Addresses shown");
+					note.text(v.visitorNote || "");
+				}).fail(function () { btn.prop("disabled", false); note.html('<span class="statsError">The addresses could not be loaded.</span>'); });
+			});
+		}
+		box.append(note.text(r.visitorNote || ""));
 	}
 
 	// A drag zooms: the click at its end isn't a click on the chart.
