@@ -83,6 +83,8 @@
 		try { kept = localStorage.getItem(COUNTRIES); } catch (e) {}
 		function show() { check.prop("checked", !!own && key(list.value()) === own); }
 		list = select.kendoMultiSelect({
+			// The short name of the two long ones, so it fits in the box. The list and its search have the whole name.
+			tagTemplate: function (d) { return kendo.htmlEncode(d.text.replace(/^(United (States|Kingdom)) of .*/, "$1")); },
 			filter: "contains", placeholder: "All countries", downArrow: true, value: values(own || kept || select.attr("data-here") || "US"),
 			change: function () {
 				if (!own) { try { localStorage.setItem(COUNTRIES, key(this.value())); } catch (e) {} }
