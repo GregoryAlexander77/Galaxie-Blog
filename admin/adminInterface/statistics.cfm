@@ -15,6 +15,12 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 <cfsilent>
 <cfscript>
 	statsDays = (structKeyExists(URL, "optArgs") and listFind("7,30,90,365", URL.optArgs)) ? URL.optArgs : 30;
+	// One chart inside another window (2026-12-26, owner: "should we make everything consistent?"): statisticsEmbed.cfm sets
+	// statsEmbedOnly (sources or posts) and statsEmbedDays, and gives the ids their own names so both windows can be open.
+	statsEmbed = (isDefined("statsEmbedOnly") and listFind("sources,posts", statsEmbedOnly)) ? statsEmbedOnly : "";
+	if (len(statsEmbed)) {
+		statsDays = (isDefined("statsEmbedDays") and listFind("7,30,90,365,all", statsEmbedDays)) ? statsEmbedDays : 30;
+	}
 	statsConfig = {
 		"dataUrl": application.baseUrl & "/api/Statistics.cfc?method=getStatistics&csrfToken=" & csrfToken,
 		"postUrl": application.baseUrl & "/api/Statistics.cfc?method=getPostSeries&csrfToken=" & csrfToken,
@@ -23,7 +29,8 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 		"chartJs": application.baseUrl & "/assets/libs/chartjs/chart.umd.min.js",
 		"zoomJs": application.baseUrl & "/assets/libs/chartjs/chartjs-plugin-zoom.min.js",
 		"kendo": javaCast("boolean", application.kendoCommercial),
-		"days": val(statsDays),
+		"days": statsDays eq "all" ? "all" : val(statsDays),
+		"embed": statsEmbed,
 		"mobile": javaCast("boolean", session.isMobile)
 	};
 	blockClass = HtmlUtilsObj.getKendoClass('');
@@ -58,6 +65,10 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsCard.statsBig .statsRow { font-size: 15px; margin: 6px 0; }
 	#statsRoot .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
 	#statsRoot .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
+	#statsRoot.statsEmbed .statsBar, #statsRoot.statsEmbed .statsTiles, #statsRoot.statsEmbed .statsCard, #statsRoot.statsEmbed .statsSelfLink, #statsRoot .statsEmbedOnly { display: none; }
+	#statsRoot.statsOnly-sources .statsCardSources, #statsRoot.statsOnly-posts .statsCardPosts { display: block; }
+	#statsRoot.statsEmbed .statsEmbedOnly { display: inline; }
+	#statsRoot.statsEmbed .statsGrid { display: block; }
 	#statsRoot .statsRow .statsRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#statsRoot .statsDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 	#statsRoot .statsHeat { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; font-size: 11px; }
@@ -117,11 +128,13 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
 </style>
 <cfoutput>
+<cfif not len(statsEmbed)>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in, and hold Shift and drag to move along it; Reset zoom shows the whole period again. Enlarge shows a chart over the whole screen, with its own Reset zoom (Esc to close).</td></tr>
 </table>
+</cfif>
 </cfoutput>
-<div id="statsRoot">
+<div id="statsRoot"<cfif len(statsEmbed)> class="statsEmbed statsOnly-<cfoutput>#statsEmbed#</cfoutput>"</cfif>>
 	<div class="statsBar">
 		<div class="statsGroup statsPeriods" role="group" aria-label="Period">
 			<button type="button" class="k-button" data-days="7">7 days</button>
@@ -156,9 +169,9 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 				<div id="statsTableWrap" style="overflow-x: auto;"></div>
 			</details>
 		</div>
-		<div class="statsCard statsWide">
+		<div class="statsCard statsWide statsCardSources">
 			<h3>Where people came from</h3>
-			<div class="statsNote">People from each kind of site, counted once a day. <a href="javascript:createAdminInterfaceWindow(117);">Traffic Sources</a> lists every site.</div>
+			<div class="statsNote">People from each kind of site, counted once a day. <span class="statsSelfLink"><a href="javascript:createAdminInterfaceWindow(117);">Traffic Sources</a> lists every site.</span><span class="statsEmbedOnly">Click a column for the pages its people landed on and the visitors.</span></div>
 			<div class="statsChart" id="statsSources"></div>
 		</div>
 		<!--- Search engines (owner, 2026-12-19: "a new chart showing the clicks by each search engine"): people who came from each one. --->
@@ -176,9 +189,9 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 			<h3>Countries</h3>
 			<div id="statsCountries"></div>
 		</div>
-		<div class="statsCard statsWide">
+		<div class="statsCard statsWide statsCardPosts">
 			<h3>Most read</h3>
-			<div class="statsNote">Click a post to see its reads over the period.</div>
+			<div class="statsNote">Click a post to see its reads over the period, and its readers.</div>
 			<div class="statsChart" id="statsPosts"></div>
 			<div id="statsPostDetail" style="display: none; margin-top: 12px;">
 				<h3 id="statsPostTitle"></h3>
@@ -762,7 +775,7 @@ $(document).ready(function () {
 	does. A visitor opens their own window. Only what the visitor log still has. */
 	function visitorsSection(body, e, r) {
 		if (!r.visitors) { return; }
-		var box = $('<div class="statsVisitors"></div>').appendTo(body);
+		var box = $('<div class="statsVisitorList"></div>').appendTo(body);
 		box.append('<h4 class="statsDrillHeading">Visitors' + (r.visitorCount > r.visitors.length ? " (the " + r.visitors.length + " with the most visits, of " + num(r.visitorCount) + ")" : r.visitorCount ? " (" + num(r.visitorCount) + ")" : "") + "</h4>");
 		var list = $("<div></div>"), note = $('<div class="statsNote statsVisitorNote"></div>');
 		var show = function (vs) {
@@ -1050,6 +1063,7 @@ $(document).ready(function () {
 
 	function period(days) {
 		var today = ymd(new Date());
+		state.days = days;
 		root.find(".statsPeriods .k-button").each(function () { $(this).toggleClass("k-primary", String($(this).data("days")) === String(days)); });
 		state.grain = "";
 		state.history = [];
@@ -1109,6 +1123,8 @@ $(document).ready(function () {
 		var resizeTimer = 0, drawnWidth = root.width();
 		$(window).on("resize.statsWindow", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if ($("#statsRoot").length) { if (state.data && root.width() && root.width() !== drawnWidth) { drawnWidth = root.width(); render(state.data); } } else { $(window).off("resize.statsWindow"); } }, 200); });
 	}
+	// The window it sits in changes the period (Traffic Sources' buttons).
+	root.on("statsPeriod", function (e, days) { if (String(days) !== String(state.days)) { period(days); } });
 	draw.ready(function () { period(cfg.days); });
 });
 </script>

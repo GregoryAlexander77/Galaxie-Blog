@@ -1253,8 +1253,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 	public string function engineName(required string site) output="false"
 			hint="The search engine's name for a Search site (AdminHome.cfc sourceType): google.co.uk and news.google.com are Google, cn.bing.com is Bing." {
 		var names = { "google": "Google", "bing": "Bing", "duckduckgo": "DuckDuckGo", "yahoo": "Yahoo", "baidu": "Baidu", "yandex": "Yandex",
-			"ecosia": "Ecosia", "startpage": "Startpage", "brave": "Brave", "qwant": "Qwant" };
-		var found = reMatchNoCase("(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant)\.", arguments.site);
+			"ecosia": "Ecosia", "startpage": "Startpage", "brave": "Brave", "qwant": "Qwant", "kagi": "Kagi" };
+		var found = reMatchNoCase("(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant|kagi)\.", arguments.site);
 		var word = "";
 		if (arrayLen(found)) {
 			word = lCase(reReplace(found[1], "[^a-zA-Z]", "", "all"));

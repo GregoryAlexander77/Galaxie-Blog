@@ -22,6 +22,15 @@ license, jsGrid otherwise, sorted and paged in the browser (a week's posts are f
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="#blockClass#">Every post read in the last 7 days, by people (bots left out), most read first. Click a heading to sort, or a post to see its visits in the Visitor Log.</td></tr>
 </table>
+</cfoutput>
+<!--- The most read posts chart from Statistics above the grid (2026-12-26, owner: "should we make everything consistent", then "yes"): a post
+opens its reads over the week and its readers, in the same details window. --->
+<cfif application.blog.users.windowOpens(138)>
+	<cfset statsEmbedOnly = "posts">
+	<cfset statsEmbedDays = 7>
+	<cfinclude template="statisticsEmbed.cfm">
+</cfif>
+<cfoutput>
 <div id="mostReadGrid" style="margin-top: 8px;"></div>
 </cfoutput>
 <script>
