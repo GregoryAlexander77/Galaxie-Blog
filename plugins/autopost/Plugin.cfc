@@ -1361,7 +1361,7 @@ component output="false" {
 			"oauth_consumer_key": arguments.keys.apiKey,
 			"oauth_nonce": len(arguments.nonce) ? arguments.nonce : lCase(replace(createUUID(), "-", "", "all")),
 			"oauth_signature_method": "HMAC-SHA1",
-			"oauth_timestamp": len(arguments.timestamp) ? arguments.timestamp : toString(int(dateDiff("s", createDateTime(1970, 1, 1, 0, 0, 0), dateConvert("local2utc", now())))),
+			"oauth_timestamp": len(arguments.timestamp) ? arguments.timestamp : toString(int(createObject("java", "java.lang.System").currentTimeMillis() / 1000)),
 			"oauth_token": arguments.keys.accessToken,
 			"oauth_version": "1.0"
 		};

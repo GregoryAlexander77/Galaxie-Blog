@@ -276,7 +276,9 @@ component output="false" hint="Approving a release from the blog's admin before 
 	}
 
 	private date function utcNow() output="false" {
-		return dateConvert("local2utc", now());
+		// As a plain date: ColdFusion's dateConvert gives one that still knows it is UTC, and dateDiff and dateCompare with a plain date were then
+		// off by the server's time zone (2026-12-27: 8 hours in Pacific time, so an old request looked open and quick mode lasted longer).
+		return parseDateTime(dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd HH:nn:ss"));
 	}
 
 	private string function utcText(required date d) output="false" {

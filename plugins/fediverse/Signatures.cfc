@@ -190,7 +190,7 @@ component output="false" {
 		}
 		if (len(arguments.req.headers.date ?: "")) {
 			when = parseHttpDate(arguments.req.headers.date);
-			if (not isDate(when) or abs(dateDiff("n", when, dateConvert("local2utc", now()))) gt 720) {
+			if (not isDate(when) or abs(dateDiff("n", when, parseDateTime(dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd HH:nn:ss")))) gt 720) {
 				return { "ok": false, "message": "The request's date is too far from now." };
 			}
 		} else if (not listFindNoCase(arguments.sig.headers, "(created)", " ")) {
@@ -236,7 +236,7 @@ component output="false" {
 		try {
 			parser = createObject("java", "java.text.SimpleDateFormat").init("EEE, dd MMM yyyy HH:mm:ss zzz", createObject("java", "java.util.Locale").US);
 			parser.setTimeZone(createObject("java", "java.util.TimeZone").getTimeZone("GMT"));
-			// As a UTC date-time without a zone, to compare with dateConvert("local2utc", now()).
+			// As a UTC date-time without a zone, to compare with the time now in UTC, a plain date too.
 			local.ms = parser.parse(trim(arguments.text)).getTime();
 			return dateAdd("s", int(local.ms / 1000), createDateTime(1970, 1, 1, 0, 0, 0));
 		} catch (any parseError) {

@@ -1592,7 +1592,7 @@ component output="false" {
 	}
 
 	private string function epochSeconds() {
-		return toString(int(dateDiff("s", createDateTime(1970, 1, 1, 0, 0, 0), dateConvert("local2utc", now()))));
+		return toString(int(createObject("java", "java.lang.System").currentTimeMillis() / 1000));
 	}
 
 	private struct function cleanRecord(required struct record) {

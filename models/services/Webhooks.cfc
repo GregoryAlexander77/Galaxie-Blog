@@ -122,7 +122,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 		}
 
 		if (not len(problem)) {
-			timestamp = toString(int(dateDiff("s", createDateTime(1970, 1, 1, 0, 0, 0), dateConvert("local2utc", now()))));
+			timestamp = toString(int(createObject("java", "java.lang.System").currentTimeMillis() / 1000));
 			body = delivery.getPayload();
 			try {
 				cfhttp(method="post", url=hook.getUrl(), timeout=variables.timeoutSeconds, redirect=false, throwOnError=false, charset="utf-8", result="answer") {
