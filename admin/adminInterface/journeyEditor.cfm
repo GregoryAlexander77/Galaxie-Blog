@@ -102,7 +102,7 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 				<ul id="jeHelp" style="display: none;">
 					<li>Drag a stop by its handle to change the order, or drag its pin on the map to move it.</li>
 					<li>Click the map to add a stop, or to make the road go a certain way.</li>
-					<li>Click the road to add an <b>alternate route</b>, another road readers can take, or a <b>connector</b>, a short dotted line with a sign that points the way to another place. Beside the road, a connector's sign stands where you clicked. It can have an icon, such as an airport, and a place card and pictures for readers who tap it.</li>
+					<li>Click the road to add an <b>alternate route</b>, another road readers can take, or a <b>connector</b>, a short dotted line with a sign that points the way to another place. A connector can also start at a stop: click its pin. Beside the road, its sign stands where you clicked. It can have an icon, such as an airport, and a place card and pictures for readers who tap it.</li>
 					<li>Tick <b>Optional detour</b> to take a stop off the road: readers can add it to the trip, or drive past.</li>
 				</ul>
 				<div class="gpScroll">

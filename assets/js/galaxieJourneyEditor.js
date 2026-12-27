@@ -153,9 +153,17 @@
 		pins.forEach(function (pin) { pin.remove(); });
 		pins = trip.points.map(function (p) {
 			var e = galaxiePlaces.pinElement(p.via ? "" : ++number, p.via), pin;
-			e.addEventListener("click", function (event) { event.stopPropagation(); });
+			var dragged = 0;
+			// A stop offers a connector too (2026-12-27, owner: from the end of the trip there was no road to click).
+			e.addEventListener("click", function (event) {
+				var on = roadLine.length > 1 && nearestOn(roadLine, p.lat, p.lon);
+				event.stopPropagation();
+				if (p.via || !on || Date.now() - dragged < 300) { return; }
+				if (popup) { popup.remove(); }
+				popup = new maplibregl.Popup({ closeButton: false, offset: 16 }).setLngLat([p.lon, p.lat]).setDOMContent($('<div class="gpAsk"></div>').append(button("Add a connector here", "diamond-turn-right", "", function () { popup.remove(); addConnector(on); }))[0]).addTo(map);
+			});
 			pin = new maplibregl.Marker({ element: e, draggable: true }).setLngLat([p.lon, p.lat]).addTo(map);
-			pin.on("dragend", function () { var at = pin.getLngLat(); p.lat = at.lat; p.lon = at.lng; route(); });
+			pin.on("dragend", function () { var at = pin.getLngLat(); dragged = Date.now(); p.lat = at.lat; p.lon = at.lng; route(); });
 			return pin;
 		});
 		drawDetours();
@@ -253,17 +261,29 @@
 		now = box.children().eq(n).find("input, textarea")[k];
 		if (now) { now.focus({ preventScroll: true }); try { now.setSelectionRange(a, z); } catch (e) {} }
 	}
-	// Where a road from one of the trip's stops leaves the trip's own road for good: the rest of it is the detour.
-	function leaves(line) {
-		var near = {}, i, k, n, a, b, x, y, cell = function (p) { return Math.round(p[1] * 1000) + "," + Math.round(p[0] * 1000); };
+	// Which points of a line lie on the trip's own road.
+	function touching(line) {
+		var near = {}, i, k, n, a, b, cell = function (p) { return Math.round(p[1] * 1000) + "," + Math.round(p[0] * 1000); };
 		for (i = 1; i < roadLine.length; i++) {
 			a = roadLine[i - 1]; b = roadLine[i]; n = Math.max(1, Math.ceil(km(a, b) / 0.07));
 			for (k = 0; k <= n; k++) { near[cell([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n])] = 1; }
 		}
-		for (i = line.length - 1; i >= 0; i--) {
-			for (x = -1; x <= 1; x++) { for (y = -1; y <= 1; y++) { if (near[(Math.round(line[i][1] * 1000) + y) + "," + (Math.round(line[i][0] * 1000) + x)]) { return i; } } }
+		return line.map(function (p) {
+			for (var x = -1; x <= 1; x++) { for (var y = -1; y <= 1; y++) { if (near[(Math.round(p[1] * 1000) + y) + "," + (Math.round(p[0] * 1000) + x)]) { return true; } } }
+			return false;
+		});
+	}
+	// Where a road from one of the trip's stops leaves the trip's own road for good: the rest of it is the detour.
+	function leaves(line) { return touching(line).lastIndexOf(true); }
+	// The same for a connector, which may cross the trip's road later on: where it stops running along it.
+	function parts(line) {
+		var on = touching(line), last = 0, run = 0, i;
+		for (i = 1; i < line.length; i++) {
+			run = on[i] && on[i - 1] ? run + km(line[i - 1], line[i]) : 0;
+			if (run > 1 || last === i - 1 && on[i]) { last = i; }
 		}
-		return -1;
+		// All the way along the trip, there is nothing else to show.
+		return longOf(line.slice(last)) < 0.5 ? 0 : last;
 	}
 	// The shortest of the roads from some places on the trip to p, or nothing and why. off: only the part after it has left the trip's road.
 	function shortest(from, p, off) {
@@ -491,14 +511,17 @@
 		});
 	}
 	function findConnector(c, then) {
-		var asked = c.asked = (c.asked || 0) + 1;
+		var asked = c.asked = (c.asked || 0) + 1, way, from;
 		status("Finding the road to " + c.name + "…");
 		$.ajax({ type: "post", url: S.base + "/api/Media.cfc?method=journeyConnector", dataType: "json", data: $.extend({ csrfToken: S.csrfToken, fromLat: c.lat, fromLon: c.lon, toLat: c.toLat, toLon: c.toLon }, S.owner) }).then(function (r) {
 			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
 			if (asked !== c.asked) { return; }
 			status(r && r.success ? miles : (r && r.message) || "The road could not be looked up. Please try again.");
 			if (!r || !r.success) { return; }
-			roads = roads.filter(function (x) { return x.of !== c; }); roads.push({ of: c, line: decode(r.road) });
+			// The road there can follow the trip for miles (2026-12-27, owner: "the connecter overlaps the route"). It starts where the two part.
+			way = decode(r.road); from = parts(way); way = way.slice(from);
+			if (from) { from = nearestOn(roadLine, way[0][1], way[0][0]); c.lat = from.lat; c.lon = from.lon; }
+			roads = roads.filter(function (x) { return x.of !== c; }); roads.push({ of: c, line: way });
 			if (then) { then(); }
 			show(c); drawConnectors();
 		}, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } status("The road could not be looked up. Please try again."); });
