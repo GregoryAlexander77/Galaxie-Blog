@@ -30,7 +30,8 @@
 		}
 	}
 	// Time zone logic
-	z = getTimeZoneInfo();
+	// A copy (2026-12-27): BoxLang doesn't let the struct getTimeZoneInfo() gives be changed.
+	z = duplicate(getTimeZoneInfo());
 	if (not find("-", z.utcHourOffset)) {
 		utcPrefix = "-";
 	} else {
