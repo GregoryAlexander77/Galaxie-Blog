@@ -51,6 +51,15 @@
 	}
 	function results(values) { return galaxieMaps.find(values).then(function (r) { return r.results || []; }); }
 
+	// Without an Azure Maps key: the blog's own search (2026-12-26, owner), models/services/PlaceSearch.cfc. Its places are already as above.
+	function lookUpHere(text, more) {
+		return Promise.resolve($.ajax({ type: "post", url: set.find, dataType: "json", data: { query: text, countries: more.countrySet, near: more.lat ? more.lat + "," + more.lon : "" } })).then(function (r) {
+			if (typeof r === "string") { r = JSON.parse(r); }
+			if (!r || !r.success) { throw new Error("No answer"); }
+			return r.places.map(function (p) { return $.extend(p, { bounds: p.bounds || null }); });
+		}, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } throw new Error("No answer"); });
+	}
+
 	// Parks, landmarks and towns come first, then streets and addresses, then the rest (2026-12-25: "Delicate Arches National Park" found
 	// only a crossing of two roads).
 	function lookUp(text, more) {
@@ -116,20 +125,22 @@
 
 	function search(o) {
 		// A second box in the same window (input) uses the first one's countries.
-		var first = $("#" + o.id + "Search"), input = o.input || first, hasSearch = first.data("search") === 1, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries"), $("#" + o.id + "Default"), o.say || $.noop), say = o.say || $.noop, failed = false;
+		var first = $("#" + o.id + "Search"), input = o.input || first, hasKey = first.data("search") === 1, ownMap = o.id === "je", hasSearch = hasKey || ownMap, chosen = o.input ? $("#" + o.id + "Countries").data("kendoMultiSelect") : countries($("#" + o.id + "Countries"), $("#" + o.id + "Default"), o.say || $.noop), say = o.say || $.noop, failed = false;
 		// Why there is nothing (2026-12-26, owner): without a key, or when the search fails, it isn't the name. Kendo writes its own text only once.
 		function nothing() {
-			// The Journey window's own map needs no key. Azure draws the other two, so without one there is no map to click.
-			var ownMap = o.id === "je", also = "<p>You can still " + (ownMap || hasSearch ? "click the map, or " : "") + "type a latitude and longitude, like 37.62, -112.17.</p>";
+			// The Journey window needs no key: its map is its own, and the blog finds the places. Azure draws the other two, so without one there
+			// is no map to click.
+			var also = "<p>You can still " + (hasSearch ? "click the map, or " : "") + "type a latitude and longitude, like 37.62, -112.17.</p>";
 			if (!hasSearch) {
-				return '<div class="gpNothing"><p>' + (ownMap ? "Place search needs" : "The map and the place search need") + ' an Azure Maps key.</p>' + also
+				return '<div class="gpNothing"><p>The map and the place search need an Azure Maps key.</p>' + also
 					+ '<p><a href="javascript:void(0)" onclick="createAdminInterfaceWindow(38, \'azuremapslibrary\', \'azureMapsApiKey\')">Add the key in Blog Options</a></p></div>';
 			}
-			return failed ? '<div class="gpNothing"><p>The search didn\'t work. Please try again, or check the Azure Maps key in Blog Options.</p>' + also + "</div>" : "Nothing found. Try another name.";
+			return failed ? '<div class="gpNothing"><p>The search didn\'t work. Please try again' + (hasKey ? ", or check the Azure Maps key in Blog Options" : " in a minute") + ".</p>" + also + "</div>" : "Nothing found. Try another name.";
 		}
 		function answer(options, places) { options.success(places); box.noData.children().first().html(nothing()); }
 		var box = input.kendoAutoComplete({
-			minLength: 3, delay: 300, height: 340, dataTextField: "name", highlightFirst: true,
+			// The free search is run by volunteers: it is asked when the typing stops, not at every letter.
+			minLength: 3, delay: hasKey ? 300 : 600, height: 340, dataTextField: "name", highlightFirst: true,
 			template: function (p) {
 				var line = $("<div></div>").append($('<div class="gpName"></div>').text(p.name));
 				if (p.address && p.address !== p.name) { line.append($('<div class="gpAddress"></div>').text(p.address)); }
@@ -144,7 +155,7 @@
 					// A place's numbers work too, and need no search.
 					if (typed && Math.abs(typed[1]) <= 85 && Math.abs(typed[2]) <= 180) { options.success([{ name: typed[1] + ", " + typed[2], address: "This latitude and longitude", lat: +typed[1], lon: +typed[2], bounds: null, typed: true }]); return; }
 					if (!hasSearch) { answer(options, []); return; }
-					lookUp(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { failed = false; answer(options, places); }, function () {
+					(hasKey ? lookUp : lookUpHere)(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { failed = false; answer(options, places); }, function () {
 						failed = true;
 						// An empty list, not an error: the list then opens and says it.
 						answer(options, []);
@@ -175,7 +186,7 @@
 		if (text) { b.append(document.createTextNode(text)); }
 		return title ? b.attr({ title: title, "aria-label": title }) : b;
 	}
-	var set = { upload: "", countries: "", wikipedia: "en" };
+	var set = { upload: "", find: "", countries: "", wikipedia: "en" };
 	function settings(values) { $.extend(set, values); }
 
 	// Sends one picture to the blog, made smaller first (galaxiePictures.js), and gives back its address there.
@@ -241,12 +252,13 @@
 	function sheet(o) {
 		var root = $('<div class="gpSheet"></div>'), save = button("Save", "", "", function () { o.save(); shut(); }).addClass("k-primary"), w;
 		function shut() { w.destroy(); if (o.closed) { o.closed(); } }
-		root.append(o.body, $('<div class="gpFoot"></div>').append(save, button("Cancel", "", "", function () { w.close(); })));
+		// Only something to read: one button, and nothing to save.
+		root.append(o.body, $('<div class="gpFoot"></div>').append(o.save ? [save, button("Cancel", "", "", function () { w.close(); })] : button("OK", "", "", shut).addClass("k-primary")));
 		w = root.appendTo(document.body).kendoWindow({
 			title: o.title, modal: true, width: Math.min(o.width || 620, $(window).width() - 20), maxHeight: Math.floor($(window).height() * 0.92) - 45, resizable: false, actions: ["Close"], animation: false,
 			close: function (e) {
 				e.preventDefault();
-				if (o.changed()) { galaxieConfirm("Close without saving?", "The changes in this window are lost.", shut); } else { shut(); }
+				if (o.changed && o.changed()) { galaxieConfirm("Close without saving?", "The changes in this window are lost.", shut); } else { shut(); }
 			}
 		}).data("kendoWindow");
 		w.center();

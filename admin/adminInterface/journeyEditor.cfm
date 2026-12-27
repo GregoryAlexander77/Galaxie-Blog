@@ -64,7 +64,19 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	#jeConnectors .fa-diamond-turn-right { flex: none; width: 24px; text-align: center; }
 	.jeFrame { width: 854px; max-width: 100%; height: 564px; border: 0; display: block; margin: 0 auto; border-radius: 4px; }
 	.jeFrame.phone { width: 340px; height: 350px; }
-	.jeParts { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 8px 14px; align-items: center; }
+	.jeParts { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 8px 14px; align-items: center; }
+	.jeParts.two { grid-template-columns: minmax(0, 1fr) 190px 170px; }
+	.jeParts b { font-weight: 600; }
+	.jeHeights { margin-bottom: 18px; }
+	.jeHeights svg { display: block; width: 100%; height: 90px; margin: 8px 0; }
+	.jeHeights path { fill: currentColor; opacity: .35; }
+	.jeNumbers { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+	.jeNumbers label { margin-right: 6px; }
+	.jeNumbers .k-numerictextbox { width: 110px; }
+	.jeDetail { display: inline-block; margin-right: 22px; }
+	.jeDetailLinks { margin-top: 8px; }
+	.jeDetailLinks a { margin-right: 18px; }
+	@media (max-width: 600px) { .jeParts, .jeParts.two { grid-template-columns: 1fr 1fr; } .jeParts > .jePart { grid-column: 1 / -1; } .jeParts > .jeHead { display: none; } }
 	.jeParts .k-dropdown { width: 100%; }
 	.jeThumb { width: 120px; height: 74px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 8px; }
 </style>
@@ -101,6 +113,9 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	<div class="jeView" id="jeView-options" style="display: none;">
 		<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 			<colgroup><col style="width: 24%"><col></colgroup>
+			<!--- What readers see about the road (2026-12-26, owner): one line each, and the explanation in a window of its own. --->
+			<cfsavecontent variable="journeyDetailBoxes"><cfloop array="#[ [ "jeShowScore", "Interest" ], [ "jeShowElevation", "Elevation" ], [ "jeShowTraffic", "Traffic" ], [ "jeShowWeather", "Weather" ] ]#" index="journeyDetail"><span class="jeDetail"><input type="checkbox" id="#journeyDetail[1]#" class="k-checkbox"><label for="#journeyDetail[1]#" class="k-checkbox-label">#journeyDetail[2]#</label></span></cfloop>
+				<div class="jeDetailLinks"><a href="##" id="jeAboutDetails" role="button">What are these?</a><a href="##" id="jeEditDetails" role="button">Edit the road details</a></div></cfsavecontent>
 			<cfset journeyRowsOut = [
 				[ "Words" ],
 				[ "Title:", '<input type="text" id="jeTitle" class="k-textbox" maxlength="120" style="width: 95%;">', "Shown over the cover, before the reader presses Play." ],
@@ -110,7 +125,7 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 				[ "Cover picture:", '<span id="jeCoverPick"></span>', "Shown until the reader presses Play, on your post cards and when the post is shared. Without one, the cards and shared links show a picture of the map with the player's buttons, made each time you save, and the hero shows the first picture of the trip." ],
 				[ "The drive" ],
 				[ "Speed:", '<select id="jeSpeed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>', "The speed it starts with. Readers can change it while it plays." ],
-				[ "Pace:", '<select id="jePace"><option value="steady">One steady speed</option><option value="interest">Faster through quiet stretches</option></select>', "Faster through quiet stretches goes by the scenic scores you give." ],
+				[ "Pace:", '<select id="jePace"><option value="steady">One steady speed</option><option value="interest">Faster through quiet stretches</option></select>', "Faster through quiet stretches goes by the interest scores you give, under Road details." ],
 				[ "Camera:", '<select id="jeDistance"><option value="closer">Closer</option><option value="normal">Normal</option><option value="wider">Farther away</option></select>', "" ],
 				[ "Map:", '<select id="jeMapKind"><option value="satellite">Satellite pictures</option><option value="map">Street map</option></select>', "The satellite pictures cover the United States only. Choose the street map for other countries." ],
 				[ "Map credits:", '<select id="jeCredits"><option value="tucked">Tucked away</option><option value="shown">Always shown</option></select>', "Who made the map has to be named. Tucked away shows it for five seconds, then folds it into a small &##9432; button that opens it again." ],
@@ -124,7 +139,7 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 				[ "Last stop:", '<select id="jeEnd"><option value="circle">A circle</option><option value="flag">A flag</option><option value="star">A star</option><option value="camera">A camera</option><option value="heart">A heart</option><option value="picture">A small round picture</option></select>', "The mark on the map where the trip ends. The map moves in on it when the drive is over." ],
 				[ "Round picture:", '<span id="jeEndPick"></span>', "Without one, the last stop's first picture is used." ],
 				[ "Road details" ],
-				[ "Interest:", '<input type="checkbox" id="jeShowScore" class="k-checkbox"> <label for="jeShowScore" class="k-checkbox-label">Score the road from 1 to 10, and color it by its score</label> <a href="##" id="jeEditScores" role="button" style="margin-left: 10px;">Edit the scores</a>', "A window with every part of the trip opens after you press Save journey." ]
+				[ "Show readers:", journeyDetailBoxes, "" ]
 			]>
 			<cfloop array="#journeyRowsOut#" index="journeyLine">
 				<cfif arrayLen(journeyLine) eq 1>
@@ -159,5 +174,6 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 <link rel="stylesheet" href="#application.baseUrl#/assets/libs/maplibre/maplibre-gl.css?v=5.24.0">
 <script>window.galaxieJourneySettings = #replace(serializeJSON(journeySettings), "</", "<\/", "all")#;</script>
 <script src="#application.baseUrl#/assets/libs/maplibre/maplibre-gl.js?v=5.24.0"></script>
+<script src="#application.baseUrl#/assets/js/galaxieElevation.js?v=#journeyVersion('js/galaxieElevation.js')#"></script>
 <script src="#application.baseUrl#/assets/js/galaxieJourneyEditor.js?v=#journeyVersion('js/galaxieJourneyEditor.js')#"></script>
 </cfoutput>

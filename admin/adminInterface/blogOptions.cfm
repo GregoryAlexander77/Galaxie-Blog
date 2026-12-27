@@ -2285,6 +2285,27 @@
 		<cfif session.isMobile></tr><tr></cfif>
 			<td <cfif session.isMobile>colspan="2"</cfif> class="#thisContentClass#"><input type="number" id="mapRequestsPerDay" name="mapRequestsPerDay" class="k-textbox" min="0" max="999999999" value="#application.blog.mapRequests.getDailyLimit()#" style="width: 130px;"></td>
 		  </tr>
+		  <!--- Journeys' weather and place search (2026-12-26). --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  <tr height="2px"><td align="left" valign="top" colspan="2" class="border #thisContentClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#thisContentClass#">Journeys can show the weather at each stop. In the United States it comes from the National Weather Service, free and without a key. Elsewhere it uses your Azure Maps key, up to this many requests a day. Azure's first 1,000 a month are free.</td>
+		  </tr>
+		  <tr>
+			<td <cfif session.isMobile>colspan="2"<cfelse>align="right" style="width: 20%"</cfif> class="#thisContentClass#"><label for="weatherRequestsPerDay">Weather requests a day:</label></td>
+		<cfif session.isMobile></tr><tr></cfif>
+			<td <cfif session.isMobile>colspan="2"</cfif> class="#thisContentClass#"><input type="hidden" name="placeSearchPosted" value="1"><input type="number" id="weatherRequestsPerDay" name="weatherRequestsPerDay" class="k-textbox" min="0" max="999999" value="#application.blog.weather.getDailyLimit()#" style="width: 130px;"></td>
+		  </tr>
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  <tr height="2px"><td align="left" valign="top" colspan="2" class="border #thisContentClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#thisContentClass#">Without an Azure Maps key, the Journey window finds places with Photon, a free search of OpenStreetMap. Your blog asks it, only while you search. Leave the address as it is unless you run your own Photon.</td>
+		  </tr>
+		  <tr>
+			<td <cfif session.isMobile>colspan="2"<cfelse>align="right" style="width: 20%"</cfif> class="#thisContentClass#"><label for="placeSearchUrl">Place search address:</label></td>
+		<cfif session.isMobile></tr><tr></cfif>
+			<td <cfif session.isMobile>colspan="2"</cfif> class="#thisContentClass#"><input type="url" id="placeSearchUrl" name="placeSearchUrl" class="k-textbox" maxlength="300" value="#encodeForHTMLAttribute(application.blog.placeSearch.getAddress())#" style="width: 95%;"></td>
+		  </tr>
 		</cfoutput>
 		  <!-- Border -->
 		  <tr height="2px">

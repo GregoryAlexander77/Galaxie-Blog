@@ -115,6 +115,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		this.mapRequests = createObject("component", application.modelsComponentPath & ".services.MapRequests").init();
 		// Road trips that play in a post's hero (2026-12-25): models/services/Journeys.cfc.
 		this.journeys = createObject("component", application.modelsComponentPath & ".services.Journeys").init(this);
+		// The weather at a journey's stops, and the place search of a blog without an Azure Maps key (2026-12-26).
+		this.weather = createObject("component", application.modelsComponentPath & ".services.Weather").init();
+		this.placeSearch = createObject("component", application.modelsComponentPath & ".services.PlaceSearch").init();
 		this.themes = createObject("component", application.modelsComponentPath & ".services.Themes").init(this);
 		this.users = createObject("component", application.modelsComponentPath & ".services.Users").init(this);
 		this.visitors = createObject("component", application.modelsComponentPath & ".services.Visitors").init(this);

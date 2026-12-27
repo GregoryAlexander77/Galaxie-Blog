@@ -9,7 +9,7 @@
 	var S = window.galaxieJourneySettings, old = S.journey || null;
 	var trip = old || {
 		title: S.title, subtitle: "", cover: "", follow: "road", map: "satellite", speed: "normal", pace: "steady", photos: "card", photosPhone: "fill",
-		photoSeconds: 4, distance: "normal", units: galaxiePlaces.units(), showScore: false, end: "circle", endPicture: "", lineColor: "#ff7a1a",
+		photoSeconds: 4, distance: "normal", units: galaxiePlaces.units(), showScore: false, showElevation: false, showTraffic: false, showWeather: false, end: "circle", endPicture: "", lineColor: "#ff7a1a",
 		points: (S.fromRoute || []).map(function (r) { return $.extend(point(r.lat, r.lon, r.name), r.details); })
 	};
 	var map = null, ready = false, pins = [], asking = 0, waiting = 0, changed = false, filesFor = null, popup = null, phone = false;
@@ -20,7 +20,7 @@
 	trip.credits = trip.credits || "tucked";
 	var LISTS = { jeUnits: "units", jeSpeed: "speed", jePace: "pace", jeDistance: "distance", jeMapKind: "map", jeCredits: "credits", jeFollow: "follow", jePhotos: "photos", jePhotosPhone: "photosPhone", jePhotoSeconds: "photoSeconds", jeEnd: "end" };
 
-	function point(lat, lon, name, via) { return { lat: +lat, lon: +lon, name: name || "", via: !!via, score: 0, pictures: [], kind: "stop", services: [], card: null }; }
+	function point(lat, lon, name, via) { return { lat: +lat, lon: +lon, name: name || "", via: !!via, score: 0, traffic: 0, pictures: [], kind: "stop", services: [], card: null }; }
 	function status(text) { $("#jeStatus").text(text || ""); }
 	function warn(title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: $("<i>").text(message).html(), icon: "k-ext-warning", width: S.alertWidth })); }
 	function stops() { return trip.points.filter(function (p) { return !p.via; }); }
@@ -561,8 +561,22 @@
 	$("#jeMore").on("click", function (e) { var open = $("#jeHelp").toggle().is(":visible"); e.preventDefault(); $(this).attr("aria-expanded", open ? "true" : "false").text(open ? "Hide this" : "What else can I do here?"); });
 	$("#jeTitle").val(trip.title).on("input", function () { trip.title = this.value; changed = true; });
 	$("#jeSubtitle").val(trip.subtitle).on("input", function () { trip.subtitle = this.value; changed = true; });
-	$("#jeShowScore").prop("checked", trip.showScore).on("change", function () { trip.showScore = this.checked; changed = true; justOn = this.checked; $("#jeEditScores").toggle(this.checked); });
-	$("#jeEditScores").toggle(!!trip.showScore).on("click", function (e) { e.preventDefault(); if (stops().length > 1) { scoresWindow($.noop); } });
+	// What readers see about the road. Weather needs nothing from here, so its box opens no window.
+	var DETAILS = { jeShowScore: "showScore", jeShowElevation: "showElevation", jeShowTraffic: "showTraffic", jeShowWeather: "showWeather" };
+	function showLinks() { $("#jeEditDetails").toggle(!!(trip.showScore || trip.showElevation || trip.showTraffic)); }
+	$.each(DETAILS, function (id, key) {
+		$("#" + id).prop("checked", !!trip[key]).on("change", function () { trip[key] = this.checked; changed = true; if (this.checked && key !== "showWeather") { justOn = true; } showLinks(); });
+	});
+	$("#jeEditDetails").on("click", function (e) { e.preventDefault(); if (stops().length > 1) { detailsWindow($.noop); } else { warn("Add the stops first", "The road details are about the road between the stops."); } });
+	$("#jeAboutDetails").on("click", function (e) {
+		e.preventDefault();
+		galaxiePlaces.sheet({ title: "Road details", width: 560, body: $('<div><p><b>Interest</b> is your score for each part of the road, from 1 to 10. It colors the road.</p>'
+			+ "<p><b>Elevation</b> shows how high the road is, how much it climbs and its highest point. The blog looks it up for you.</p>"
+			+ "<p><b>Traffic</b> says how busy each part usually is, from wide open to congested. It colors the road when Interest is off.</p>"
+			+ "<p><b>Weather</b> shows what it's like at a stop right now, when a reader asks. The United States works without a key. Other countries need your Azure Maps key.</p>"
+			+ "<p>For the first three, a window opens after you press Save journey.</p></div>") });
+	});
+	showLinks();
 	$("#jeLineColor").val(trip.lineColor).on("input", function () { trip.lineColor = this.value; changed = true; if (ready) { map.setPaintProperty("road", "line-color", this.value); } });
 
 	function preview() {
@@ -580,22 +594,86 @@
 	$("#jeAsPhone").on("click", function () { size(true); });
 	$("#jeAsComputer").on("click", function () { size(false); });
 
-	// The road details (2026-12-26, owner): a score for each part of the trip, all in one window. It opens after Save journey is pressed, when
-	// they were just turned on or a part has no score yet, and from the Options tab. Everything starts in the middle.
-	var justOn = false;
-	function scoresWindow(then) {
-		var parts = stops().slice(1), box = $('<div class="jeParts"></div>'), scores = parts.map(function (p) { return p.score || 5; });
-		parts.forEach(function (p, i) {
-			var list = $("<select></select>").attr("aria-label", "Interest from " + stops()[i].name + " to " + p.name), n;
-			for (n = 1; n <= 10; n++) { list.append($("<option></option>").val(n).text(n === 1 ? "1, nothing to see" : n === 10 ? "10, unforgettable" : n)); }
-			box.append($("<div></div>").text((stops()[i].name || "Stop " + (i + 1)) + " to " + (p.name || "Stop " + (i + 2))), $("<div></div>").append(list));
-			list.val(scores[i]).kendoDropDownList({ change: function () { scores[i] = +this.value(); } });
-		});
-		galaxiePlaces.sheet({
-			title: "Interest", width: 640, body: $("<div></div>").append($("<p></p>").text("How interesting is each part of the road? They all start at 5, so you only change the ones that stand out."), box),
+	// The road details (2026-12-26, owner): what is ticked under Options, all in one window. It opens after Save journey is pressed, when one
+	// was just turned on or something is missing, and from the Options tab. The two for each part start in the middle.
+	var justOn = false, TRAFFIC = ["Wide open", "Light", "Steady", "Busy", "Congested"];
+	function perMeter() { return trip.units === "km" ? 1 : 3.28084; }
+	function heightsAreOld() { return !trip.heights || !trip.heights.length || trip.heightsOf !== galaxieElevation.name(roadLine); }
+	function missing() {
+		var parts = stops().slice(1);
+		return trip.showScore && parts.some(function (p) { return !p.score; }) || trip.showTraffic && parts.some(function (p) { return !p.traffic; }) || trip.showElevation && heightsAreOld();
+	}
+	// Galaxie fills it in from the road, and what it found can be changed: a sign at the pass knows better.
+	function heightsPart() {
+		var box = $('<div class="jeHeights"></div>'), found = null, unit = trip.units === "km" ? " m" : " ft", of = galaxieElevation.name(roadLine), highest, climb;
+		function number(label, meters, step) {
+			var input = $("<input>").attr("aria-label", label).val(Math.round(meters * perMeter()));
+			$(".jeNumbers", box).append($("<span></span>").append($("<label></label>").text(label + ":"), input));
+			return input.kendoNumericTextBox({ format: "n0", decimals: 0, step: step, min: label === "Highest point" ? -1500 : 0, max: 1500000, spinners: false }).data("kendoNumericTextBox");
+		}
+		function show(f) {
+			found = f;
+			box.html(galaxieElevation.svg(f.heights) + '<div class="jeNumbers"></div>');
+			highest = number("Highest point", f.highest, 10); climb = number("Climbing in all", f.climb, 100);
+			$(".jeNumbers", box).append($("<span></span>").text(trip.units === "km" ? "Both in meters." : "Both in feet."));
+		}
+		function look() {
+			box.empty().append($("<p></p>").text("Looking up the heights along the road…"));
+			galaxieElevation.of(roadLine).then(show, function (error) {
+				console.log("The heights: " + error);
+				box.empty().append($("<p></p>").text("The heights could not be looked up. You can save without them, and readers see the journey without its elevation. "), button("Try again", "", "", look));
+			}).then(function () { if (opened) { opened.center(); } });
+		}
+		var opened = null;
+		return {
+			element: box,
+			start: function (w) { opened = w; if (heightsAreOld()) { look(); } else { show({ heights: trip.heights, highest: trip.highest, climb: trip.climb }); w.center(); } },
+			keep: function () {
+				var h = highest && highest.value(), c = climb && climb.value(), was = JSON.stringify([trip.heights, trip.highest, trip.climb]);
+				if (!found) { trip.heights = []; trip.heightsOf = ""; trip.highest = trip.climb = 0; }
+				else {
+					trip.heights = found.heights; trip.heightsOf = of;
+					// Only what was typed is worked out again, or feet would drift on their way to meters and back.
+					trip.highest = h === null || h === Math.round(found.highest * perMeter()) ? found.highest : Math.round(h / perMeter());
+					trip.climb = c === null || c === Math.round(found.climb * perMeter()) ? found.climb : Math.round(c / perMeter());
+				}
+				if (JSON.stringify([trip.heights, trip.highest, trip.climb]) !== was) { changed = true; }
+			}
+		};
+	}
+	function detailsWindow(then) {
+		var parts = stops().slice(1), box = $('<div class="jeParts"></div>'), body = $("<div></div>"), heights = trip.showElevation ? heightsPart() : null, both = trip.showScore && trip.showTraffic;
+		var scores = parts.map(function (p) { return p.score || 5; }), traffic = parts.map(function (p) { return p.traffic || 3; }), shown;
+		function pick(values, i, what, names) {
+			var list = $("<select></select>").attr("aria-label", what + " from " + (stops()[i].name || "stop " + (i + 1)) + " to " + (parts[i].name || "stop " + (i + 2)));
+			names.forEach(function (text, n) { list.append($("<option></option>").val(n + 1).text(text)); });
+			box.append($("<div></div>").append(list));
+			list.val(values[i]).kendoDropDownList({ height: 340, change: function () { values[i] = +this.value(); } });
+		}
+		if (heights) { body.append($("<h4></h4>").text("Elevation"), heights.element); }
+		if (trip.showScore || trip.showTraffic) {
+			if (heights) { body.append($("<h4></h4>").text("Each part of the road")); }
+			body.append($("<p></p>").text((both ? "How interesting and how busy" : trip.showScore ? "How interesting" : "How busy") + " is each part of the road? They start in the middle, so you only change the ones that stand out."), box);
+			if (both) { box.addClass("two").append('<div class="jeHead"></div><b class="jeHead">Interest</b><b class="jeHead">Traffic</b>'); }
+			parts.forEach(function (p, i) {
+				box.append($('<div class="jePart"></div>').text((stops()[i].name || "Stop " + (i + 1)) + " to " + (p.name || "Stop " + (i + 2))));
+				if (trip.showScore) { pick(scores, i, "Interest", ["1, nothing to see", 2, 3, 4, 5, 6, 7, 8, 9, "10, unforgettable"]); }
+				if (trip.showTraffic) { pick(traffic, i, "Traffic", TRAFFIC); }
+			});
+		}
+		shown = galaxiePlaces.sheet({
+			title: "Road details", width: both ? 760 : 640, body: body,
 			changed: function () { return false; },
-			save: function () { parts.forEach(function (p, i) { if (p.score !== scores[i]) { p.score = scores[i]; changed = true; } }); justOn = false; then(); }
+			save: function () {
+				parts.forEach(function (p, i) {
+					if (trip.showScore && p.score !== scores[i]) { p.score = scores[i]; changed = true; }
+					if (trip.showTraffic && p.traffic !== traffic[i]) { p.traffic = traffic[i]; changed = true; }
+				});
+				if (heights) { heights.keep(); }
+				justOn = false; then();
+			}
 		});
+		if (heights) { heights.start(shown); }
 	}
 
 	// The pictures of the journey for the post cards (3 to 2) and for shared links (1200 by 630), drawn by the player itself in a frame that
@@ -623,7 +701,7 @@
 	}
 
 	$("#jeSave").on("click", function () {
-		if (stops().length > 1 && trip.showScore && (justOn || stops().slice(1).some(function (p) { return !p.score; }))) { scoresWindow(saveAll); return; }
+		if (stops().length > 1 && (trip.showScore || trip.showElevation || trip.showTraffic) && (justOn || missing())) { detailsWindow(saveAll); return; }
 		saveAll();
 	});
 	function saveAll() {

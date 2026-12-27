@@ -7,7 +7,7 @@ galaxiePlaces.search({ id: ..., take: ... }), assets/js/galaxiePlaces.js. --->
 <script src="#placeFile('js/galaxieStops.js')#"></script>
 <script src="#placeFile('js/galaxiePlaces.js')#"></script>
 <!--- A place card's picture is uploaded like a post's, and its words are suggested in the blog's language. --->
-<script>galaxiePlaces.settings({ countries: "#application.baseUrl#/api/Media.cfc?method=saveMapCountries&csrfToken=#encodeForURL(csrfToken)#", upload: "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=#encodeForURL(csrfToken)#", wikipedia: "#reFind('^[a-z]{2,3}$', listFirst(application.blog.getMainLanguage(), '-_')) ? listFirst(application.blog.getMainLanguage(), '-_') : 'en'#" });</script>
+<script>galaxiePlaces.settings({ find: "#application.baseUrl#/api/Media.cfc?method=findPlaces&csrfToken=#encodeForURL(csrfToken)#", countries: "#application.baseUrl#/api/Media.cfc?method=saveMapCountries&csrfToken=#encodeForURL(csrfToken)#", upload: "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=#encodeForURL(csrfToken)#", wikipedia: "#reFind('^[a-z]{2,3}$', listFirst(application.blog.getMainLanguage(), '-_')) ? listFirst(application.blog.getMainLanguage(), '-_') : 'en'#" });</script>
 <cfscript>
 	// "Search in" starts with (2026-12-26, owner): the blog's own default, or the last countries picked in this browser, or the country of
 	// this visitor's address (the visitor locations plugin, a file on the server), or the United States.

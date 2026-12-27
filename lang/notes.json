@@ -784,5 +784,10 @@
 	"journey.madeWith": "In the credits of a journey; the name is Galaxie Blog.",
 	"journey.poi": "What a stop on a map is. Lodging, Gas and Food are the services there.",
 	"journey.photoStop": "What a stop on a map is: a place worth stopping at to take a picture.",
+	"journey.climb": "Shown on a journey: how much the road goes up in all. {height} is a number with its unit: 12,300 ft of climbing.",
+	"journey.highest": "Shown on a journey at its end: Highest point 9,115 ft.",
+	"journey.traffic1": "How busy a part of the road usually is, on a journey. The five go from no cars at all to standing still: traffic1 is the emptiest.",
+	"journey.skyNow": "The weather at a stop right now. {weather} is a picture, a temperature and a word like cloudy: Now: 41 °F, partly cloudy.",
+	"journey.part": "The sky at a stop on a journey. So are clear, cloud, rain, snow, storm, fog and wind.",
 	"journey.from": "Under a place's words on a map. {name} is where they are from: Text: Wikipedia, CC BY-SA 4.0."
 }

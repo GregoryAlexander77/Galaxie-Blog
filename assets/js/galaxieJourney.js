@@ -22,6 +22,9 @@
 	var RATES = { slow: 0.6, normal: 1, fast: 1.6 }, SPEEDS = ["slow", "normal", "fast"];
 	// The stretch colors, from least to most scenic.
 	var SCORES = ["#6f8fa6", "#7fb09a", "#e2c04f", "#ef8f35", "#d9412f"];
+	// The same for the traffic, from wide open to congested.
+	var TRAFFIC = ["#3d9a63", "#a3b84a", "#e2c04f", "#ef8f35", "#c8322b"];
+	var SKIES = { clear: "\u2600\ufe0f", part: "\u26c5", cloud: "\u2601\ufe0f", rain: "\ud83c\udf27\ufe0f", snow: "\u2744\ufe0f", storm: "\u26c8\ufe0f", fog: "\ud83c\udf2b\ufe0f", wind: "\ud83d\udca8", night: "\ud83c\udf19" };
 	var STYLE = "https://tiles.openfreemap.org/styles/liberty";
 	var GROUND = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/";
 	var CREDITS = '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS</a>';
@@ -125,14 +128,14 @@
 					at = near;
 				}
 			}
-			if (!point.via) { road.stops.push({ id: "s" + n, at: at, name: String(point.name), score: +point.score || 0, pictures: slides(point), kind: point.kind, services: point.services, card: point.card }); }
+			if (!point.via) { road.stops.push({ id: "s" + n, at: at, name: String(point.name), score: +point.score || 0, traffic: +point.traffic || 0, pictures: slides(point), kind: point.kind, services: point.services, card: point.card }); }
 		});
 		// The detours, in the order they leave the road.
 		(J.detours || []).forEach(function (point, n) {
 			if (!point.line) { return; }
 			var line = [[+point.fromLon, +point.fromLat]].concat(decode(point.line));
 			detours.push({ id: "d" + n, n: n, side: true, at: along(+point.fromLon, +point.fromLat), line: line, miles: +point.miles || 0, minutes: +point.minutes || 0, place: line[line.length - 1],
-				name: String(point.name), score: 0, pictures: slides(point), own: (point.pictures || [])[0], kind: point.kind, services: point.services, card: point.card });
+				name: String(point.name), score: 0, traffic: 0, pictures: slides(point), own: (point.pictures || [])[0], kind: point.kind, services: point.services, card: point.card });
 		});
 		detours.forEach(function (j) { j.to = j.at; });
 		detours.sort(function (a, b) { return a.at - b.at; });
@@ -174,7 +177,7 @@
 	function compose() {
 		var on = detours.filter(function (j) { return added[j.n]; }).concat(others.filter(function (w) { return taken[w.n]; })).sort(function (a, b) { return a.at - b.at; });
 		var p = [], from = 0, d = [0], marks, i;
-		if (!on.length) { road = Object.assign({}, base); road.toNew = road.toBase = function (x) { return x; }; }
+		if (!on.length) { road = Object.assign({}, base); road.toNew = road.toBase = function (x) { return x; }; road.apart = function () { return false; }; }
 		else {
 			road = base;
 			marks = on.map(function (j) {
@@ -208,6 +211,8 @@
 				if (on.some(function (w) { return !w.side && s.at > w.at + 0.05 && s.at < w.to - 0.05; })) { return; }
 				road.stops.push(Object.assign({}, s, { at: i === base.stops.length - 1 ? road.km : i ? road.toNew(s.at) : 0 }));
 			});
+			// The heights are the trip's own road's: a road the reader adds has none.
+			road.apart = function (y) { return on.some(function (j) { return y > j.start + 0.01 && y < j.back - 0.01; }); };
 			on.forEach(function (j) { road.miles += j.side ? 2 * j.miles : j.miles - j.mainMiles; if (j.side) { road.stops.push(Object.assign({}, j, { at: j.there })); } });
 			road.stops.sort(function (a, b) { return a.at - b.at; });
 		}
@@ -274,12 +279,15 @@
 		return style;
 	}
 	function scoreColor(score) { return SCORES[Math.max(0, Math.min(4, Math.ceil(score / 2) - 1))]; }
+	function trafficColor(traffic) { return TRAFFIC[traffic - 1]; }
+	// Interest colors the road when both are on, and the traffic is in the words.
+	function partColor(s) { return J.showScore ? s.score ? scoreColor(s.score) : J.lineColor : s.traffic ? trafficColor(s.traffic) : J.lineColor; }
 	function lines() {
 		var parts = [], from = 0;
-		if (!J.showScore) { return { type: "FeatureCollection", features: [{ type: "Feature", properties: { c: J.lineColor }, geometry: { type: "LineString", coordinates: road.p } }] }; }
+		if (!J.showScore && !J.showTraffic) { return { type: "FeatureCollection", features: [{ type: "Feature", properties: { c: J.lineColor }, geometry: { type: "LineString", coordinates: road.p } }] }; }
 		road.stops.forEach(function (s, i) {
 			if (!i || s.side) { return; }
-			parts.push({ type: "Feature", properties: { c: s.score ? scoreColor(s.score) : J.lineColor }, geometry: { type: "LineString", coordinates: piece(from, s.at) } });
+			parts.push({ type: "Feature", properties: { c: partColor(s) }, geometry: { type: "LineString", coordinates: piece(from, s.at) } });
 			from = s.at;
 		});
 		return { type: "FeatureCollection", features: parts };
@@ -356,7 +364,7 @@
 	}
 	// A stop that is a point of interest, or has services or a place card, has its own mark. Pressing it goes there and shows the card.
 	function marked(s) { return window.galaxieStops.icons(s).length > 0 || window.galaxieStops.hasCard(s); }
-	function markOf(s) { return window.galaxieStops.mark(s, function () { if (box.classList.contains("on")) { jump(road.stops.filter(function (x) { return x.id === s.id; })[0].at, false); } }); }
+	function markOf(s) { return window.galaxieStops.mark(s, function () { if (box.classList.contains("on")) { tapped[s.id] = true; jump(road.stops.filter(function (x) { return x.id === s.id; })[0].at, false); } }); }
 
 	// ---------- the detours ----------
 
@@ -403,6 +411,7 @@
 		panel = make("div", "gj-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", what(j) + ": " + (j.side ? j.name : nameOf(j)));
 		card = window.galaxieStops.card(j.side ? j : { name: nameOf(j), card: { text: taken[j.n] ? "" : j.text } }, words, j.own && { src: j.own.src, caption: j.own.caption, credit: j.own.credit ? fill(words.photo, { name: j.own.credit }) : "" });
 		card.querySelector("h3").insertAdjacentElement("beforebegin", make("p", "gj-eyebrow", j.side && added[j.n] ? words.inTrip : what(j)));
+		if (j.side) { tapped[j.id] = true; skyLine(card, j); }
 		x.type = b.type = "button"; x.setAttribute("aria-label", words.closeCard);
 		x.addEventListener("click", function () { closeDetour(); });
 		b.addEventListener("click", function () { closeDetour(true); change(j, j.side ? !added[j.n] : !taken[j.n]); });
@@ -504,27 +513,92 @@
 		road.stops.forEach(function (s, i) { if (Math.abs(s.at - pos) < Math.abs(road.stops[best].at - pos)) { best = i; } });
 		return best;
 	}
-	function comingScore() {
-		for (var i = 1; i < road.stops.length; i++) { if (pos < road.stops[i].at && !road.stops[i].side) { return road.stops[i].score; } }
-		return 0;
+	// The stop at the end of the part of the road the car is on: its score and traffic are that part's.
+	function coming() {
+		for (var i = 1; i < road.stops.length; i++) { if (pos < road.stops[i].at && !road.stops[i].side) { return road.stops[i]; } }
+		return { score: 0, traffic: 0 };
+	}
+	function comingScore() { return coming().score; }
+
+	// ---------- the heights (2026-12-26, owner) ----------
+
+	var hasHeights = J.showElevation && (J.heights || []).length > 1 && !page.picture;
+	function number(value) { return Number(value).toLocaleString(document.documentElement.lang || undefined); }
+	// To the nearest ten on the way, which is about as well as they are known.
+	function height(meters, to) { var v = J.units === "km" ? meters : meters * 3.28084; return fill(J.units === "km" ? words.meters : words.feet, { count: number(Math.round(v / (to || 1)) * (to || 1)) }); }
+	function heightAt(at) {
+		var f = road.toBase(at) / base.km * (J.heights.length - 1), i = Math.max(0, Math.min(J.heights.length - 2, Math.floor(f)));
+		return J.heights[i] + (J.heights[i + 1] - J.heights[i]) * Math.max(0, Math.min(1, f - i));
+	}
+	function heightHere() { return hasHeights && !road.apart(pos) ? height(heightAt(pos), 10) : ""; }
+	// Over the bar: the road from the side, its way so far brighter.
+	function drawHeights() {
+		var low = Math.min.apply(null, J.heights), span = Math.max(150, Math.max.apply(null, J.heights) - low), n = 300, tops = "", on = false, i, at, x, y;
+		for (i = 0; i <= n; i++) {
+			at = road.km * i / n; x = (i / n * 1000).toFixed(1);
+			if (road.apart(at)) { if (on) { tops += "V100Z"; } on = false; continue; }
+			y = (94 - (heightAt(at) - low) / span * 90).toFixed(1);
+			tops += on ? "L" + x + " " + y : "M" + x + " 100L" + x + " " + y;
+			on = true;
+		}
+		if (on) { tops += "V100Z"; }
+		$("high").innerHTML = '<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="' + tops + '"/></svg><i><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="' + tops + '"/></svg></i>';
+	}
+
+	// ---------- the weather (2026-12-26, owner) ----------
+
+	// Asked for one stop at a time, by the blog (api/weather.cfm), and only after the reader turned it on or tapped that stop.
+	var hasWeather = J.showWeather && !page.picture && !!page.weatherUrl, skyOn = false, tapped = {}, weather = {}, weatherFrom = {};
+	function warmth(celsius) { return J.units === "km" ? Math.round(celsius) + "\u00a0\u00b0C" : Math.round(celsius * 1.8 + 32) + "\u00b0F"; }
+	function ask(s) {
+		if (!weather[s.id]) {
+			weather[s.id] = { text: "", asked: fetch(page.weatherUrl + "&stop=" + s.id, { credentials: "same-origin" }).then(function (r) { if (!r.ok) { throw new Error("The weather answered " + r.status); } return r.json(); }).then(function (w) {
+				var mine = weather[s.id];
+				if (!w.ok) { return mine; }
+				mine.icon = w.sky === "clear" && !w.day ? SKIES.night : SKIES[w.sky] || SKIES.part; mine.sky = words[w.sky] || ""; mine.text = mine.icon + " " + warmth(w.celsius);
+				if (!weatherFrom[w.from]) { weatherFrom[w.from] = true; $("src").insertAdjacentHTML("beforeend", w.from === "nws" ? ' \u00b7 <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>' : ' \u00b7 <a href="https://azure.microsoft.com/products/azure-maps" target="_blank" rel="noopener">Azure Maps</a> (AccuWeather)'); }
+				return mine;
+			}).catch(function (error) { console.log(String(error)); return weather[s.id]; }) };
+			weather[s.id].asked.then(function () { if (map) { said = ""; tell(); } });
+		}
+		return weather[s.id];
+	}
+	function skyAt(s) { return hasWeather && (skyOn || tapped[s.id]) ? ask(s) : null; }
+	// On a place card, under its name.
+	function skyLine(card, s) {
+		var line = document.createElement("p"), sky;
+		if (!hasWeather || !(skyOn || tapped[s.id])) { return; }
+		line.className = "gj-sky"; card.querySelector("h3").insertAdjacentElement("afterend", line);
+		sky = ask(s);
+		sky.asked.then(function () { if (sky.text) { line.textContent = fill(words.skyNow, { weather: sky.text + (sky.sky ? ", " + sky.sky : "") }); } else { line.remove(); } });
 	}
 	function tell() {
 		var there = pos >= road.km - 0.03, s = there ? road.stops[road.stops.length - 1] : road.stops[nearest()];
-		var gone = pos / road.km * road.miles, count = Math.round(J.units === "km" ? gone * 1.609344 : gone), score = J.showScore && !there ? comingScore() : 0;
-		var now = s.name + "|" + count + "|" + score + there, cap = $("cap"), b;
-		var part = pos / road.km;
-		$("line").style.transform = "scaleX(" + part + ")"; $("knob").style.left = part * 100 + "%";
+		var gone = pos / road.km * road.miles, count = Math.round(J.units === "km" ? gone * 1.609344 : gone), part = there ? { score: 0, traffic: 0 } : coming(), score = J.showScore ? part.score : 0, traffic = J.showTraffic ? part.traffic : 0;
+		var high = there ? "" : heightHere(), sky = skyAt(s), now = [s.name, count, score, traffic, there, high, sky && sky.text, skyOn].join("|"), cap = $("cap"), b, along = pos / road.km;
+		$("line").style.transform = "scaleX(" + along + ")"; $("knob").style.left = along * 100 + "%";
+		if (hasHeights) { $("high").style.setProperty("--done", along * 100 + "%"); }
 		if (now === said) { return; }
 		said = now;
 		b = document.createElement("b"); b.textContent = s.name;
 		cap.textContent = "";
 		cap.appendChild(b);
-		cap.appendChild(document.createTextNode(there ? ", " + words.theEnd : ", " + fill(J.units === "km" ? words.km : words.mile, { count: count })));
-		if (score) {
-			b = document.createElement("span"); b.className = "gj-score"; b.style.setProperty("--c", scoreColor(score)); b.textContent = fill(words.scenic, { score: score });
+		cap.appendChild(document.createTextNode(there ? ", " + words.theEnd : ", " + fill(J.units === "km" ? words.km : words.mile, { count: number(count) }) + (high ? " \u00b7 " + high : "") + (there ? "" : "\u2003")));
+		if (sky && sky.text) { chip(sky.text, "", sky.sky); }
+		if (score) { chip(fill(words.scenic, { score: score }), scoreColor(score)); }
+		if (traffic) { chip(words["traffic" + traffic], trafficColor(traffic)); }
+		// The whole climb, once it is done. With a road the reader added there would be more to it.
+		if (there && hasHeights && road.km === base.km) {
+			b = make("small", "gj-climb", fill(words.highest, { height: height(J.highest) }) + (J.climb ? ". " + fill(words.climb, { height: height(J.climb, 100) }) : ""));
 			cap.appendChild(b);
 		}
-		$("track").setAttribute("aria-valuenow", Math.round(part * 100)); $("track").setAttribute("aria-valuetext", cap.textContent);
+		function chip(text, color, title) {
+			var e = make("span", "gj-score", text);
+			if (color) { e.style.setProperty("--c", color); } else { e.classList.add("plain"); }
+			if (title) { e.title = title; e.setAttribute("aria-label", text + ", " + title); }
+			cap.appendChild(e);
+		}
+		$("track").setAttribute("aria-valuenow", Math.round(along * 100)); $("track").setAttribute("aria-valuetext", cap.textContent);
 		box.classList.toggle("there", there);
 		Array.prototype.forEach.call($("stops").children, function (e, i) { e.setAttribute("aria-current", road.stops[i] === s ? "true" : "false"); });
 	}
@@ -547,8 +621,8 @@
 			if (showing !== me) { return; }
 			// A picture that can't be read is passed over. A place card still has its words.
 			if (!img && !p.place) { nextPicture(); return; }
-			var f = document.createElement("figure"), i = img && img.cloneNode(), blur, hold = $("pic"), text = [p.caption, p.credit ? fill(words.photo, { name: p.credit }) : ""].filter(Boolean);
-			if (p.place) { f.className = img ? "place" : "place words"; f.appendChild(window.galaxieStops.card(p.place, words, p.own && { src: p.own.src, caption: p.own.caption, credit: p.own.credit ? fill(words.photo, { name: p.own.credit }) : "" })); put(f); return; }
+			var f = document.createElement("figure"), i = img && img.cloneNode(), blur, hold = $("pic"), card, text = [p.caption, p.credit ? fill(words.photo, { name: p.credit }) : ""].filter(Boolean);
+			if (p.place) { f.className = img ? "place" : "place words"; f.appendChild(card = window.galaxieStops.card(p.place, words, p.own && { src: p.own.src, caption: p.own.caption, credit: p.own.credit ? fill(words.photo, { name: p.own.credit }) : "" })); skyLine(card, p.at); put(f); return; }
 			i.alt = p.caption || p.stop;
 			// An upright picture in a wide space is shown whole, over a soft copy of itself.
 			if (img.naturalHeight > img.naturalWidth && hold.clientWidth > hold.clientHeight * 1.1) { f.className = "tall"; blur = img.cloneNode(); blur.className = "blur"; blur.alt = ""; f.appendChild(blur); }
@@ -571,7 +645,7 @@
 		setTimeout(function () { if (!hold.classList.contains("on")) { hold.textContent = ""; } }, 750);
 	}
 	function visit(s) {
-		s.pictures.forEach(function (p) { queue.push(Object.assign({}, p)); });
+		s.pictures.forEach(function (p) { queue.push(Object.assign({ at: s }, p)); });
 		if (queue.length && !showing) { nextPicture(); }
 	}
 
@@ -736,9 +810,10 @@
 		road.stops.forEach(function (s) {
 			var b = document.createElement("button");
 			b.type = "button"; b.textContent = s.name;
-			b.addEventListener("click", function () { goTo(s.at); run(true); });
+			b.addEventListener("click", function () { tapped[s.id] = true; goTo(s.at); run(true); });
 			$("stops").appendChild(b);
 		});
+		if (hasHeights) { drawHeights(); }
 		Array.prototype.slice.call($("track").querySelectorAll("s")).forEach(function (e) { e.remove(); });
 		road.stops.slice(1, -1).forEach(function (s) { var mark = document.createElement("s"); mark.style.left = s.at / road.km * 100 + "%"; $("track").insertBefore(mark, $("knob")); });
 	}
@@ -748,10 +823,14 @@
 	// Opened on its own, there is nothing smaller to go back to: the post is in the other tab.
 	$("full").hidden = page.full;
 	box.classList.toggle("full", isFull());
+	$("high").hidden = !hasHeights; box.classList.toggle("high", hasHeights);
+	$("sky").hidden = !hasWeather;
+	$("sky").setAttribute("aria-label", words.weather); $("sky").title = words.weather; $("sky").setAttribute("aria-pressed", "false");
+	$("sky").addEventListener("click", function () { skyOn = !skyOn; if (!skyOn) { tapped = {}; } $("sky").setAttribute("aria-pressed", skyOn ? "true" : "false"); said = ""; tell(); });
 	list();
 	// Who made what: the blog's own line first and apart, so it doesn't seem that Galaxie made the map (2026-12-26, owner). The card's picture
 	// has no links and little room.
-	$("src").innerHTML = page.picture ? "© OpenStreetMap · OpenMapTiles" : '<a href="https://galaxieblog.org" target="_blank" rel="noopener"></a> &nbsp;|&nbsp; ' + (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "");
+	$("src").innerHTML = page.picture ? "© OpenStreetMap · OpenMapTiles" : '<a href="https://galaxieblog.org" target="_blank" rel="noopener"></a> &nbsp;|&nbsp; ' + (hasSatellite ? CREDITS + " · " : "") + MAP_CREDITS + (J.road ? ' · <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>' : "") + (hasHeights ? ' · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>' : "");
 	if (!page.picture) { $("src").firstElementChild.textContent = fill(words.madeWith, { name: "Galaxie Blog" }); }
 	$("info").setAttribute("aria-label", words.credits); $("info").title = words.credits;
 	$("info").hidden = J.credits === "shown" || !!page.picture;
@@ -760,7 +839,7 @@
 	$("prev").setAttribute("aria-label", words.previous); $("prev").title = words.previous;
 	$("next").setAttribute("aria-label", words.next); $("next").title = words.next;
 	$("track").setAttribute("aria-label", words.seek);
-	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles) });
+	$("miles").textContent = fill(J.units === "km" ? words.kms : words.miles, { count: number(Math.round(J.units === "km" ? road.miles * 1.609344 : road.miles)) }) + (hasHeights && J.climb ? " \u00b7 " + fill(words.climb, { height: height(J.climb, 100) }) : "");
 	// The picture for the post cards (galaxieJourneyPicture.js): at the first stop on the way, as if the reader had just paused there. The
 	// Journey window calls this for each size of its frame. Resolves to a JPEG.
 	page.still = function () {

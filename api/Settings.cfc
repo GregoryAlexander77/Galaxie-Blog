@@ -793,6 +793,9 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		any bingMapsApiKey = "",
 		any azureMapsApiKey = "",
 		any mapRequestsPerDay = "",
+		any weatherRequestsPerDay = "",
+		any placeSearchUrl = "",
+		any placeSearchPosted = "" hint="1 when the two above were on the form (2026-12-26).",
 		any disqusBlogIdentifier = "",
 		any disqusApiKey = "",
 		any disqusApiSecret = "",
@@ -1101,6 +1104,13 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			if (len(trim(arguments.mapRequestsPerDay))) {
 				application.events.setSetting(0, "mapRequestsPerDay", application.blog.mapRequests.cleanDailyLimit(arguments.mapRequestsPerDay));
 				structDelete(application, "galaxieMapDailyLimit");
+			}
+			// Journeys' weather and place search (2026-12-26): Weather.cfc and PlaceSearch.cfc check each value. The usual address is kept as
+			// nothing, so a later Galaxie can change it.
+			if (len(arguments.placeSearchPosted)) {
+				application.events.setSetting(0, "weatherRequestsPerDay", application.blog.weather.cleanDailyLimit(arguments.weatherRequestsPerDay));
+				local.placeSearchUrl = application.blog.placeSearch.cleanAddress(arguments.placeSearchUrl);
+				application.events.setSetting(0, "placeSearchUrl", local.placeSearchUrl eq application.blog.placeSearch.cleanAddress("") ? "" : local.placeSearchUrl);
 			}
 			// Live Updates (2026-11-07): on or off, and how often pages check (10 seconds to 10 minutes).
 			if (len(arguments.liveUpdatesPosted)) {

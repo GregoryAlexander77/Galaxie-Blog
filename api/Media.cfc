@@ -2004,6 +2004,20 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
 	}
 
+	remote any function findPlaces(
+		required string csrfToken="",
+		string query="",
+		string countries="" hint="Two-letter codes with commas between them, or nothing for everywhere",
+		string near="" hint="A latitude and longitude with a comma: the last stop"
+	) output="false" returnformat="json" hint="The Journey window's place search on a blog without an Azure Maps key (2026-12-26): models/services/PlaceSearch.cfc." {
+		var response = { "success": false, "places": [] };
+		if (verifyCsrfToken(arguments.csrfToken)) {
+			secureFunction('AssetEditor,EditPost,ReleasePost');
+			response = application.blog.placeSearch.search(arguments.query, arguments.countries, arguments.near);
+		}
+		return application.serverProduct eq "Lucee" ? response : serializeJSON(response);
+	}
+
 	remote any function saveMapCountries(
 		string csrfToken="",
 		string countries="" hint="Two-letter codes with commas between them, all for every country, or nothing for no default"

@@ -388,7 +388,17 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"photoSeconds": wholeNumber(from.photoSeconds ?: 4, 2, 12, 4),
 			"distance": oneOf(from.distance ?: "", "closer,normal,wider", "normal"),
 			"units": oneOf(from.units ?: "", "mi,km"),
+			// The road details (2026-12-26, owner): what readers see about the road, each turned on by itself.
 			"showScore": trueOrFalse(from.showScore ?: false),
+			"showElevation": trueOrFalse(from.showElevation ?: false),
+			"showTraffic": trueOrFalse(from.showTraffic ?: false),
+			"showWeather": trueOrFalse(from.showWeather ?: false),
+			// The height of the road in meters: at even steps from start to end, the highest, and how much it climbs. heightsOf is the road they
+			// were looked up for (galaxieElevation.js), so the window knows when they are out of date.
+			"heights": cleanHeights(from.heights ?: ""),
+			"heightsOf": plainText(from.heightsOf ?: "", 80),
+			"highest": wholeNumber(from.highest ?: 0, -500, 9000, 0),
+			"climb": wholeNumber(from.climb ?: 0, 0, 500000, 0),
 			"end": oneOf(from.end ?: "", "circle,flag,star,camera,heart,picture"),
 			"endPicture": pictureUrl(from.endPicture ?: ""),
 			"lineColor": reFind("^##[0-9a-fA-F]{6}$", from.lineColor ?: "") ? lCase(from.lineColor) : "##ff7a1a",
@@ -493,6 +503,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"via": trueOrFalse(arguments.given.via ?: false),
 			"name": plainText(arguments.given.name ?: "", 120),
 			"score": wholeNumber(arguments.given.score ?: 0, 0, 10, 0),
+			// The traffic on the way here: 1 wide open to 5 congested, 0 not said.
+			"traffic": wholeNumber(arguments.given.traffic ?: 0, 0, 5, 0),
 			"pictures": []
 		};
 		if (not point.via) {
@@ -504,6 +516,18 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		}
 		structAppend(point, cleanDetails(arguments.given));
 		return point;
+	}
+
+	private array function cleanHeights(required any given) output="false" hint="Up to 400 whole numbers, or none: with one that isn't a number the rest would be in the wrong place." {
+		var out = [];
+		var height = "";
+		for (height in (isArray(arguments.given) ? arguments.given : [])) {
+			if (not isNumeric(height) or arrayLen(out) gte 400) {
+				return [];
+			}
+			arrayAppend(out, wholeNumber(height, -500, 9000, 0));
+		}
+		return out;
 	}
 
 	private array function cleanAlternates(required any given) output="false" hint="Alternate routes (2026-12-26, owner): another road between two places on the trip, which a reader can take instead. { name, text, fromLat, fromLon, toLat, toLon, through: [{ lat, lon }], line (the road, as findRoad gives one), miles, minutes, mainMiles, mainMinutes (the trip's own road between the same two places) }. Kept next to the points, as the detours are." {

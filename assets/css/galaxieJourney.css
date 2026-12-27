@@ -51,7 +51,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj:not(.on) #gj-bar, #gj:not(.on) #gj-stops { opacity: 0; visibility: hidden; }
 #gj-cap { margin: 0 0 9px; font-size: 18px; line-height: 1.3; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 #gj-cap b { font-weight: 700; }
-.gj-score { display: inline-block; margin-left: 10px; padding: 1px 8px; border-left: 6px solid var(--c); border-radius: 6px; background: rgba(8,14,12,.6); font-size: 13px; white-space: nowrap; }
+.gj-score { display: inline-block; margin: 0 8px 0 0; padding: 1px 8px; border-left: 6px solid var(--c); border-radius: 6px; background: rgba(8,14,12,.6); font-size: 13px; white-space: nowrap; }
 .gj-b { width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(8,14,12,.6); color: #fff; padding: 0; }
 .gj-b:hover { background: rgba(8,14,12,.85); }
 .gj-b svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
@@ -76,6 +76,24 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj.tucked #gj-src { display: none; }
 #gj.tucked #gj-track { margin: -6px 34px 0 0; }
 #gj:not(.tucked) #gj-info:not([hidden]) ~ #gj-src { padding-right: 34px; }
+/* The road from the side (2026-12-26), standing on the bar: --done is how far the car is. */
+#gj.high #gj-track { height: 47px; }
+#gj.high #gj-track::before, #gj.high #gj-line { top: 35px; }
+#gj.high #gj-track s { top: 32px; }
+#gj.high #gj-knob { top: 30px; }
+#gj-high { position: absolute; left: 0; right: 0; top: 3px; height: 32px; pointer-events: none; }
+#gj-high i { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--done, 0%)) 0 0); }
+#gj-high svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; fill: rgba(255,255,255,.3); }
+#gj-high i svg { fill: rgba(255,255,255,.55); }
+.gj-score.plain { border-left: 0; }
+.gj-climb { display: block; font-size: 14px; }
+#gj .gj-sky { margin: 5px 0 0; font-size: 14.5px; font-weight: 600; }
+#gj-sky { position: absolute; right: 64px; top: 14px; z-index: 7; }
+#gj #gj-sky svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 24px; height: 24px; }
+#gj #gj-sky[aria-pressed="true"] { background: #fff; color: #1d2b26; }
+#gj:not(.on) #gj-sky { visibility: hidden; }
+#gj.on.card #gj-sky { right: auto; left: 64px; }
+#gj.on.card:has(#gj-full[hidden]) #gj-sky { left: 14px; right: auto; }
 #gj-full { position: absolute; right: 14px; top: 14px; z-index: 7; }
 #gj.on.card #gj-full { right: auto; left: 14px; }
 
@@ -120,6 +138,11 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 	#gj.fill #gj-pic .gs-say { padding: 9px 13px 112px; }
 	#gj-full { right: 8px; top: 8px; }
 	#gj.on.card #gj-full { left: 8px; }
+	/* Beside the pictures, one under the other. */
+	#gj-sky { right: 8px; top: 54px; }
+	#gj.on.card #gj-sky { left: 8px; }
+	#gj.on.card:has(#gj-full[hidden]) #gj-sky { left: 8px; top: 8px; }
+	.gj-climb { font-size: 12.5px; }
 	#gj:not(.fill) #gj-pic { right: 8px; left: 56px; top: 8px; width: auto; height: 46cqh; }
 	#gj.full #gj-stops { left: 8px; right: 8px; top: auto; bottom: 88px; flex-direction: row; overflow-x: auto; max-height: none; }
 	#gj #gj-stops button { white-space: nowrap; flex: none; }

@@ -4,7 +4,7 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 <cfsilent>
 <cfscript>
 	journeyWords = {};
-	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,photoStop,poi,lodging,gas,food,from,to,detour,add,takeOut,inTrip,extra,minutes,hours,closeCard,alternate,take,mainRoad,instead,credits,madeWith")) {
+	for (journeyWord in listToArray("play,pause,again,previous,next,seek,loading,retry,speed,slow,normal,fast,full,close,mile,km,miles,kms,theEnd,scenic,photo,photoStop,poi,lodging,gas,food,from,to,detour,add,takeOut,inTrip,extra,minutes,hours,closeCard,alternate,take,mainRoad,instead,credits,madeWith,feet,meters,climb,highest,traffic1,traffic2,traffic3,traffic4,traffic5,weather,skyNow,clear,part,cloud,rain,snow,storm,fog,wind")) {
 		journeyWords[journeyWord] = application.blog.t("journey." & journeyWord);
 	}
 	journeyCover = application.blog.journeys.stillOf(journey);
@@ -24,6 +24,8 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 		},
 		"full": journeyFull,
 		"picture": journeyPicture,
+		// The weather at one of its stops (2026-12-26): the stop goes after it.
+		"weatherUrl": application.baseUrl & "/api/weather.cfm?" & (structKeyExists(URL, "journeyDraft") ? "journeyDraft=1&n=" & dateTimeFormat(now(), "HHnnss") : "mapId=" & val(URL.mapId)),
 		"fullUrl": application.baseUrl & "/preview/maps.cfm?" & (structKeyExists(URL, "journeyDraft") ? "journeyDraft=1" : "mapId=" & val(URL.mapId) & "&mapType=route") & "&full=1"
 	};
 </cfscript>
@@ -55,11 +57,12 @@ the map when Play is pressed. full=1 opens it on its own, for browsers that can'
 			<button type="button" class="gj-b" id="gj-pp"></button>
 			<button type="button" class="gj-b" id="gj-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 5H18v14h-2.500zM5 5v14l10-7z"/></svg></button>
 		</div>
-		<div id="gj-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="gj-line"></i><b id="gj-knob"></b></div>
+		<div id="gj-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="gj-high" hidden></span><i id="gj-line"></i><b id="gj-knob"></b></div>
 		<button type="button" id="gj-info" aria-expanded="true" aria-controls="gj-src"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.200v.1"/></svg></button>
 		<p id="gj-src"></p>
 	</div>
 	<nav id="gj-stops" aria-label="#encodeForHtmlAttribute(application.blog.t('journey.stops'))#"></nav>
+	<button type="button" class="gj-b" id="gj-sky" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.200v1.600M3.200 9h1.600M4.900 4.900l1.100 1.100M13.100 4.900L12 6M5.700 11.300a4 4 0 1 1 7-3.700M8.500 20h8.700a3.800 3.800 0 0 0 .4-7.600 5.300 5.300 0 0 0-10.200 1.200A3.250 3.250 0 0 0 8.500 20z"/></svg></button>
 	<button type="button" class="gj-b" id="gj-full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </div>
 <script>window.galaxieJourney = #replace(serializeJSON(journeyPage), "</", "<\/", "all")#;</script>
