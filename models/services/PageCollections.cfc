@@ -807,6 +807,8 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 			MediaType, MimeType, EnclosureMapId, EnclosureCarouselId, ProviderVideoId, MediaVideoCoverUrl,
 			MediaVideoVttFileUrl), so enclosureImageEditor.cfm and azureMap.cfm can read either a Post or a Page
 			Collection through the exact same getPost[1][...] code without branching on every field access." {
+		var Data = [];
+		var heroRows = [];
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				pc.PageCollectionId as PageCollectionId,
@@ -826,7 +828,23 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				EnclosureCarousel.CarouselId as EnclosureCarouselId,
 				MediaType.MediaTypeName as MediaType,
 				MimeType.MimeTypeId as MimeTypeId,
-				MimeType.MimeTypeName as MimeType,
+				MimeType.MimeTypeName as MimeType
+				)
+				FROM PageCollection as pc
+				LEFT JOIN pc.EnclosureMedia as Enclosure
+				LEFT JOIN Enclosure.MediaTypeRef as MediaType
+				LEFT JOIN Enclosure.MimeTypeRef as MimeType
+				LEFT JOIN pc.EnclosureMap as EnclosureMap
+				LEFT JOIN pc.EnclosureCarousel as EnclosureCarousel
+				WHERE pc.PageCollectionId = ");
+			cfqueryparam(value=arguments.pageCollectionId, cfsqltype="cf_sql_integer");
+		}
+		// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit. The hero's values, in a query of their own (addToRows).
+		// Undo: git revert of this commit puts them back in the query above.
+		if (arrayLen(Data)) {
+			cfquery(name="heroRows", dbtype="hql") {
+				writeOutput(" SELECT new Map (
+				pc.PageCollectionId as PageCollectionId,
 				pc.HeroImageUrl as HeroImageUrl,
 				pc.HeroGradient as HeroGradient,
 				pc.HeroOverlayText as HeroOverlayText,
@@ -848,13 +866,10 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				pc.HeroScene as HeroScene
 				)
 				FROM PageCollection as pc
-				LEFT JOIN pc.EnclosureMedia as Enclosure
-				LEFT JOIN Enclosure.MediaTypeRef as MediaType
-				LEFT JOIN Enclosure.MimeTypeRef as MimeType
-				LEFT JOIN pc.EnclosureMap as EnclosureMap
-				LEFT JOIN pc.EnclosureCarousel as EnclosureCarousel
 				WHERE pc.PageCollectionId = ");
-			cfqueryparam(value=arguments.pageCollectionId, cfsqltype="cf_sql_integer");
+				cfqueryparam(value=arguments.pageCollectionId, cfsqltype="cf_sql_integer");
+			}
+			addToRows(Data, heroRows, "PageCollectionId");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Every LEFT JOINed column above is a true SQL/Java null when this Page Collection has no

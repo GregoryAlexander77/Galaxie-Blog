@@ -33,6 +33,33 @@ everywhere), Galaxie.cfc itself as variables.blog, announce() for the hooks, and
 		}
 	}
 
+	// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit. addToRows and idsOfRows serve the split queries in Posts.cfc,
+	// PageCollections.cfc and Themes.cfc. Undo: git revert of this commit.
+	private void function addToRows(required array rows hint="Rows of an HQL SELECT new Map (...).", required array extra hint="Rows of a second query, with the same id in them.", required string idKey) output="false" hint="Puts the values of a second query into the rows of the first, by id (2026-12-20). BoxLang's ORM (bx-orm 2.1) reads at most 33 different property names in a whole query (joins, path steps, subqueries, WHERE and ORDER BY included), so the long ones are read in parts. The order of the rows stays the first query's." {
+		var byId = {};
+		var row = "";
+		for (row in arguments.extra) {
+			byId["id" & row[arguments.idKey]] = row;
+		}
+		for (row in arguments.rows) {
+			if (structKeyExists(byId, "id" & row[arguments.idKey])) {
+				structAppend(row, byId["id" & row[arguments.idKey]], true);
+			}
+		}
+	}
+
+	private string function idsOfRows(required array rows, required string idKey) output="false" hint="The ids of the rows, as a list, for addToRows' second query; empty for more than 1000 (SQL Server takes 2100 parameters at most), and then that query reads every row: addToRows only uses the ones it needs." {
+		var ids = [];
+		var row = "";
+		if (arrayLen(arguments.rows) gt 1000) {
+			return "";
+		}
+		for (row in arguments.rows) {
+			arrayAppend(ids, row[arguments.idKey]);
+		}
+		return arrayToList(ids);
+	}
+
 	/* The acting user (2026-12-09). A service that changes the blog takes the user it works for as an "actor", instead of reading the
 	session, so the browser (api/*.cfc) and the API (api/v1, tokens) call the same code:
 	{ kind: "browser" or "api", userId, userName, capabilities (a list), tokenId (0 for the browser) }.

@@ -4,15 +4,7 @@
 			FROM Post as Post 
 			<!--- UserRef is the actual database foreign key pointing to the Users table. --->
 			LEFT JOIN Post.UserRef as User
-			<!--- EnclosureMedia is the psuedo object based key in Post.cfc that points to the Media table. --->
-			LEFT JOIN Post.EnclosureMedia as Enclosure
-			<!--- We need to traverse the Post.EnclosureMedia object to get to the MimeTypeRef and MediaType objects --->
-			LEFT JOIN Enclosure.MediaTypeRef as MediaType  
-			LEFT JOIN Enclosure.MimeTypeRef as MimeType
-			<!--- Get the Enclosure Map (there can only be one) --->
-			LEFT JOIN Post.EnclosureMap as EnclosureMap
-			<!--- Get the carousel, there is only one --->
-			LEFT JOIN Post.EnclosureCarousel as EnclosureCarousel
+			<!--- TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit: getPost and getPosts read the enclosure in a query of their own. Undo: git revert of this commit. --->
 			WHERE 0=0
 			<cfif !arguments.showPages or !arguments.showBlogPosts>
 				<!--- Determine if blog posts or layers should be shown. I will only filter if one of the arguments is false --->

@@ -712,6 +712,9 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		var getMenuFont = "";
 		var i = "";
 		var Data = [];
+		var settingRows = [];
+		var extraIds = "";
+		var isFallback = false;
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				ThemeId as ThemeId,
@@ -743,40 +746,10 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				Theme.ThemeSettingRef.FavIconHtml as FavIconHtml,
 				Theme.ThemeSettingRef.FavIconHtmlApplyAcrossThemes as FavIconHtmlApplyAcrossThemes,
 				Theme.ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
-				Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
-				Theme.ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
-				Theme.ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
-				Theme.ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
-				Theme.ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor,
-				Theme.ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
-				Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
-				Theme.ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
-				Theme.ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
-				Theme.ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
-				Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
-				Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
 				'' as MenuFont,
 				'' as MenuFontType,
-				Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
-				Theme.ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
-				Theme.ThemeSettingRef.LogoImageMobile as LogoImageMobile,
-				Theme.ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
-				Theme.ThemeSettingRef.LogoImage as LogoImage,
-				Theme.ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
-				Theme.ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
-				Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
-				Theme.ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
-				Theme.ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
-				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
 				'' as BlogNameFont,
-				'' as BlogNameFontType,
-				Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName,
-				Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
-				Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
-				Theme.ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
-				Theme.ThemeSettingRef.FooterImage as FooterImage,
-				Theme.ThemeSettingRef.TailEndScripts as TailEndScripts,
-				Theme.ThemeSettingRef.TailEndScriptsApplyAcrossThemes as TailEndScriptsApplyAcrossThemes
+				'' as BlogNameFontType
 				)
 				FROM
 				Theme as Theme
@@ -791,6 +764,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Error handling. Use the delicate arch theme if there is no data
 		if (not arrayLen(Data)) {
+			isFallback = true;
 			cfquery(name="Data", dbtype="hql") {
 				writeOutput(" SELECT new Map (
 					ThemeId as ThemeId,
@@ -819,38 +793,11 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					Theme.ThemeSettingRef.WebPImagesIncluded as WebPImagesIncluded,
 					Theme.ThemeSettingRef.FavIconHtml as FavIconHtml,
 					Theme.ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
-					Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
-					Theme.ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
-					Theme.ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
-					Theme.ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
-					Theme.ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor, ");
-				writeOutput(" '' as HeaderBackgroundColor,
-					Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
-					Theme.ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
-					Theme.ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
-					Theme.ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
-					Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
-					Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
+					'' as HeaderBackgroundColor,
 					'' as MenuFont,
 					'' as MenuFontType,
-					Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
-					Theme.ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
-					Theme.ThemeSettingRef.LogoImageMobile as LogoImageMobile,
-					Theme.ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
-					Theme.ThemeSettingRef.LogoImage as LogoImage,
-					Theme.ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
-					Theme.ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
-					Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
-					Theme.ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
-					Theme.ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
-					Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
 					'' as BlogNameFont,
-					'' as BlogNameFontType,
-					Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName,
-					Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
-					Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
-					Theme.ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
-					Theme.ThemeSettingRef.FooterImage as FooterImage
+					'' as BlogNameFontType
 					)
 					FROM
 					Theme as Theme
@@ -858,6 +805,59 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					AND Theme.ThemeId = 11 ");
 			}
 			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
+		}
+		// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit. The rest of the theme's settings, in a query of their own (addToRows).
+		// Undo: git revert of this commit puts them back in the two queries above. This query and the first one are each at 32
+		// of the 33 property names BoxLang takes: a new setting goes into a third query.
+		if (arrayLen(Data)) {
+			extraIds = idsOfRows(Data, "ThemeId");
+			cfquery(name="settingRows", dbtype="hql") {
+				writeOutput(" SELECT new Map (
+				Theme.ThemeId as ThemeId,
+				Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
+				Theme.ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
+				Theme.ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
+				Theme.ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
+				Theme.ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor, ");
+				// The fallback theme above never had these three.
+				if (not isFallback) {
+					writeOutput(" Theme.ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
+				Theme.ThemeSettingRef.TailEndScripts as TailEndScripts,
+				Theme.ThemeSettingRef.TailEndScriptsApplyAcrossThemes as TailEndScriptsApplyAcrossThemes, ");
+				}
+				writeOutput("
+				Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
+				Theme.ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
+				Theme.ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
+				Theme.ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
+				Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
+				Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
+				Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
+				Theme.ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
+				Theme.ThemeSettingRef.LogoImageMobile as LogoImageMobile,
+				Theme.ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
+				Theme.ThemeSettingRef.LogoImage as LogoImage,
+				Theme.ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
+				Theme.ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
+				Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
+				Theme.ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
+				Theme.ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
+				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
+				Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName,
+				Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
+				Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
+				Theme.ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
+				Theme.ThemeSettingRef.FooterImage as FooterImage
+				)
+				FROM
+				Theme as Theme ");
+				if (len(extraIds)) {
+					writeOutput(" WHERE Theme.ThemeId IN ( ");
+					cfqueryparam(value=extraIds, cfsqltype="cf_sql_integer", list="yes");
+					writeOutput(" ) ");
+				}
+			}
+			addToRows(Data, settingRows, "ThemeId");
 		}
 		// We need to extract font information for the blog name and menu fonts. Only do this if there are theme records.
 		if (arrayLen(Data)) {

@@ -1101,15 +1101,6 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Post.Description as Description,
 				Post.Body as Body,
 				Post.MoreBody as MoreBody,
-				Enclosure.MediaId as MediaId,
-				Enclosure.MediaTitle as MediaTitle,
-				Enclosure.MediaPath as MediaPath,
-				Enclosure.MediaUrl as MediaUrl,
-				Enclosure.MediaHeight as MediaHeight,
-				Enclosure.MediaSize as MediaSize,
-				MediaType.MediaTypeName as MediaType,
-				MimeType.MimeTypeId as MimeTypeId,
-				MimeType.MimeTypeName as MimeType,
 				Post.AllowComment as AllowComment,
 				Post.NumViews as NumViews,
 				Post.NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) as ViewsPerDay,
@@ -1121,10 +1112,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Post.Date as Date)
 				FROM Post as Post ");
 			writeOutput(" JOIN Post.UserRef as User ");
-			writeOutput(" LEFT JOIN Post.EnclosureMedia as Enclosure ");
-			writeOutput(" LEFT JOIN Enclosure.MediaTypeRef as MediaType
-				LEFT JOIN Enclosure.MimeTypeRef as MimeType
-				WHERE 0=0 ");
+			// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit: the enclosure is read below, in a query of its own.
+			writeOutput(" WHERE 0=0 ");
 			if (arguments.alias neq "") {
 				writeOutput(" AND Post.PostAlias = ");
 				cfqueryparam(value=left(arguments.alias,100), cfsqltype="cf_sql_varchar", maxlength="100");
@@ -1163,6 +1152,37 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Post.Title ASC ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
+		// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit. The enclosures, in a query of their own, put into the same rows (addToRows).
+		// Undo: git revert of this commit puts the joins back in the query above.
+		if (arrayLen(Data)) {
+			var enclosureRows = [];
+			var extraIds = idsOfRows(Data, "PostId");
+			cfquery(name="enclosureRows", dbtype="hql") {
+				writeOutput(" SELECT new Map (
+				Post.PostId as PostId,
+				Enclosure.MediaId as MediaId,
+				Enclosure.MediaTitle as MediaTitle,
+				Enclosure.MediaPath as MediaPath,
+				Enclosure.MediaUrl as MediaUrl,
+				Enclosure.MediaHeight as MediaHeight,
+				Enclosure.MediaSize as MediaSize,
+				MediaType.MediaTypeName as MediaType,
+				MimeType.MimeTypeId as MimeTypeId,
+				MimeType.MimeTypeName as MimeType
+				)
+				FROM Post as Post
+				LEFT JOIN Post.EnclosureMedia as Enclosure
+				LEFT JOIN Enclosure.MediaTypeRef as MediaType
+				LEFT JOIN Enclosure.MimeTypeRef as MimeType ");
+				if (len(extraIds)) {
+					writeOutput(" WHERE Post.PostId IN ( ");
+					cfqueryparam(value=extraIds, cfsqltype="cf_sql_integer", list="yes");
+					writeOutput(" ) ");
+				}
+			}
+			if (application.oracleEmptyText ?: false) { enclosureRows = application.emptyTextObj.fix(enclosureRows); }
+			addToRows(Data, enclosureRows, "PostId");
+		}
 		// Reads in the last 30 days by people (not bots), from the visitor log (2026-10-24, owner): the posts grids' "Reads (30 days)"
 		// column, the same count as the admin home's Most read card over a longer window. One query for all the posts.
 		var recentReads = getRecentPostReads(30);
@@ -1379,17 +1399,50 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					Post.PostAlias as PostAlias,
 					Post.Title as Title,
 					Post.Description as Description,
+					Post.Body as Body,
+					Post.MoreBody as MoreBody,
+					Post.Remove as Remove,
+					Post.Promote as Promote,
+					Post.NumViews as NumViews,
+					Post.NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) as ViewsPerDay,
+					Post.Released as Released,
+					COALESCE(Post.ReadAccess, '') as ReadAccess,
+					Post.BlogSortDate as BlogSortDate,
+					Post.DatePosted as DatePosted,
+					Post.Date as Date
+					) ");
+				cfinclude(template="getPostFromWhere.cfm");
+				if (twoStep) {
+					writeOutput(" AND Post.PostId IN ( ");
+					cfqueryparam(value=arrayToList(pageIds), cfsqltype="cf_sql_integer", list="yes");
+					writeOutput(" ) ");
+				}
+				cfinclude(template="getPostOrderBy.cfm");
+			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
+		}
+		// TEMPORARY (2026-12-27): until bx-orm lifts its 33-name limit. The query above used 61 property names; BoxLang's ORM
+		// (bx-orm 2.1) reads only the first 33 in one query. So the rest of each post comes from two short queries for the posts just
+		// found: the code of the page with the hero's values, and the enclosure. They go into the same rows (addToRows), so the rest of
+		// this function doesn't know the difference. Two queries per call, not per post. No table or saved data changes.
+		// Undo: git revert of this commit puts the columns and joins back in the query above.
+		if (arrayLen(Data)) {
+			var heroRows = [];
+			var enclosureRows = [];
+			var extraIds = idsOfRows(Data, "PostId");
+			cfquery(name="heroRows", dbtype="hql") {
+				writeOutput(" SELECT new Map (
+					Post.PostId as PostId,
 					Post.PostHeader as PostHeader,
 					Post.CSS as CSS,
-					Post.JavaScript as JavaScript,
-					Post.Body as Body,
-					Post.MoreBody as MoreBody, ");
+					Post.JavaScript as JavaScript, ");
 				if (showJsonLd) {
 					writeOutput(" Post.JsonLd as JsonLd, ");
 				}
-				writeOutput(" Post.Remove as Remove,
-					Post.RedirectUrl as RedirectUrl,
+				writeOutput(" Post.RedirectUrl as RedirectUrl,
 					Post.RedirectType as RedirectType,
+					Post.AllowComment as AllowComment,
+					Post.Mailed as Mailed,
 					COALESCE(Post.HeroGradient, '') as HeroGradient,
 					COALESCE(Post.HeroOverlayText, '') as HeroOverlayText,
 					COALESCE(Post.HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -1406,7 +1459,20 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					COALESCE(Post.HeroTextMotion, '') as HeroTextMotion,
 					COALESCE(Post.HeroAnimationEffect, '') as HeroAnimationEffect,
 					COALESCE(Post.HeroAnimationOptions, '') as HeroAnimationOptions,
-					COALESCE(Post.HeroCoverImageUrl, '') as HeroCoverImageUrl,
+					COALESCE(Post.HeroCoverImageUrl, '') as HeroCoverImageUrl
+					)
+					FROM Post as Post ");
+				if (len(extraIds)) {
+					writeOutput(" WHERE Post.PostId IN ( ");
+					cfqueryparam(value=extraIds, cfsqltype="cf_sql_integer", list="yes");
+					writeOutput(" ) ");
+				}
+			}
+			if (application.oracleEmptyText ?: false) { heroRows = application.emptyTextObj.fix(heroRows); }
+			addToRows(Data, heroRows, "PostId");
+			cfquery(name="enclosureRows", dbtype="hql") {
+				writeOutput(" SELECT new Map (
+					Post.PostId as PostId,
 					Enclosure.MediaId as MediaId,
 					Enclosure.MediaTitle as MediaTitle,
 					Enclosure.MediaPath as MediaPath,
@@ -1421,27 +1487,22 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					EnclosureCarousel.CarouselId as EnclosureCarouselId,
 					MediaType.MediaTypeName as MediaType,
 					MimeType.MimeTypeId as MimeTypeId,
-					MimeType.MimeTypeName as MimeType,
-					Post.AllowComment as AllowComment,
-					Post.Promote as Promote,
-					Post.NumViews as NumViews,
-					Post.NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) as ViewsPerDay,
-					Post.Mailed as Mailed,
-					Post.Released as Released,
-					COALESCE(Post.ReadAccess, '') as ReadAccess,
-					Post.BlogSortDate as BlogSortDate,
-					Post.DatePosted as DatePosted,
-					Post.Date as Date
-					) ");
-				cfinclude(template="getPostFromWhere.cfm");
-				if (twoStep) {
-					writeOutput(" AND Post.PostId IN ( ");
-					cfqueryparam(value=arrayToList(pageIds), cfsqltype="cf_sql_integer", list="yes");
+					MimeType.MimeTypeName as MimeType
+					)
+					FROM Post as Post
+					LEFT JOIN Post.EnclosureMedia as Enclosure
+					LEFT JOIN Enclosure.MediaTypeRef as MediaType
+					LEFT JOIN Enclosure.MimeTypeRef as MimeType
+					LEFT JOIN Post.EnclosureMap as EnclosureMap
+					LEFT JOIN Post.EnclosureCarousel as EnclosureCarousel ");
+				if (len(extraIds)) {
+					writeOutput(" WHERE Post.PostId IN ( ");
+					cfqueryparam(value=extraIds, cfsqltype="cf_sql_integer", list="yes");
 					writeOutput(" ) ");
 				}
-				cfinclude(template="getPostOrderBy.cfm");
 			}
-			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
+			if (application.oracleEmptyText ?: false) { enclosureRows = application.emptyTextObj.fix(enclosureRows); }
+			addToRows(Data, enclosureRows, "PostId");
 		}
 		// cfdump var="#Data#"
 		// **********************************************************************************************
