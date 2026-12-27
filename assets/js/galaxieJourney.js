@@ -684,6 +684,13 @@
 		if (J.pace === "interest" && (score = comingScore())) { v *= score <= 3 ? 1.6 : score <= 5 ? 1.25 : score >= 9 ? 0.8 : 1; }
 		return v;
 	}
+	// How far the car may go while a stop's card or pictures are up beside it (2026-12-27, owner: "the timing on these cards appears to be off":
+	// it drove on, and a card was still up a hundred miles past its place). It waits at the place while the card is read, and stays in the
+	// first part of the road to the next stop for the pictures after it.
+	function leash(stop, early) {
+		var from = showing.at.at, after = road.stops.filter(function (s) { return s.at > from + 0.01; })[0], to = showing.place ? from : from + ((after ? after.at : road.km) - from) * 0.35;
+		return Math.max(pos, stop && stop.pictures.length ? Math.min(to, stop.at - early) : to);
+	}
 	function drive(dt, to) {
 		// Easing into a place only starts when the car is nearly there: the finish, or a stop whose turn hasn't come.
 		var v = wanted(), target = Math.min(v, Math.max(v * 0.06, (to - pos) * 1.4));
@@ -713,7 +720,7 @@
 		}
 		hidden = !card && showing && open > 0.8;
 		if (pos >= road.km - 0.01) { if (!showing && !queue.length && next >= road.stops.length) { finish(); } }
-		else if (!hidden) { drive(dt, stop && stop.pictures.length && showing && card ? Math.max(pos, stop.at - early) : road.km); }
+		else if (!hidden) { drive(dt, showing && card ? leash(stop, early) : road.km); }
 		else { velocity = wanted(); }
 		if (!hidden) { ahead(t); }
 		offerDetour(dt);
@@ -882,5 +889,5 @@
 		}).then(function () { return window.galaxieJourneyPicture(map, box, page.picture); }).then(function (canvas) { return canvas.toDataURL("image/jpeg", 0.86); });
 	};
 	// For the Journey window's preview, and for tests.
-	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, zoom: zoom, speed: speed, seconds: road.seconds, miles: road.miles, stops: road.stops, detours: detours, others: others, offer: !!offer }; };
+	page.state = function () { return { pos: pos, km: road.km, velocity: velocity, next: next, running: running, ended: ended, showing: !!showing, card: showing && showing.at ? showing.at.id + (showing.place ? "" : " picture") : "", zoom: zoom, speed: speed, seconds: road.seconds, miles: road.miles, stops: road.stops, detours: detours, others: others, offer: !!offer }; };
 })();

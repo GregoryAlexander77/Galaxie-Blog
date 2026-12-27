@@ -273,7 +273,7 @@
 		// Only something to read: one button, and nothing to save.
 		root.append(o.body, $('<div class="gpFoot"></div>').append(o.save ? [save, button("Cancel", "", "", function () { w.close(); })] : button("OK", "", "", shut).addClass("k-primary")).append(o.more || null));
 		w = root.appendTo(document.body).kendoWindow({
-			title: o.title, modal: true, width: Math.min(o.width || 620, $(window).width() - 20), maxHeight: Math.floor($(window).height() * 0.92) - 45, resizable: false, actions: ["Close"], animation: false,
+			title: o.title, modal: true, width: Math.min(o.width || 620, $(window).width() - 20), maxHeight: Math.floor($(window).height() * 0.92) - 65, resizable: false, actions: ["Close"], animation: false,
 			close: function (e) {
 				e.preventDefault();
 				if (o.changed && o.changed()) { galaxieConfirm("Close without saving?", "The changes in this window are lost.", shut); } else { shut(); }
