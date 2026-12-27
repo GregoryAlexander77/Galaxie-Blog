@@ -250,10 +250,11 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 					writeOutput("<content:encoded><![CDATA[#replace(feedHtml(local.htmlBody, local.htmlMore), "]]>", "]]]]><![CDATA[>", "all")#]]></content:encoded>");
 				}
 				getCategoriesArray = application.blog.categories.getCategoriesByPostId(postId);
-				// Note: this reuses the post loop's i. Nothing below reads getPost[i], so it does no harm, but use another name if that changes.
-				cfloop(from="1", to=arrayLen(getCategoriesArray), index="i") {
+				// Its own name, not the post loop's i, which is read again below (2026-12-27: a post got another post's journey picture, or none at all
+				// and an error when there were fewer posts than categories).
+				for (local.postCategory in getCategoriesArray) {
 					writeOutput("
-				<category>#xmlFormat(getCategoriesArray[i]["Category"])#</category>
+				<category>#xmlFormat(local.postCategory["Category"])#</category>
 			");
 				}
 				writeOutput("
