@@ -53,7 +53,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 				<tr><td>Commit</td><td>#encodeForHtml(left(raRequest.commit, 12))#</td></tr>
 				<tr><td>Files</td><td>#raRequest.written# written, #raRequest.deleted# deleted (what they replace is backed up first)</td></tr>
 				<tr><td>Database steps</td><td><cfif arrayLen(raRequest.steps)>#encodeForHtml(arrayToList(raRequest.steps, ", "))#, run on the next reinit<cfelse>none</cfif></td></tr>
-				<tr><td>Answer by</td><td class="raUntil" data-until="#encodeForHtmlAttribute(raRequest.until)#">#encodeForHtml(replace(replace(raRequest.until, "T", " "), "Z", " UTC"))#</td></tr>
+				<tr><td>Answer by</td><td class="raUntil" data-left="#val(raRequest.secondsLeft)#">#encodeForHtml(replace(replace(raRequest.until, "T", " "), "Z", " UTC"))#</td></tr>
 			</table>
 			<cfif raRequest.action eq "apply" and raHold.on>
 				<blockquote class="k-notification-error"><p>Updates are on hold, so this one can't be approved until the hold is lifted (below).</p></blockquote>
@@ -107,6 +107,8 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 		// "waiting for your answer" with the buttons greyed out, so it looked as if the approval had failed).
 		function answered(decision) {
 			var state = root.find(".raState");
+			clearInterval(leftTimer);
+			leftCell.closest("tr").hide();
 			root.find(".raDecideButtons, .raWarnNote, .raFresh").hide();
 			root.find(".raResult").hide();
 			if (decision === "approved") {
@@ -120,6 +122,22 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 					.append(document.createTextNode("The updater stops without changing anything."));
 			}
 		}
+		// "Answer by" on the reader's own clock, with the minutes left (2026-12-27; it showed UTC). It counts the seconds the server says are left,
+		// so a computer whose clock is off still shows the right number of minutes.
+		var leftCell = root.find(".raUntil"), leftEnd = Date.now() + Number(leftCell.attr("data-left")) * 1000, leftTimer = null;
+		function showLeft() {
+			if (!$.contains(document.documentElement, root[0])) { clearInterval(leftTimer); return; }
+			var ms = leftEnd - Date.now(), minutes = Math.ceil(ms / 60000);
+			if (ms <= 0) {
+				clearInterval(leftTimer);
+				leftCell.closest("tr").hide();
+				root.find(".raDecideButtons, .raWarnNote, .raFresh, .raResult").hide();
+				root.find(".raState p").text("The time to answer ran out, so the updater stopped without changing anything. Run it again on the server to ask once more.");
+				return;
+			}
+			leftCell.text(new Date(leftEnd).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " (" + (minutes === 1 ? "1 minute" : minutes + " minutes") + " left)");
+		}
+		if (leftCell.length) { showLeft(); leftTimer = setInterval(showLeft, 5000); }
 		/* After Approve (2026-12-23, owner: "Once the update button is pressed, and the approve process finished, can we auto reinit? all
 		approvals on this ui should auto init"): the window asks every 2 seconds what the updater has done (Release.cfc getProgress) and
 		shows it. The updater reinitializes the blog itself once the files are written; if that hasn't happened 20 seconds after the files

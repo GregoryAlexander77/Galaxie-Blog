@@ -303,12 +303,15 @@ quick_off() {   # a quick-mode approval is good once: take releaseApprovalRelaxe
   echo "quick - $(date -u +%FT%TZ) quick mode used by ${APPROVER:-?} and taken out of galaxie.ini.cfm" >> "$STATE/history"
   echo "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config/galaxie.ini.cfm (a copy is in $BACKUPS)"
 }
+clock_of() {   # clock_of <UTC time>: the same moment on this server's clock, such as "1:16 PM PST"; the text itself when it isn't a time
+  LC_ALL=C date -d "$1" '+%-I:%M %p %Z' 2>/dev/null || echo "$1"
+}
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
   local what=$1 ft=$2 tt=$3 tc=$4 id until ans who
   if [ $APPROVAL = 0 ]; then SKIPPED="${AUTO_REASON:-${SUDO_USER:-$(id -un)}}"; echo "approval: not asked (--no-approval, by $SKIPPED; written to the history and $STATE/no-approval.log)"; echo "$(date -u +%FT%TZ) $what $ft -> $tt by $SKIPPED" >> "$STATE/no-approval.log"; return 0; fi
   if [ ! -f "$SITE/models/services/ReleaseApproval.cfc" ]; then echo "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return 0; fi
   if ! approval_on; then echo "approval: not switched on in this blog (releaseUpdater=yes in config/galaxie.ini.cfm), so it isn't asked"; return 0; fi
-  if [ -f "$REQ" ] && [ ! "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$(ini_get "$REQ" until)" ]; then die "another update is already waiting for approval (until $(ini_get "$REQ" until)); answer or stop that one first"; fi
+  if [ -f "$REQ" ] && [ ! "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$(ini_get "$REQ" until)" ]; then die "another update is already waiting for approval (until $(clock_of "$(ini_get "$REQ" until)")); answer or stop that one first"; fi
   id=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
   until=$(date -u -d "+$APPROVAL_MINUTES minutes" +%Y-%m-%dT%H:%M:%SZ)
   rm -f "$ANS"
@@ -316,8 +319,9 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
     "$id" "$what" "$ft" "$tt" "$tc" "${#PLAN_W[@]}" "${#PLAN_D[@]}" "$STEPS" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$until" > "$REQ"
   chown "$OWNER:" "$REQ" 2>/dev/null; chmod 644 "$REQ"
   trap 'rm -f "$REQ" "$ANS"; echo; echo "STOP: stopped while waiting for approval; nothing was changed"; exit 1' INT TERM
-  echo "Waiting for approval in the blog, until $(echo "$until" | sed 's/T/ /; s/Z/ UTC/'): $URL/admin/?approveRelease=1"
-  echo "  The window opens by itself in the blog's admin home (within 15 seconds)."
+  # The time to answer comes first (2026-12-27: "within 15 seconds", how soon the window opens, read as the time to approve)
+  echo "Waiting for your approval. You have $APPROVAL_MINUTES minutes, until $(clock_of "$until") on this server's clock."
+  echo "  The approval window opens by itself in the blog's admin home. If it doesn't, go to $URL/admin/?approveRelease=1"
   echo "  Ctrl+C stops with nothing changed."
   while :; do
     if [ -f "$ANS" ] && [ "$(ini_get "$ANS" id)" = "$id" ]; then

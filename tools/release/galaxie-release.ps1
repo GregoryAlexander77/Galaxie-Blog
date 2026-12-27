@@ -478,6 +478,11 @@ function Clear-QuickMode {
 	Add-QuickHistory "quick mode used by $(if ($script:Approver) { $script:Approver } else { '?' }) and taken out of galaxie.ini.cfm"
 	Write-Host "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config\galaxie.ini.cfm (a copy is in $copy)"
 }
+function Get-ClockTime([string]$utc) {
+	# The same moment on this server's clock, such as "1:16 PM"; the text itself when it isn't a time
+	$inv = [Globalization.CultureInfo]::InvariantCulture
+	try { return [DateTime]::ParseExact($utc, 'yyyy-MM-dd"T"HH:mm:ss"Z"', $inv, [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal').ToLocalTime().ToString('h:mm tt', $inv) } catch { return $utc }
+}
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	if ($NoApproval) {
 		$script:Skipped = if ($env:GALAXIE_AUTO_REASON) { $env:GALAXIE_AUTO_REASON } else { "$([Environment]::UserDomainName)\$([Environment]::UserName)" }
@@ -488,7 +493,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc'))) { Write-Host "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return }
 	if (-not (Test-ApprovalOn)) { Write-Host "approval: not switched on in this blog (releaseUpdater=yes in config\galaxie.ini.cfm), so it isn't asked"; return }
 	$old = Read-Ini $ReqFile
-	if ($old['until'] -and ((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"') -le $old['until'])) { Stop-Release "another update is already waiting for approval (until $($old['until'])); answer or stop that one first" }
+	if ($old['until'] -and ((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"') -le $old['until'])) { Stop-Release "another update is already waiting for approval (until $(Get-ClockTime $old['until'])); answer or stop that one first" }
 	$bytes = New-Object byte[] 16; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 	$id = -join ($bytes | ForEach-Object { $_.ToString('x2') })
 	$untilUtc = (Get-Date).ToUniversalTime().AddMinutes($ApprovalMinutes)
@@ -497,8 +502,9 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	$lines = @(';<cfabort>', '[release]', "id=$id", "action=$what", "from=$ft", "to=$tt", "commit=$tc", "written=$($script:PlanW.Count)", "deleted=$($script:PlanD.Count)",
 		"steps=$($script:Steps -join ',')", "requested=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"'))", "until=$until")
 	[IO.File]::WriteAllText($ReqFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
-	Write-Host "Waiting for approval in the blog, until $($untilUtc.ToString('yyyy-MM-dd HH:mm:ss')) UTC: $($Url.TrimEnd('/'))/admin/?approveRelease=1" -ForegroundColor Cyan
-	Write-Host "  The window opens by itself in the blog's admin home (within 15 seconds)."
+	# The time to answer comes first (2026-12-27: "within 15 seconds", how soon the window opens, read as the time to approve)
+	Write-Host "Waiting for your approval. You have $ApprovalMinutes minutes, until $(Get-ClockTime $until) on this server's clock." -ForegroundColor Cyan
+	Write-Host "  The approval window opens by itself in the blog's admin home. If it doesn't, go to $($Url.TrimEnd('/'))/admin/?approveRelease=1"
 	Write-Host '  Ctrl+C stops with nothing changed.'
 	$answered = $false
 	try {

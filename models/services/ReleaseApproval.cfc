@@ -194,10 +194,10 @@ component output="false" hint="Approving a release from the blog's admin before 
 		return out;
 	}
 
-	public struct function pending() output="false" hint="The request the updater is waiting on: { waiting, id, action, from, to, commit, written, deleted, steps (array), requested, until, answered, answer }. waiting is false when there's none, it has run out, or it was answered." {
+	public struct function pending() output="false" hint="The request the updater is waiting on: { waiting, id, action, from, to, commit, written, deleted, steps (array), requested, until, secondsLeft, answered, answer }. waiting is false when there's none, it has run out, or it was answered." {
 		var req = {};
 		var ans = {};
-		var out = { "waiting": false, "id": "", "action": "", "from": "", "to": "", "commit": "", "written": 0, "deleted": 0, "steps": [], "requested": "", "until": "", "answered": false, "answer": "" };
+		var out = { "waiting": false, "id": "", "action": "", "from": "", "to": "", "commit": "", "written": 0, "deleted": 0, "steps": [], "requested": "", "until": "", "secondsLeft": 0, "answered": false, "answer": "" };
 		if (not enabled()) {
 			return out;
 		}
@@ -230,6 +230,9 @@ component output="false" hint="Approving a release from the blog's admin before 
 			out.answer = ans.answer ?: "";
 		}
 		out.waiting = not out.answered and not expired(out.until);
+		if (out.waiting) {
+			out.secondsLeft = max(0, dateDiff("s", utcNow(), parseDateTime(replace(replace(out.until, "T", " "), "Z", ""))));
+		}
 		return out;
 	}
 
