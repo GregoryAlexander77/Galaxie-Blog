@@ -197,7 +197,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value="%#arguments.alias#%");
 			}
 			if (arguments.date neq '') {
-				writeOutput(" AND Tag.Date LIKE ");
+				// The date as text (2026-12-27): a date compared with LIKE failed on every engine ("cannot be converted to a date").
+				writeOutput(" AND cast(Tag.Date as string) LIKE ");
 				cfqueryparam(value="%#arguments.date#%");
 			}
 			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");

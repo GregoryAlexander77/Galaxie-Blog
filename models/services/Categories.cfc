@@ -153,7 +153,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 				cfqueryparam(value="%#arguments.alias#%");
 			}
 			if (arguments.date neq '') {
-				writeOutput(" AND Category.Date LIKE ");
+				// The date as text (2026-12-27): a date compared with LIKE failed on every engine ("cannot be converted to a date").
+				writeOutput(" AND cast(Category.Date as string) LIKE ");
 				cfqueryparam(value="%#arguments.date#%");
 			}
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
