@@ -2747,6 +2747,18 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					.swiper-button-next:after,.swiper-button-prev:after {
 						color: azure
 					}
+
+					/* Swiper''s own layout rules (swiper-bundle.min.css and swiper-gl.min.css), here so the slides are in
+					place before those files arrive: they no longer hold up the page (2026-12-27). */
+					.swiper { position: relative; z-index: 1; margin-left: auto; margin-right: auto; }
+					.swiper-wrapper { position: relative; width: 100%; height: 100%; z-index: 1; display: flex; box-sizing: content-box; }
+					.swiper-slide { flex-shrink: 0; width: 100%; height: 100%; position: relative; display: block; }
+					.swiper-button-next, .swiper-button-prev, .swiper-pagination { position: absolute; }
+					.swiper-gl { position: relative; margin: 0 auto; max-width: 100%; overflow: hidden; }
+					.swiper-gl .swiper-slide { position: relative; }
+					.swiper-gl .swiper-gl-image { display: none; }
+					.swiper-gl > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+					.swiper-gl-image { width: 100%; height: 100%; object-fit: cover; object-position: center; position: absolute; left: 0; top: 0; }
 				</style>
 				
 				<div id="' & swiperElementId & '" class="swiper');
@@ -2862,15 +2874,23 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				</div><!--<div class="swiper">-->
 
 				');
-				// Include the Swiper scripts
+				/* Include the Swiper scripts. Nothing here may stop the page from being read (2026-12-27): a plain script or
+				stylesheet in the middle of a row of cards made the browser draw the first card alone, as wide as the row, and
+				then shrink it when the other cards arrived (a layout shift of about 0.1 on the home page). So the scripts are
+				deferred, the stylesheets load the way head.cfm loads its late ones, and the carousel starts when the scripts are
+				in: at once when they already are (a preview added to an open page), otherwise when the page has been read. */
 				writeOutput('
-				<script src="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js"></script>
-				<script src="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.js"></script>
+				<script src="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js" defer></script>
+				<script src="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.js" defer></script>
 
-				<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css" />
-				<link rel="stylesheet" href="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.css" />
+				<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css" media="print" onload="this.media=''all''" />
+				<link rel="stylesheet" href="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.css" media="print" onload="this.media=''all''" />
 
 				<script>
+					(function(start) {
+						if ((window.Swiper && window.SwiperGL) || document.readyState !== "loading") { start(); }
+						else { document.addEventListener("DOMContentLoaded", start); }
+					})(function() {
 					try {
 						var swiper' & carouselId & ' = new Swiper("##' & swiperElementId & '", {
 							');
@@ -2946,6 +2966,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					} catch(e) {
 						console.log(''Error initializing Swiper: '' + e);
 					}
+					});
 				</script>
 			');
 			}
