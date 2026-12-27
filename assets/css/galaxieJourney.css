@@ -20,8 +20,13 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj-go svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; margin: -2px 8px 0 0; }
 #gj-go[disabled] { background: #5d4334; cursor: default; }
 
+/* What lifts a card off the map (2026-12-27, owner): a near and a far shadow. Satellite pictures are dark and busy, and a shadow alone is lost
+   in them, so there a thin light edge and a faint glow come with it. */
+#gj { --lift: 0 3px 9px rgba(0,0,0,.4), 0 14px 44px rgba(0,0,0,.6); }
+#gj.satellite { --lift: 0 0 0 1.5px rgba(255,255,255,.6), 0 0 22px 2px rgba(255,255,255,.26), 0 12px 34px rgba(0,0,0,.6); }
+
 /* The pictures: a card on the right with the map around it, or, with .fill, the whole hero. The card's size and place are only here. */
-#gj-pic { position: absolute; z-index: 3; overflow: hidden; right: 16px; top: 16px; width: 44cqw; max-width: 620px; height: calc(100cqh - 100px); max-height: 440px; border-radius: 12px; background: #0f1a16; box-shadow: 0 6px 24px rgba(0,0,0,.45); transition: opacity .6s ease, transform .6s ease; }
+#gj-pic { position: absolute; z-index: 3; overflow: hidden; right: 16px; top: 16px; width: 44cqw; max-width: 620px; height: calc(100cqh - 100px); max-height: 440px; border-radius: 12px; background: #0f1a16; box-shadow: var(--lift); transition: opacity .6s ease, transform .6s ease; }
 #gj-pic:not(.on) { opacity: 0; pointer-events: none; visibility: hidden; transform: translateY(8px); transition: opacity .6s ease, transform .6s ease, visibility 0s .6s; }
 #gj-pic figure { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .8s; }
 #gj-pic figure.in { opacity: 1; }
@@ -40,7 +45,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 #gj.fill #gj-pic figcaption { top: 0; bottom: auto; padding: 14px 64px 26px 20px; background: linear-gradient(rgba(8,14,12,.7), transparent); }
 /* Only words: as big as they are, and the map stays in sight. */
 #gj-pic:has(figure.words.in:last-child) { background: none !important; box-shadow: none; }
-#gj-pic .words .gs-card { bottom: auto; max-height: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+#gj-pic .words .gs-card { bottom: auto; max-height: 100%; border-radius: 12px; box-shadow: var(--lift); }
 #gj.fill #gj-pic .words .gs-card { top: auto; bottom: 108px; left: 14px; right: 14px; max-width: 620px; }
 #gj.fill #gj-pic .words .gs-card .gs-say { padding: 12px 16px; }
 @keyframes gj-near { from { transform: scale(1); } to { transform: scale(1.08); } }
@@ -163,7 +168,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 .gj-side .gs-badge { background: #0d4f6e; }
 .gj-side.in .gs-badge { background: #d9412f; }
 .gj-road { border: 2px solid #fff; border-radius: 13px; padding: 4px 11px; background: #7a2f8f; color: #fff; font: 700 13px/1.25 Roboto, system-ui, "Segoe UI", sans-serif; max-width: 190px; box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: pointer; }
-.gj-panel { position: absolute; z-index: 8; left: 14px; top: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100% - 28px); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0f1a16; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.gj-panel { position: absolute; z-index: 8; left: 14px; top: 14px; width: 340px; max-width: calc(100% - 28px); max-height: calc(100% - 28px); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0f1a16; box-shadow: var(--lift); }
 .gj-panel .gs-card { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .gj-panel .gs-picture { flex: none; height: min(170px, 28cqh); }
 .gj-panel .gs-say { flex: none; }
@@ -171,7 +176,7 @@ html, body { margin: 0; height: 100%; background: #1d2b26; }
 .gj-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px 16px; border-top: 1px solid rgba(255,255,255,.18); }
 .gj-foot p { margin: 0; font-size: 14px; line-height: 1.3; font-weight: 600; }
 #gj .gj-add { flex: none; min-height: 40px; padding: 0 15px; border: 0; border-radius: 20px; background: #c24f00; color: #fff; font-size: 14px; }
-.gj-offer { position: absolute; z-index: 5; left: 20px; bottom: 104px; max-width: calc(100% - 40px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgba(15,26,22,.92); box-shadow: 0 4px 18px rgba(0,0,0,.45); animation: gj-up .35s ease both; }
+.gj-offer { position: absolute; z-index: 5; left: 20px; bottom: 104px; max-width: calc(100% - 40px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgba(15,26,22,.92); box-shadow: var(--lift); animation: gj-up .35s ease both; }
 #gj .gj-what { min-width: 0; border: 0; padding: 0; background: none; color: #fff; text-align: left; font-weight: 400; line-height: 1.3; }
 .gj-what small, .gj-what b, .gj-what span { display: block; }
 .gj-what small { font-size: 12px; font-weight: 600; color: #9fd3e6; }

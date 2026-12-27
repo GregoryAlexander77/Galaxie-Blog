@@ -18,7 +18,7 @@ button.gs-mark:focus-visible .gs-badge { outline: 3px solid #1d2b26; outline-off
 .gs-from a { color: inherit; }
 
 /* Over a route map: down the left side, with a button to close it. */
-.gs-over { position: absolute; z-index: 5; left: 12px; top: 12px; width: 320px; max-width: calc(100% - 76px); max-height: calc(100% - 24px); overflow-y: auto; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.gs-over { position: absolute; z-index: 5; left: 12px; top: 12px; width: 320px; max-width: calc(100% - 76px); max-height: calc(100% - 24px); overflow-y: auto; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 3px 9px rgba(0,0,0,.4), 0 14px 44px rgba(0,0,0,.6); }
 .gs-over .gs-card { background: #0f1a16; }
 .gs-over .gs-picture { flex: none; height: 170px; }
 .gs-close { position: absolute; right: 8px; top: 8px; z-index: 1; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(8,14,12,.7); color: #fff; font: 400 22px/1 sans-serif; cursor: pointer; }

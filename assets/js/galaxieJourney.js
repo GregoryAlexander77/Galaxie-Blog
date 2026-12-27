@@ -847,6 +847,7 @@
 	// Opened on its own, there is nothing smaller to go back to: the post is in the other tab.
 	$("full").hidden = page.full;
 	box.classList.toggle("full", isFull());
+	box.classList.toggle("satellite", hasSatellite);
 	$("high").hidden = !hasHeights; box.classList.toggle("high", hasHeights);
 	$("sky").hidden = !hasWeather;
 	$("sky").setAttribute("aria-label", words.weather); $("sky").title = words.weather; $("sky").setAttribute("aria-pressed", "false");
