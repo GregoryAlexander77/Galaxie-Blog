@@ -102,29 +102,29 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsCard.statsBig .statsDrill .statsChart { height: 40vh; }
 	#statsRoot .statsError { color: #d1242f; font-weight: bold; }
 	/* The drill-down window (2026-12-22) lives outside #statsRoot (Kendo puts windows in the body): the same looks. */
-	#statsDrillWin .statsNote { font-size: 12px; opacity: .8; margin: 2px 0 8px; }
-	#statsDrillWin .statsChart { position: relative; height: 280px; }
-	#statsDrillWin .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
-	#statsDrillWin .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
-	#statsDrillWin .statsRow .statsRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	#statsDrillWin .statsDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-	#statsDrillWin .statsTable { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
-	#statsDrillWin .statsTable th, #statsDrillWin .statsTable td { padding: 3px 10px 3px 0; text-align: right; }
-	#statsDrillWin .statsTable th:first-child, #statsDrillWin .statsTable td:first-child { text-align: left; }
-	#statsDrillWin .statsLoading { opacity: .5; pointer-events: none; }
-	#statsDrillWin .statsLink { cursor: pointer; }
-	#statsDrillWin .statsLink:hover .statsRowName { text-decoration: underline; }
-	#statsDrillWin .statsDrillHead { margin-bottom: 4px; }
-	#statsDrillWin .statsDrillHead .k-button { font-size: 12px; padding: 2px 8px; margin-right: 6px; }
-	#statsDrillWin .statsDrillHeading { font-size: 13px; margin: 10px 0 2px; }
-	#statsDrillWin .statsDrillTable td { text-align: left; vertical-align: top; }
-	#statsDrillWin .statsDrillText { max-width: 420px; }
-	#statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
-	#statsDrillWin { font-size: 14px; }
-	#statsDrillWin .statsDrillNarrow { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
-	#statsDrillWin .statsShowIp { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
-	#statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
-	#statsDrillWin .statsDrillChart { height: 240px; }
+	.statsDrillWin .statsNote { font-size: 12px; opacity: .8; margin: 2px 0 8px; }
+	.statsDrillWin .statsChart { position: relative; height: 280px; }
+	.statsDrillWin .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
+	.statsDrillWin .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
+	.statsDrillWin .statsRow .statsRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.statsDrillWin .statsDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+	.statsDrillWin .statsTable { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+	.statsDrillWin .statsTable th, .statsDrillWin .statsTable td { padding: 3px 10px 3px 0; text-align: right; }
+	.statsDrillWin .statsTable th:first-child, .statsDrillWin .statsTable td:first-child { text-align: left; }
+	.statsDrillWin .statsLoading { opacity: .5; pointer-events: none; }
+	.statsDrillWin .statsLink { cursor: pointer; }
+	.statsDrillWin .statsLink:hover .statsRowName { text-decoration: underline; }
+	.statsDrillWin .statsDrillHead { margin-bottom: 4px; }
+	.statsDrillWin .statsDrillHead .k-button { font-size: 12px; padding: 2px 8px; margin-right: 6px; }
+	.statsDrillWin .statsDrillHeading { font-size: 13px; margin: 10px 0 2px; }
+	.statsDrillWin .statsDrillTable td { text-align: left; vertical-align: top; }
+	.statsDrillWin .statsDrillText { max-width: 420px; }
+	.statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
+	.statsDrillWin { font-size: 14px; }
+	.statsDrillWin .statsDrillNarrow { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
+	.statsDrillWin .statsShowIp { font-size: 12px; padding: 2px 8px; margin: 0 0 6px; }
+	.statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
+	.statsDrillWin .statsDrillChart { height: 240px; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
 </style>
 <cfoutput>
@@ -306,14 +306,16 @@ $(document).ready(function () {
 	var mouseAt = { x: -1, y: -1 };
 	$(document).on("mousemove.statsTip", function (e) { mouseAt = { x: e.clientX, y: e.clientY }; });
 	function overDrillWin() {
-		if (typeof drillWin === "undefined" || !drillWin || !drillWin.wrapper.is(":visible")) { return false; }
-		var r = drillWin.wrapper[0].getBoundingClientRect();
-		return mouseAt.x >= r.left && mouseAt.x <= r.right && mouseAt.y >= r.top && mouseAt.y <= r.bottom;
+		return $(".statsDrillWin").closest(".k-window:visible").toArray().some(function (w) {
+			var r = w.getBoundingClientRect();
+			return mouseAt.x >= r.left && mouseAt.x <= r.right && mouseAt.y >= r.top && mouseAt.y <= r.bottom;
+		});
 	}
 	function tipShow(title, rows, a, side) {
 		if (overDrillWin()) { tipHide(); return; }
 		// Under the drill-down window, never over its title (2026-12-23), but still over the Statistics window.
-		var dz = typeof drillWin !== "undefined" && drillWin && drillWin.wrapper.is(":visible") ? parseInt(drillWin.wrapper.css("z-index"), 10) : 0;
+		var dz = Math.min.apply(null, $(".statsDrillWin").closest(".k-window:visible").toArray().map(function (w) { return parseInt($(w).css("z-index"), 10) || 0; }).concat([0]).filter(function (z) { return z > 0; }).concat([99999]));
+		dz = dz === 99999 ? 0 : dz;
 		tip.css("z-index", dz > 1 ? dz - 1 : 40000);
 		var surface = root[0].style.getPropertyValue("--statsSurface") || "#ffffff";
 		tip.find(".statsTipBody").html('<div class="statsTipTitle">' + esc(title) + "</div>" + rows.map(function (r) {
@@ -611,76 +613,83 @@ $(document).ready(function () {
 		var b = d.buckets[i];
 		return { from: b.from, to: i + 1 < d.buckets.length ? daysBefore(d.buckets[i + 1].from, 1) : d.to, label: b.label };
 	}
-	/* Drill-downs in one window (2026-12-22, owner: "It may make it easier for the drill down to be a kendo window that refreshes
-	each time a new point is clicked. It is a bit akward on some of the charts to sroll up and down"). A Kendo window, not modal, so
-	the charts stay clickable: a click on a chart starts it again with what was clicked; a click inside it goes one step deeper, and
-	Back goes up. It opens beside the chart that was clicked and stays where it is dragged to; on a phone it fills most of the screen.
-	(Before, each card had its own panel at its foot.) */
-	var drillWin = null, drillMoved = false, drillAt = null;
-	function panel() {
-		if (!drillWin) {
-			var el = $('<div id="statsDrillWin"><div class="statsDrill"><div class="statsDrillHead"><button type="button" class="k-button statsDrillBack">Back</button></div>'
-				+ '<div class="statsNote statsDrillNote"></div><div class="statsChart statsDrillChart" id="statsDrillChart"></div><div class="statsDrillBody"></div></div></div>').appendTo(document.body);
-			el.kendoWindow({
-				title: "Details", modal: false, visible: false, resizable: true, actions: ["Maximize", "Close"],
-				width: cfg.mobile ? "96%" : Math.min(620, Math.round(window.innerWidth * 0.45)), height: cfg.mobile ? "85%" : Math.round(window.innerHeight * 0.7),
-				dragend: function () { drillMoved = true; },
-				resize: function () { redrawDrills(); }, maximize: function () { setTimeout(redrawDrills, 50); }, restore: function () { setTimeout(redrawDrills, 50); },
-				close: function () { var p = el.find(".statsDrill"); p.data("stack", []).removeData("result"); if (charts.statsDrillChart && charts.statsDrillChart.destroy) { charts.statsDrillChart.destroy(); delete charts.statsDrillChart; } p.find(".statsDrillChart").empty(); }
-			});
-			drillWin = el.data("kendoWindow");
-			el.find(".statsDrill").data("stack", []);
-			el.on("click", ".statsDrillBack", function () { var s = panel().data("stack"); s.pop(); openDrill(); });
-			// The window goes with the Statistics window.
-			var watch = setInterval(function () { if (!document.body.contains(root[0])) { clearInterval(watch); drillWin.destroy(); drillWin = null; } }, 1500);
-		}
-		return drillWin.element.find(".statsDrill");
+	/* Drill-downs, each in its own window (2026-12-26, owner: "we should also add the drill down stuff you just built into the charts
+	as a new window too"; before, from 2026-12-22, one window with Back). A click on a chart, or on something inside a details window,
+	opens a new Kendo window, not modal, a little below and to the right of the one in front; closing it shows the one underneath.
+	Clicking the same thing again (the same kind, key and days) brings its window forward instead of opening another. The first opens
+	on the right in the top third of the screen; on a phone each fills most of the screen. A new period closes them all. */
+	var drills = {}, drillSeq = 0;
+	function drillSig(e) { return [e.kind, e.key, e.from, e.to].join("|"); }
+	function drillList() { return Object.keys(drills).map(function (k) { return drills[k]; }).filter(function (c) { return c.win && c.win.wrapper.is(":visible"); }); }
+	function zOf(c) { return parseInt(c.win.wrapper.css("z-index"), 10) || 0; }
+	function topDrill() { var list = drillList(); list.sort(function (a, b) { return zOf(b) - zOf(a); }); return list[0] || null; }
+	// The window in front carries statsDrillTop (for the tests and for anything that wants "the details window").
+	function markTop() { var t = topDrill(); $(".statsDrillWin").removeClass("statsDrillTop"); if (t) { t.el.addClass("statsDrillTop"); } }
+	function makeDrill(e) {
+		var n = ++drillSeq, base = root.attr("id") + "Drill" + n;
+		var el = $('<div class="statsDrillWin" id="' + base + '"><div class="statsDrill"><div class="statsNote statsDrillNote"></div><div class="statsChart statsDrillChart" id="' + base + 'Chart"></div><div class="statsDrillBody"></div></div></div>').appendTo(document.body);
+		var ctx = { el: el, e: e, sig: drillSig(e), result: null, p: el.find(".statsDrill") };
+		el.kendoWindow({
+			title: "Details", modal: false, visible: false, resizable: true, actions: ["Maximize", "Close"],
+			width: cfg.mobile ? "96%" : Math.min(620, Math.round(window.innerWidth * 0.45)), height: cfg.mobile ? "85%" : Math.round(window.innerHeight * 0.7),
+			resize: function () { redrawDrill(ctx); }, maximize: function () { setTimeout(function () { redrawDrill(ctx); }, 50); }, restore: function () { setTimeout(function () { redrawDrill(ctx); }, 50); },
+			activate: markTop,
+			close: function () { if (drills[ctx.sig] === ctx) { delete drills[ctx.sig]; } var id = base + "Chart"; if (charts[id] && charts[id].destroy) { charts[id].destroy(); delete charts[id]; } setTimeout(markTop, 0); },
+			deactivate: function () { setTimeout(function () { if (ctx.win) { ctx.win.destroy(); ctx.win = null; } markTop(); }, 0); }
+		});
+		ctx.win = el.data("kendoWindow");
+		ctx.win.wrapper.on("mousedown", function () { setTimeout(markTop, 0); });
+		drills[ctx.sig] = ctx;
+		return ctx;
 	}
-	function placeDrill() {
-		if (cfg.mobile) { drillWin.center(); return; }
-		if (drillMoved && drillWin.wrapper.is(":visible")) { return; }
-		// Always the same place (2026-12-23, owner: "can we pull it up on the top third on the right instead?"): on the right,
-		// its top in the top third of the screen, all of it on screen; a tall one scrolls inside.
+	function placeDrill(ctx, behind) {
+		if (cfg.mobile) { ctx.win.center(); return; }
 		var vw = window.innerWidth, vh = window.innerHeight, w = Math.min(620, Math.round(vw * 0.45));
-		var top = Math.max(8, Math.round(vh * 0.08)), h = Math.min(Math.round(vh * 0.7), vh - top - 24);
-		drillWin.setOptions({ width: w, height: h, position: { top: top + window.pageYOffset, left: Math.max(8, vw - w - 32) + window.pageXOffset } });
+		var top = Math.max(8, Math.round(vh * 0.08)), h = Math.min(Math.round(vh * 0.7), vh - top - 24), left = Math.max(8, vw - w - 32);
+		if (behind && behind.win) {
+			// A step down and to the right of the window in front, kept on screen (back to the left edge of the column when it runs out).
+			var at = behind.win.wrapper.offset();
+			top = at.top - window.pageYOffset + 28; left = at.left - window.pageXOffset + 28;
+			if (left + w > vw - 8) { left = Math.max(8, vw - w - 32 - 28 * 4); }
+			if (top + 120 > vh) { top = Math.max(8, Math.round(vh * 0.08)); }
+			h = Math.min(h, vh - top - 24);
+		}
+		ctx.win.setOptions({ width: w, height: h, position: { top: top + window.pageYOffset, left: left + window.pageXOffset } });
 	}
-	// card: the chart's card (where the window opens beside); keep: a click inside the window, one step deeper.
+	// card: the chart that was clicked (kept for the callers; the window no longer opens beside it). keep: from inside a window.
 	function drill(card, kind, key, from, to, label, keep) {
-		var p = panel();
-		if (!keep) { p.data("stack", []); drillAt = card; }
-		p.data("stack").push({ kind: kind, key: key, from: from || state.from, to: to || state.to, label: label || "" });
-		openDrill();
-	}
-	function openDrill() {
-		var p = panel(), stack = p.data("stack"), e = stack[stack.length - 1];
-		if (!e) { closeDrills(); return; }
+		var e = { kind: kind, key: key, from: from || state.from, to: to || state.to, label: label || "" };
+		var open = drills[drillSig(e)];
 		tipHide();
-		if (!drillWin.wrapper.is(":visible")) { placeDrill(); drillWin.open(); } else if (!drillMoved) { placeDrill(); }
-		drillWin.toFront();
+		if (open && open.win) { open.win.toFront(); markTop(); return; }
+		var behind = topDrill(), ctx = makeDrill(e);
+		placeDrill(ctx, behind);
+		ctx.win.open(); ctx.win.toFront(); markTop();
+		loadDrill(ctx);
+	}
+	function loadDrill(ctx) {
+		var p = ctx.p, e = ctx.e;
 		p.addClass("statsLoading");
-		p.find(".statsDrillBack").toggle(stack.length > 1);
 		$.getJSON(cfg.drillUrl + "&kind=" + encodeURIComponent(e.kind) + "&key=" + encodeURIComponent(e.key) + "&fromDay=" + e.from + "&toDay=" + e.to + "&grain=" + (e.from === state.from && e.to === state.to ? state.grain : "")).done(function (r) {
 			p.removeClass("statsLoading");
+			if (!ctx.win) { return; }
 			if (!r || typeof r !== "object" || r.error) { p.find(".statsDrillNote").html('<span class="statsError">' + esc(r && r.error ? r.error : "This could not be loaded.") + "</span>"); return; }
-			p.data("result", r);
-			showDrill(null, e, r);
-			drillWin.element.scrollTop(0);
+			ctx.result = r;
+			showDrill(ctx, r);
+			ctx.win.element.scrollTop(0);
 		}).fail(function () { p.removeClass("statsLoading"); p.find(".statsDrillNote").html('<span class="statsError">This could not be loaded.</span>'); });
 	}
-	function closeDrill() { if (drillWin) { drillWin.close(); } }
-	function closeDrills() { closeDrill(); }
-	function redrawDrills() {
-		if (!drillWin || !drillWin.wrapper.is(":visible")) { return; }
-		var p = panel(), r = p.data("result"), stack = p.data("stack");
-		if (r && stack.length) { showDrill(null, stack[stack.length - 1], r); }
-	}
+	function closeDrills() { drillList().forEach(function (c) { c.win.close(); }); }
+	function redrawDrill(ctx) { if (ctx.win && ctx.result && ctx.win.wrapper.is(":visible")) { showDrill(ctx, ctx.result); } }
+	function redrawDrills() { drillList().forEach(redrawDrill); }
+	// The windows go with the Statistics window (or the window the chart sits in).
+	var drillWatch = setInterval(function () { if (!document.body.contains(root[0])) { clearInterval(drillWatch); Object.keys(drills).forEach(function (k) { var c = drills[k]; if (c.win) { c.win.destroy(); c.win = null; } }); drills = {}; } }, 1500);
 	var visitsPoint = null;
 	var kindWords = { visits: "", country: "Country", region: "Region", city: "City", site: "Site", engine: "Search engine", type: "Kind of site", engagement: "", hour: "", post: "Post" };
-	function showDrill(card, e, r) {
-		var p = panel(), body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
+	function showDrill(ctx, r) {
+		var e = ctx.e, p = ctx.p, body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
 		var period = e.from === e.to ? shortDate(e.from) : shortDate(e.from) + " to " + shortDate(e.to);
-		drillWin.title((kindWords[r.kind] ? kindWords[r.kind] + ": " : "") + (r.title || e.key || "Straight in") + " \u00B7 " + (e.label || period));
+		ctx.win.title((kindWords[r.kind] ? kindWords[r.kind] + ": " : "") + (r.title || e.key || "Straight in") + " \u00B7 " + (e.label || period));
 		p.find(".statsDrillNote").text(r.note || "");
 		var buckets = r.buckets || [];
 		if (buckets.length > 1 && buckets.some(function (b) { return b.people > 0; })) {
@@ -710,7 +719,7 @@ $(document).ready(function () {
 			if (visitsPoint && e.from === (rangeOf(state.data, visitsPoint.i) || {}).from) {
 				var down = $('<button type="button" class="k-button statsDrillNarrow">' + (visitsPoint.grain === "month" ? "Show its weeks" : "Show its days") + "</button>").appendTo(body);
 				var at = visitsPoint.i;
-				down.on("click", function () { drillWin.close(); narrowTo(at); });
+				down.on("click", function () { ctx.win.close(); narrowTo(at); });
 			}
 			if (r.visits) {
 				body.append('<div class="statsNote">' + num(r.visits) + (r.visits === 1 ? " visit" : " visits") + " by " + num(r.peopleCount || 0) + (r.peopleCount === 1 ? " visitor" : " visitors") + ". People are each visitor once a day.</div>");
@@ -1013,11 +1022,8 @@ $(document).ready(function () {
 			if (!s || s.error) { return; }
 			$("#statsPostTitle").html(esc(s.title || post.title) + ' <span class="statsNote">&middot; <a href="javascript:createAdminInterfaceWindow(48, 0, 0, ' + Number(post.postId) + ');">its visits in the Visitor Log</a></span>');
 			$("#statsPostDetail").show();
-			var st = panel().data("stack");
-			var open = drillWin && drillWin.wrapper.is(":visible");
-			if (clicked && !(open && st.length && st[0].kind === "post" && st[0].key === String(post.postId))) {
-				drill(cardOf("statsPosts"), "post", String(post.postId));
-			}
+			// The same post's window, already open, comes forward rather than a second one.
+			if (clicked) { drill(cardOf("statsPosts"), "post", String(post.postId)); }
 			draw.line("statsPostChart", s.buckets.map(function (b) { return b.label; }), [
 				{ name: "Reads", data: s.buckets.map(function (b) { return b.reads; }), color: color("--s2") },
 				{ name: "People", data: s.buckets.map(function (b) { return b.people; }), color: color("--s1") }
