@@ -87,7 +87,7 @@ component displayName="PlaceSearch" output="false" hint="Places found without an
 				cfhttpparam(type="header", name="Accept-Language", value=language);
 				cfhttpparam(type="url", name="lang", value=listFind("de,fr", language) ? language : "en");
 				cfhttpparam(type="url", name="q", value=text);
-				cfhttpparam(type="url", name="limit", value="15");
+				cfhttpparam(type="url", name="limit", value="20");
 				for (code in listToArray(codes)) {
 					cfhttpparam(type="url", name="countrycode", value=code);
 				}
@@ -114,7 +114,7 @@ component displayName="PlaceSearch" output="false" hint="Places found without an
 			return out;
 		}
 		variables.failed = 0;
-		for (feature in body.features) {
+		for (feature in inOrder(body.features, text)) {
 			found = toPlace(feature);
 			if (not structIsEmpty(found) and not structKeyExists(seen, found.name & "|" & found.address) and arrayLen(out.places) lt 10) {
 				seen[found.name & "|" & found.address] = true;
@@ -132,6 +132,32 @@ component displayName="PlaceSearch" output="false" hint="Places found without an
 	private string function word(required struct from, required string name) output="false" {
 		var value = arguments.from[arguments.name] ?: "";
 		return isSimpleValue(value) ? trim(value) : "";
+	}
+
+	private array function inOrder(required array features, required string text) output="false" hint="Parks, cities and towns first and streets last, otherwise as Photon had them (2026-12-27: Bryce found five hamlets before Bryce Canyon). A street address, which starts with its number, stays as it is." {
+		var groups = [[], [], []];
+		var feature = {};
+		var from = {};
+		if (reFind("^[0-9]", arguments.text)) {
+			return arguments.features;
+		}
+		for (feature in arguments.features) {
+			from = isStruct(feature) and isStruct(feature.properties ?: "") ? feature.properties : {};
+			if (listFind("nature_reserve,national_park,protected_area,city,town", word(from, "osm_value"))) {
+				arrayAppend(groups[1], feature);
+			} else if (listFind("highway,building", word(from, "osm_key"))) {
+				arrayAppend(groups[3], feature);
+			} else {
+				arrayAppend(groups[2], feature);
+			}
+		}
+		for (feature in groups[2]) {
+			arrayAppend(groups[1], feature);
+		}
+		for (feature in groups[3]) {
+			arrayAppend(groups[1], feature);
+		}
+		return groups[1];
 	}
 
 	private struct function toPlace(required any feature) output="false" hint="One of Photon's answers as galaxiePlaces.js wants it. Empty when it has no name or no place." {

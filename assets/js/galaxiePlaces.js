@@ -65,17 +65,27 @@
 	function lookUp(text, more) {
 		var places = $.extend({ idxSet: "POI,Geo", limit: 20 }, more), failed = 0;
 		var none = function () { failed++; return []; };
+		// Azure leaves the parks out when the rest of the name isn't typed (2026-12-27): "Bryce" found Bryceville and "Zion" found Zionsville. So
+		// it is also asked for a national park that begins with these words. Several of its places can be offices or signs in the towns around
+		// the park: the ones on the park's own road come first.
+		var word = text.toLowerCase(), parks = !/^[^\d,]{4,40}$/.test(text) || /\b(park|canyon)\b/i.test(text) ? [] : results($.extend({}, more, { query: text + " national park", idxSet: "POI", limit: 10, typeahead: "false" })).then(function (found) {
+			var there = function (f) { var a = ((f.address && f.address.freeformAddress) || "").toLowerCase(); return a.indexOf(word) >= 0 && a.indexOf("park") > a.indexOf(word) ? 0 : 1; };
+			return found.filter(function (f) {
+				return f.position && f.poi && f.poi.name.toLowerCase().indexOf(word) === 0 && /national park$/i.test(f.poi.name) && (f.poi.classifications || []).some(function (c) { return c.code === "PARK_RECREATION_AREA"; });
+			}).sort(function (a, b) { return there(a) - there(b); }).slice(0, 3);
+		}).catch(function () { return []; });
 		return Promise.all([
 			results($.extend({ query: text }, places)).then(function (found) {
 				// As you type, a search is for words that begin that way. A whole name that finds nothing is asked for once more, as it is.
 				return found.some(isLandmark) || text.length < 8 || /^\d/.test(text) ? found : results($.extend({ query: text, typeahead: "false" }, places)).then(function (again) { return again.concat(found); }, function () { return found; });
 			}).catch(none),
-			results($.extend({ query: text }, more)).catch(none)
+			results($.extend({ query: text }, more)).catch(none),
+			parks
 		]).then(function (both) {
 			var landmarks = both[0].filter(isLandmark), seen = {}, order;
 			if (failed === 2) { throw new Error("No answer"); }
 			// A street address starts with its number.
-			order = /^\d/.test(text) ? both[1].concat(both[0]) : landmarks.slice(0, 6).concat(both[1], both[0]);
+			order = /^\d/.test(text) ? both[1].concat(both[0]) : both[2].concat(landmarks.slice(0, 6), both[1], both[0]);
 			return order.filter(function (f) { return f.position; }).map(toPlace).filter(function (p) {
 				var key = p.name + "|" + p.address;
 				return p.name && !seen[key] && (seen[key] = true);
@@ -154,7 +164,8 @@
 					var text = $.trim(input.val()), typed = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(text), near = o.near && o.near();
 					// A place's numbers work too, and need no search.
 					if (typed && Math.abs(typed[1]) <= 85 && Math.abs(typed[2]) <= 180) { options.success([{ name: typed[1] + ", " + typed[2], address: "This latitude and longitude", lat: +typed[1], lon: +typed[2], bounds: null, typed: true }]); return; }
-					if (!hasSearch) { answer(options, []); return; }
+					// Emptied: Kendo asks once more, with no words.
+					if (!hasSearch || text.length < 3) { answer(options, []); return; }
 					(hasKey ? lookUp : lookUpHere)(text, $.extend({ countrySet: chosen.value().join(",") }, near ? { lat: (+near.lat).toFixed(4), lon: (+near.lon).toFixed(4) } : {})).then(function (places) { failed = false; answer(options, places); }, function () {
 						failed = true;
 						// An empty list, not an error: the list then opens and says it.

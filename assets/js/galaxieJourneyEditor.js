@@ -174,9 +174,20 @@
 		trip.points.concat(trip.detours).forEach(function (p) { b.extend([p.lon, p.lat]); });
 		map.fitBounds(b, { padding: 50, maxZoom: 11, duration: 600 });
 	}
+	// A new sign can end up past the edge of the map, or half behind it: the map then takes in a little more.
+	function seeSign(c) {
+		var end = c.line[c.line.length - 1], box, at;
+		if (!ready || !map || !end) { return; }
+		box = map.getContainer(); at = map.project(end);
+		if (at.x < 130 || at.y < 50 || at.x > box.clientWidth - 130 || at.y > box.clientHeight - 50) { map.fitBounds(map.getBounds().extend(end), { padding: { top: 50, bottom: 50, left: 130, right: 130 }, duration: 600 }); }
+	}
 	function startMap() {
 		map = new maplibregl.Map({ container: "jeMap", style: "https://tiles.openfreemap.org/styles/liberty", center: [-98, 39], zoom: 3, attributionControl: { compact: true } });
 		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+		// A pin or sign let go outside the map: MapLibre only listens inside it, and the pin stayed stuck to the mouse (2026-12-27).
+		$(document).off(".jeLetGo").on("mouseup.jeLetGo touchend.jeLetGo", function (e) {
+			if (map && !map.getContainer().contains(e.target)) { map.fire(e.type); }
+		});
 		// The stylesheet can arrive after the map is made, and MapLibre misses that first change of size: the map then filled only a strip.
 		var touched = false;
 		map.on("movestart", function (e) { if (e.originalEvent) { touched = true; } });
@@ -507,7 +518,7 @@
 			on = nearestOn(roadLine, best.line[0][1], best.line[0][0]);
 			c.lat = on.lat; c.lon = on.lon; status(miles);
 			roads = roads.filter(function (x) { return x.of !== c; }); roads.push({ of: c, line: best.line });
-			show(c); drawConnectors();
+			show(c); drawConnectors(); seeSign(c);
 		});
 	}
 	function findConnector(c, then) {
@@ -523,7 +534,7 @@
 			if (from) { from = nearestOn(roadLine, way[0][1], way[0][0]); c.lat = from.lat; c.lon = from.lon; }
 			roads = roads.filter(function (x) { return x.of !== c; }); roads.push({ of: c, line: way });
 			if (then) { then(); }
-			show(c); drawConnectors();
+			show(c); drawConnectors(); seeSign(c);
 		}, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } status("The road could not be looked up. Please try again."); });
 	}
 	function lengthText(miles) { return !miles ? "All the way" : trip.units === "km" ? Math.round(miles * 1.609344) + " km" : Math.round(miles * 10) / 10 + (miles === 1 ? " mile" : " miles"); }
@@ -547,7 +558,7 @@
 				button((c.pictures || []).length ? "Pictures (" + c.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { c.pictures = c.pictures || []; picturesWindow(c); }).addClass("gpPicturesButton").toggleClass("gpHas", !!(c.pictures || []).length));
 			list.val(c.miles).kendoDropDownList({ autoWidth: true, change: function () {
 				c.miles = +this.value(); changed = true;
-				if (roadOf(c)) { show(c); drawSigns(); } else { findConnector(c); }
+				if (roadOf(c)) { show(c); drawSigns(); seeSign(c); } else { findConnector(c); }
 			} });
 		});
 		drawSigns();
@@ -798,7 +809,7 @@
 	var close = galaxiePlaces.window(root, {
 		title: "Journey", lost: "The changes to this journey are lost.",
 		changed: function () { return changed; },
-		close: function () { changed = false; if (map) { map.remove(); map = null; } }
+		close: function () { changed = false; $(document).off(".jeLetGo"); if (map) { map.remove(); map = null; } }
 	});
 
 	$(".jeTab").on("click", function () {
