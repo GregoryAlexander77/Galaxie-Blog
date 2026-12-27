@@ -327,7 +327,12 @@
 						map.addSource("gj-way" + i, f);
 						map.addLayer({ id: "gj-way-edge" + i, type: "line", source: "gj-way" + i, layout: round, paint: { "line-color": "#ffffff", "line-width": 9, "line-dasharray": [0, 1.2] } }, "gj-stop");
 						map.addLayer({ id: "gj-way" + i, type: "line", source: "gj-way" + i, layout: round, paint: { "line-color": "#1c6b43", "line-width": 6, "line-dasharray": [0, 1.8] } }, "gj-stop");
-						var sign = window.galaxieStops.sign(fill(words.to, { name: c.name }), c.line, "gj-sign");
+						var sign = window.galaxieStops.sign(fill(words.to, { name: c.name }), c.line, "gj-sign", c.icon);
+						if (window.galaxieStops.hasCard(c) || (c.pictures || []).length) {
+							sign.classList.add("opens"); sign.tabIndex = 0; sign.setAttribute("role", "button");
+							sign.addEventListener("click", function (event) { event.stopPropagation(); openSign(c, sign); });
+							sign.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openSign(c, sign); } });
+						}
 						new gl.Marker({ element: sign, anchor: sign.side }).setLngLat(c.line[c.line.length - 1]).addTo(map);
 					});
 					road.stops.slice(0, -1).filter(marked).forEach(function (s) { new gl.Marker({ element: markOf(s) }).setLngLat(pointAt(s.at)).addTo(map); });
@@ -419,6 +424,25 @@
 		panel.appendChild(card); panel.appendChild(foot); panel.appendChild(x);
 		panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeDetour(); } });
 		box.appendChild(panel); b.focus({ preventScroll: true });
+	}
+	// What is down the road a connector points to (2026-12-27, owner): its place card and all of its pictures. The trip waits, and goes on after.
+	function openSign(c, from) {
+		if (!box.classList.contains("on")) { return; }
+		var x = make("button", "gs-close", "\u00d7"), was = panel ? resume : running, credit = function (p) { return p.credit ? fill(words.photo, { name: p.credit }) : ""; }, all = c.pictures || [], own = all[0], card;
+		closeDetour(true); closeOffer(); resume = was; run(false);
+		panel = make("div", "gj-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", fill(words.to, { name: c.name }));
+		card = window.galaxieStops.card(c, words, own && { src: own.src, caption: own.caption, credit: credit(own) });
+		if (own && own.caption) { card.querySelector("h3").insertAdjacentElement("afterend", make("p", "gs-text", own.caption)); }
+		all.slice(1).forEach(function (p) {
+			var f = make("figure"), i = make("img"), text = [p.caption, credit(p)].filter(Boolean).join(" \u00b7 ");
+			i.src = p.src; i.alt = p.caption || c.name; f.appendChild(i);
+			if (text) { f.appendChild(make("figcaption", "", text)); }
+			card.appendChild(f);
+		});
+		x.type = "button"; x.setAttribute("aria-label", words.closeCard); x.addEventListener("click", function () { closeDetour(); });
+		panel.appendChild(card); panel.appendChild(x);
+		panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeDetour(); from.focus({ preventScroll: true }); } });
+		box.appendChild(panel); x.focus({ preventScroll: true });
 	}
 	function closeDetour(quiet) {
 		if (!panel) { return; }

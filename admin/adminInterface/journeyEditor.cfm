@@ -61,6 +61,10 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 	.jeFrom.side { border-color: #0d4f6e; }
 	.jeExtra { font-size: .9em; opacity: .85; }
 	#jeConnectors .gpRow { margin-left: 0; }
+	#jeConnectors .gpRow .k-dropdown { width: 136px; margin-right: 6px; }
+	.jeTogether { display: inline-flex; gap: 6px; }
+	.jeWhat { flex: none; }
+	.jeSign .gs-icon { width: auto; margin: 0 6px 0 0; }
 	#jeConnectors .fa-diamond-turn-right { flex: none; width: 24px; text-align: center; }
 	.jeFrame { width: 854px; max-width: 100%; height: 564px; border: 0; display: block; margin: 0 auto; border-radius: 4px; }
 	.jeFrame.phone { width: 340px; height: 350px; }
@@ -93,11 +97,12 @@ The window's script is assets/js/galaxieJourneyEditor.js; saving and the road ar
 			<div>
 				<cfset placeSearch = { "id": "je", "label": "Add a place" }>
 				<cfinclude template="placeSearch.cfm">
-				<div class="k-form-hint">Add the places in the order you drove them, or click the map.&nbsp; <a href="##" id="jeMore" role="button" aria-expanded="false" aria-controls="jeHelp">What else can I do here?</a></div>
-				<ul class="k-form-hint" id="jeHelp" style="display: none;">
+				<div class="k-form-hint">Add the places in the order you drove them, or click the map.&nbsp; <a href="##" id="jeMore" role="button">What else can I do here?</a></div>
+				<!--- Opened in a window of its own (2026-12-27, owner). Here it was four narrow columns: Kendo puts what is in a k-form-hint side by side. --->
+				<ul id="jeHelp" style="display: none;">
 					<li>Drag a stop by its handle to change the order, or drag its pin on the map to move it.</li>
 					<li>Click the map to add a stop, or to make the road go a certain way.</li>
-					<li>Click the road to add an <b>alternate route</b>, another road readers can take, or a <b>connector</b>, a short dotted line that points the way to another place.</li>
+					<li>Click the road to add an <b>alternate route</b>, another road readers can take, or a <b>connector</b>, a short dotted line with a sign that points the way to another place. Beside the road, a connector's sign stands where you clicked. It can have an icon, such as an airport, and a place card and pictures for readers who tap it.</li>
 					<li>Tick <b>Optional detour</b> to take a stop off the road: readers can add it to the trip, or drive past.</li>
 				</ul>
 				<div class="gpScroll">

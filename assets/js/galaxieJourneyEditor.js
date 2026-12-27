@@ -97,14 +97,14 @@
 					button("", "arrow-up", "Show earlier", function () { draft.splice(i, 1); draft.splice(i - 1, 0, picture); show(); }).prop("disabled", i === 0),
 					button("", "trash-can", "Remove this picture", function () { draft.splice(i, 1); show(); }))));
 			});
-			if (!draft.length) { box.append($("<p></p>").text(p.kind === "photoStop" ? "Add the photo that makes this place worth a stop. You can also save without one: the map shows a camera here as a tip." : "Pictures show when the journey gets here.")); }
+			if (!draft.length) { box.append($("<p></p>").text(p.kind === "photoStop" ? "Add the photo that makes this place worth a stop. You can also save without one: the map shows a camera here as a tip." : p.toLat ? "Readers see the pictures when they tap the sign." : "Pictures show when the journey gets here.")); }
 		}
 		show();
 		over = galaxiePlaces.sheet({
 			title: "Pictures" + (p.name ? ": " + $("<i>").text(p.name).html() : ""),
 			body: $("<div></div>").append(box, $('<div class="gpCardFoot"></div>').append(button("Choose pictures", "camera-retro", "", function () { file.val("").trigger("click"); })), say, file),
 			changed: function () { return JSON.stringify(draft) !== was; },
-			save: function () { p.pictures = draft; changed = true; draw(); }
+			save: function () { p.pictures = draft; changed = true; if (p.toLat) { drawConnectors(); } else { draw(); } }
 		});
 	}
 	function remove(i) {
@@ -201,6 +201,9 @@
 			if (on && Math.hypot(there.x - e.point.x, there.y - e.point.y) < 14) {
 				ask.append(button("Add an alternate route here", "code-branch", "", function () { popup.remove(); addAlternate(on); }));
 				ask.append(button("Add a connector here", "diamond-turn-right", "", function () { popup.remove(); addConnector(on); }));
+			} else if (on) {
+				// Beside the road the sign goes where it was clicked (2026-12-27, owner), and its line starts at the nearest place on the road.
+				ask.append(button("Add a connector here", "diamond-turn-right", "", function () { popup.remove(); addConnector(on, { lat: at.lat, lon: at.lng }); }));
 			}
 			popup = new maplibregl.Popup({ closeButton: false }).setLngLat(at).setDOMContent(ask[0]).addTo(map);
 		});
@@ -262,6 +265,22 @@
 		}
 		return -1;
 	}
+	// The shortest of the roads from some places on the trip to p, or nothing and why. off: only the part after it has left the trip's road.
+	function shortest(from, p, off) {
+		return $.when.apply($, from.map(function (one) { return askRoad(one, p).then(null, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } return $.Deferred().resolve({}); }); })).then(function () {
+			var best = null, message = "";
+			Array.prototype.forEach.call(arguments, function (r) {
+				var line, i, whole, rest, far;
+				if (!r || !r.success) { message = (r && r.message) || message; return; }
+				line = decode(r.road); i = off ? leaves(line) : 0; whole = longOf(line);
+				if (i < 0) { return; }
+				if (i >= line.length - 1) { i = line.length - 2; }
+				rest = line.slice(i); far = longOf(rest);
+				if (!best || far < best.off) { best = { off: far, line: rest, miles: r.miles * (whole ? far / whole : 1), minutes: r.minutes * (whole ? far / whole : 1) }; }
+			});
+			return $.Deferred().resolve(best, message);
+		});
+	}
 	// fresh: also find the best place to leave the road. Otherwise from where it leaves now.
 	function findDetour(p, fresh) {
 		var asked = p.asked = (p.asked || 0) + 1, on, at, ends;
@@ -276,18 +295,8 @@
 		at = galaxiePlaces.bestPlace(trip.points, p);
 		// From the stop before it and from the one after it, whichever has the shorter way off the road.
 		ends = fresh ? [trip.points[Math.max(0, at - 1)], trip.points[Math.min(trip.points.length - 1, at)]] : [{ lat: on.lat, lon: on.lon }];
-		$.when.apply($, ends.map(function (from) { return askRoad(from, p).then(null, function (xhr) { if (xhr.status === 403) { createLoginWindow(); } return $.Deferred().resolve({}); }); })).then(function () {
-			var best = null, message = "";
+		shortest(ends, p, fresh).then(function (best, message) {
 			if (asked !== p.asked || trip.detours.indexOf(p) < 0) { return; }
-			Array.prototype.forEach.call(arguments, function (r) {
-				var line, i, whole, rest, off;
-				if (!r || !r.success) { message = (r && r.message) || message; return; }
-				line = decode(r.road); i = fresh ? leaves(line) : 0; whole = longOf(line);
-				if (i < 0) { return; }
-				if (i >= line.length - 1) { i = line.length - 2; }
-				rest = line.slice(i); off = longOf(rest);
-				if (!best || off < best.off) { best = { off: off, line: rest, miles: r.miles * (whole ? off / whole : 1), minutes: r.minutes * (whole ? off / whole : 1) }; }
-			});
 			if (!best && fresh && message === "") { findDetour(p, false); return; }
 			if (!best) { status(message || "The road to the detour could not be looked up. Please try again."); draw(); return; }
 			on = nearestOn(roadLine, best.line[0][1], best.line[0][0]);
@@ -365,7 +374,7 @@
 		try { a = had.selectionStart; z = had.selectionEnd; } catch (e) {}
 		box.empty();
 		trip.alternates.forEach(function (w, i) {
-			var li = $('<li class="gpStop"></li>').appendTo(box), head = $('<div class="gpHead"></div>').append($('<span class="gpSide"></span>').append(galaxiePlaces.icon("code-branch"))).appendTo(li);
+			var li = $('<li class="gpStop"></li>').appendTo(box), head = $('<div class="gpHead"></div>').append($('<span class="gpSide"></span>').append(galaxiePlaces.icon("code-branch")), $('<span class="jeWhat"></span>').text("Alternate route")).appendTo(li);
 			head.append($('<input type="text" class="k-textbox" maxlength="120" placeholder="Its name, for example Utah 128" aria-label="Name of the alternate route">').val(w.name).on("input", function () { w.name = this.value; changed = true; }));
 			head.append(button("", "trash-can", "Remove this alternate route", function () { trip.alternates.splice(i, 1); changed = true; drawAlternates(); }));
 			$('<div class="gpRow"></div>').append(
@@ -405,7 +414,7 @@
 
 	// A connector (2026-12-26, owner) is a road sign: a short dotted line from anywhere on the road, along the real road towards another place,
 	// with an arrow and its name. It adds no stop and no miles. road is the whole way there, asked for once; line is the part that shows.
-	var LENGTHS = [5, 10, 15, 25, 50], roads = [];
+	var LENGTHS = [5, 10, 15, 25, 50], ICONS = [["none", "None"], ["airport", "Airport"], ["train", "Train"], ["ferry", "Ferry"], ["city", "City"], ["park", "Park"]], roads = [];
 	function km(a, b) { var c = Math.cos((a[1] + b[1]) * Math.PI / 360); return Math.hypot((b[0] - a[0]) * c, b[1] - a[1]) * 111.2; }
 	// The place on a line nearest to a point: { lat, lon, away, along }, in kilometers.
 	function nearestOn(line, lat, lon) {
@@ -432,16 +441,57 @@
 	}
 	function roadOf(c) { return (roads.filter(function (r) { return r.of === c; })[0] || {}).line; }
 	function show(c) { var road = roadOf(c); if (road) { c.line = cut(road, c.miles ? c.miles * 1.609344 : 0); } }
-	function addConnector(on) {
-		if (trip.connectors.length >= 20) { status("A journey can have 20 connectors at the most."); return; }
-		trip.connectors.push({ lat: on.lat, lon: on.lon, name: "", toLat: null, toLon: null, miles: 15, line: [] });
-		changed = true; drawConnectors();
-		$("#jeConnectors input").last().trigger("focus");
-		$("#jeConnectors li").last()[0].scrollIntoView({ block: "nearest" });
+	// Where it leads, in a window of its own (2026-12-27, owner: typed in "Add a place" it became a stop). there: the place that was clicked,
+	// beside the road; the sign stands there unless another place is picked.
+	function addConnector(on, there) {
+		var input, over, box, picked = null, say = $('<div class="k-form-hint" role="status"></div>'), body = $("<div></div>");
+		if (trip.connectors.length >= 20) { warn("No more connectors", "A journey can have 20 connectors at the most."); return; }
+		function ready() { over.busy(!picked && !(there && $.trim(input.val()))); }
+		input = $('<input type="text" id="jeLeads" autocomplete="off">').attr("placeholder", there ? "For example Harry Reid Airport" : "Start typing, for example St. George");
+		body.append(
+			$("<p></p>").text(there ? "A connector is a sign that points the way to another place. This one stands where you clicked: type its name. Or pick a place from the list, and it points there instead." : "A connector is a short dotted line with a sign that points the way to another place. It adds no stop and no miles."),
+			$('<div class="gpField"></div>').append($('<label for="jeLeads"></label>').text(there ? "Name" : "Where does it lead?"), input), say);
+		over = galaxiePlaces.sheet({
+			title: "Add a connector", body: body,
+			changed: function () { return false; },
+			save: function () {
+				var name = $.trim(input.val()), c = picked ? { name: picked.typed ? "" : picked.name, toLat: picked.lat, toLon: picked.lon, miles: 15 } : { name: name, toLat: there.lat, toLon: there.lon, miles: 0 };
+				// Its icon, when the name says what it is. The list has them all.
+				var icon = /\b(airport|airfield)\b/i.test(c.name) ? "airport" : /\bferry\b/i.test(c.name) ? "ferry" : /\b(national|state) (park|monument|forest)\b/i.test(c.name) ? "park" : "none";
+				c = $.extend({ lat: on.lat, lon: on.lon, line: [], icon: icon, card: null, pictures: [] }, c);
+				trip.connectors.push(c); changed = true; drawConnectors();
+				if (picked) { findConnector(c); } else { leave(c); }
+				$("#jeConnectors li").last()[0].scrollIntoView({ block: "nearest" });
+			}
+		});
+		box = galaxiePlaces.search({ id: "je", input: input, say: status, keepText: true, near: function () { return on; }, take: function (place) {
+			picked = place; say.text(place.typed ? "It leads to " + place.name + ". You can name it in the list." : "It leads to " + place.name + (place.address && place.address !== place.name ? ", " + place.address : "") + "."); ready();
+		} });
+		// A name is enough for a place that was clicked: no list with nothing in it, over the Save button.
+		if (there) { box.bind("open", function (e) { if (!this.dataSource.view().length) { e.preventDefault(); } }); }
+		// Changed after a pick, it isn't that place anymore.
+		input.on("input", function () { picked = null; say.text(""); ready(); });
+		ready(); over.center();
+		// After Kendo, which gives the keyboard to the window itself.
+		setTimeout(function () { input.trigger("focus"); }, 60);
+	}
+	// To a place that was clicked: from where the road there leaves the trip, as a detour does. The nearest place can be on the wrong side of a mountain.
+	function leave(c) {
+		var at = galaxiePlaces.bestPlace(trip.points, { lat: c.toLat, lon: c.toLon }), ends = [trip.points[Math.max(0, at - 1)], trip.points[Math.min(trip.points.length - 1, at)]], asked = c.asked = (c.asked || 0) + 1;
+		if (trip.follow === "straight") { findConnector(c); return; }
+		status("Finding the road to " + c.name + "…");
+		shortest(ends, { lat: c.toLat, lon: c.toLon }, true).then(function (best) {
+			var on;
+			if (asked !== c.asked) { return; }
+			if (!best) { findConnector(c); return; }
+			on = nearestOn(roadLine, best.line[0][1], best.line[0][0]);
+			c.lat = on.lat; c.lon = on.lon; status(miles);
+			roads = roads.filter(function (x) { return x.of !== c; }); roads.push({ of: c, line: best.line });
+			show(c); drawConnectors();
+		});
 	}
 	function findConnector(c, then) {
 		var asked = c.asked = (c.asked || 0) + 1;
-		if (c.toLat === null) { drawSigns(); return; }
 		status("Finding the road to " + c.name + "…");
 		$.ajax({ type: "post", url: S.base + "/api/Media.cfc?method=journeyConnector", dataType: "json", data: $.extend({ csrfToken: S.csrfToken, fromLat: c.lat, fromLon: c.lon, toLat: c.toLat, toLon: c.toLon }, S.owner) }).then(function (r) {
 			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
@@ -457,21 +507,21 @@
 	function drawConnectors() {
 		var box = $("#jeConnectors").empty();
 		trip.connectors.forEach(function (c, i) {
-			var li = $('<li class="gpStop"></li>').appendTo(box), head = $('<div class="gpHead"></div>').append(galaxiePlaces.icon("diamond-turn-right")).appendTo(li), input = $('<input type="text">').appendTo(head), list;
+			var li = $('<li class="gpStop"></li>').appendTo(box), head = $('<div class="gpHead"></div>').append(galaxiePlaces.icon("diamond-turn-right")).appendTo(li), input = $('<input type="text">').appendTo(head), list, icons, row, place;
 			var gone = function () { trip.connectors.splice(i, 1); changed = true; drawConnectors(); };
-			if (c.toLat === null) {
-				input.attr({ placeholder: "Where does it lead? For example St. George", "aria-label": "Where the connector leads", autocomplete: "off" }).css("flex", 1);
-				galaxiePlaces.search({ id: "je", input: input, say: status, near: function () { return c; }, take: function (place) {
-					c.name = place.name; c.toLat = place.lat; c.toLon = place.lon; changed = true; drawConnectors(); findConnector(c);
-				} }).wrapper.css({ flex: 1, minWidth: 0 });
-				head.append(button("", "trash-can", "Remove this connector", gone));
-				return;
-			}
 			input.addClass("k-textbox").attr({ maxlength: 120, "aria-label": "The name on the connector" }).val(c.name).on("input", function () { c.name = this.value; changed = true; drawSigns(); });
 			head.append(button("", "trash-can", "Remove this connector", gone));
-			list = $("<select></select>").attr("aria-label", "How long the dotted line is");
+			list = $("<select></select>").attr("id", "jeLength" + i);
 			LENGTHS.concat(LENGTHS.indexOf(c.miles) < 0 && c.miles ? [c.miles] : []).sort(function (a, b) { return a - b; }).concat(0).forEach(function (m) { list.append($("<option></option>").val(m).text(lengthText(m))); });
-			$('<div class="gpRow"></div>').append(list).appendTo(li);
+			icons = $("<select></select>").attr("id", "jeIcon" + i);
+			ICONS.forEach(function (x) { icons.append($("<option></option>").val(x[0]).text(x[1])); });
+			row = $('<div class="gpRow"></div>').append($("<label></label>").attr("for", "jeLength" + i).text("Connector length"), list, $("<label></label>").attr("for", "jeIcon" + i).text("Icon"), icons).appendTo(li);
+			icons.val(c.icon || "none").kendoDropDownList({ autoWidth: true, change: function () { c.icon = this.value(); changed = true; drawSigns(); } });
+			// The same card and pictures as a stop has. The card is about the place it leads to, not about where it leaves the road.
+			place = Object.create(c, { lat: { value: c.toLat }, lon: { value: c.toLon }, card: { value: c.card, writable: true } });
+			$('<span class="jeTogether"></span>').appendTo(row).append(
+				galaxiePlaces.cardButton(place, { changed: function () { c.card = place.card; changed = true; } }, function (focus) { drawConnectors(); $("#jeConnectors > li").eq(i).find(focus).trigger("focus"); }),
+				button((c.pictures || []).length ? "Pictures (" + c.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { c.pictures = c.pictures || []; picturesWindow(c); }).addClass("gpPicturesButton").toggleClass("gpHas", !!(c.pictures || []).length));
 			list.val(c.miles).kendoDropDownList({ autoWidth: true, change: function () {
 				c.miles = +this.value(); changed = true;
 				if (roadOf(c)) { show(c); drawSigns(); } else { findConnector(c); }
@@ -493,7 +543,7 @@
 				changed = true; drawSigns(); findConnector(c);
 			});
 			if (c.line.length < 2) { return; }
-			e = galaxieStops.sign($("<i>").text("To " + c.name).text(), c.line, "jeSign");
+			e = galaxieStops.sign("To " + c.name, c.line, "jeSign", c.icon);
 			e.addEventListener("click", function (event) { event.stopPropagation(); });
 			sign = new maplibregl.Marker({ element: e, anchor: e.side, draggable: true }).setLngLat(end).addTo(map);
 			signs.push(sign);
@@ -558,7 +608,7 @@
 			if (key === "follow") { trip.detours.forEach(function (p) { p.line = ""; }); }
 		} });
 	});
-	$("#jeMore").on("click", function (e) { var open = $("#jeHelp").toggle().is(":visible"); e.preventDefault(); $(this).attr("aria-expanded", open ? "true" : "false").text(open ? "Hide this" : "What else can I do here?"); });
+	$("#jeMore").on("click", function (e) { e.preventDefault(); galaxiePlaces.sheet({ title: "What you can do here", width: 560, body: $('<ul class="jeTips"></ul>').html($("#jeHelp").html()) }); });
 	$("#jeTitle").val(trip.title).on("input", function () { trip.title = this.value; changed = true; });
 	$("#jeSubtitle").val(trip.subtitle).on("input", function () { trip.subtitle = this.value; changed = true; });
 	// What readers see about the road. Weather needs nothing from here, so its box opens no window.

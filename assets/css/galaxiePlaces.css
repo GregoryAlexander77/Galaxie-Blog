@@ -43,8 +43,8 @@
 .gpSheet .k-form-hint { min-height: 20px; margin-top: 8px; }
 .gpSheet .k-button .fontAwesomeIcon { margin-right: 6px; }
 .gpSheet .gpHead .k-button .fontAwesomeIcon { margin-right: 0; }
-#jeHelp { margin: 6px 0 0; padding-left: 18px; }
-#jeHelp li { margin-bottom: 3px; }
+.jeTips { margin: 0; padding-left: 20px; line-height: 1.5; }
+.jeTips li { margin-bottom: 10px; }
 .jeExtra { order: 9; }
 .gpCardFoot { display: flex; flex-wrap: wrap; gap: 6px; }
 .gpGrip { flex: none; padding: 6px; margin: -6px -2px -6px -6px; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -57,6 +57,8 @@
 .gpDrop { display: block; box-sizing: border-box; width: 100%; height: 6px; min-height: 0; padding: 0; margin: 0 0 8px; border: 0; border-radius: 3px; }
 .gpDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: min(420px, 60vw); box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
 .gpDragHint b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Kendo puts what is in a hint side by side: words and a link became two columns. */
+.gpWindow .k-form-hint, .gpSheet .k-form-hint { display: block; }
 .gpStatus { min-height: 22px; margin: 8px 0; }
 .gpFoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .gpPin { width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #23352c; color: #fff; text-align: center; font: 700 12px/20px sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: grab; }

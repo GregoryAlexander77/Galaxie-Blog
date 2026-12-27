@@ -130,7 +130,7 @@
 		function nothing() {
 			// The Journey window needs no key: its map is its own, and the blog finds the places. Azure draws the other two, so without one there
 			// is no map to click.
-			var also = "<p>You can still " + (hasSearch ? "click the map, or " : "") + "type a latitude and longitude, like 37.62, -112.17.</p>";
+			var also = "<p>You can still " + (hasSearch && !o.input ? "click the map, or " : "") + "type a latitude and longitude, like 37.62, -112.17.</p>";
 			if (!hasSearch) {
 				return '<div class="gpNothing"><p>The map and the place search need an Azure Maps key.</p>' + also
 					+ '<p><a href="javascript:void(0)" onclick="createAdminInterfaceWindow(38, \'azuremapslibrary\', \'azureMapsApiKey\')">Add the key in Blog Options</a></p></div>';
@@ -251,7 +251,13 @@
 	// was. o: { title, body, save, changed }. Gives back { busy(yes), center() }: busy while a picture is on its way.
 	function sheet(o) {
 		var root = $('<div class="gpSheet"></div>'), save = button("Save", "", "", function () { o.save(); shut(); }).addClass("k-primary"), w;
-		function shut() { w.destroy(); if (o.closed) { o.closed(); } }
+		function shut() {
+			var under = $(".gpWindow").closest(".k-window-content").data("kendoWindow");
+			w.destroy();
+			// The window under it comes to the front now. Kendo did it at the next click, which closed the list that was clicked open.
+			if (under) { under.toFront(); }
+			if (o.closed) { o.closed(); }
+		}
 		// Only something to read: one button, and nothing to save.
 		root.append(o.body, $('<div class="gpFoot"></div>').append(o.save ? [save, button("Cancel", "", "", function () { w.close(); })] : button("OK", "", "", shut).addClass("k-primary")));
 		w = root.appendTo(document.body).kendoWindow({
@@ -522,5 +528,5 @@
 		map.setCamera({ bounds: atlas.data.BoundingBox.fromPositions(places.map(function (p) { return [Number(p.lon), Number(p.lat)]; })), padding: 50, maxZoom: 11, type: "ease", duration: 600 });
 	}
 
-	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, bestPlace: bestPlace, units: units, window: openWindow, sheet: sheet, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
+	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, cardButton: cardButton, bestPlace: bestPlace, units: units, window: openWindow, sheet: sheet, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
 })();

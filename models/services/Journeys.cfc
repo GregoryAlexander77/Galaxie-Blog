@@ -496,7 +496,6 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 	}
 
 	private struct function cleanPlace(required struct given hint="Its lat and lon are checked already.") output="false" hint="A stop, a point on the road or a detour, each value checked." {
-		var picture = {};
 		var point = {
 			"lat": round(arguments.given.lat * 1000000) / 1000000,
 			"lon": round(arguments.given.lon * 1000000) / 1000000,
@@ -508,14 +507,21 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 			"pictures": []
 		};
 		if (not point.via) {
-			for (picture in (isArray(arguments.given.pictures ?: "") ? arguments.given.pictures : [])) {
-				if (isStruct(picture) and len(pictureUrl(picture.src ?: "")) and arrayLen(point.pictures) lt variables.maxPictures) {
-					arrayAppend(point.pictures, { "src": pictureUrl(picture.src), "caption": plainText(picture.caption ?: "", 200), "credit": plainText(picture.credit ?: "", 120) });
-				}
-			}
+			point["pictures"] = cleanPictures(arguments.given.pictures ?: "");
 		}
 		structAppend(point, cleanDetails(arguments.given));
 		return point;
+	}
+
+	private array function cleanPictures(required any given) output="false" {
+		var out = [];
+		var picture = {};
+		for (picture in (isArray(arguments.given) ? arguments.given : [])) {
+			if (isStruct(picture) and len(pictureUrl(picture.src ?: "")) and arrayLen(out) lt variables.maxPictures) {
+				arrayAppend(out, { "src": pictureUrl(picture.src), "caption": plainText(picture.caption ?: "", 200), "credit": plainText(picture.credit ?: "", 120) });
+			}
+		}
+		return out;
 	}
 
 	private array function cleanHeights(required any given) output="false" hint="Up to 400 whole numbers, or none: with one that isn't a number the rest would be in the wrong place." {
@@ -591,7 +597,7 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 		return out;
 	}
 
-	private array function cleanConnectors(required any given) output="false" hint="The short dotted lines that point the way to other places (2026-12-26): { lat, lon, name, toLat, toLon, miles, line }. line is what shows, as [lon, lat] pairs. One without a place to lead to is left out." {
+	private array function cleanConnectors(required any given) output="false" hint="The short dotted lines that point the way to other places (2026-12-26): { lat, lon, name, toLat, toLon, miles, line, icon, card, pictures }. line is what shows, as [lon, lat] pairs. icon is on its sign, and a reader who taps the sign sees the card and the pictures (2026-12-27, owner). One without a place to lead to is left out." {
 		var out = [];
 		var one = {};
 		var place = "";
@@ -610,7 +616,8 @@ component displayName="Journeys" output="false" hint="Road trips that play in a 
 				arrayAppend(out, {
 					"lat": round(one.lat * 1000000) / 1000000, "lon": round(one.lon * 1000000) / 1000000, "name": plainText(one.name ?: "", 120),
 					"toLat": round(one.toLat * 1000000) / 1000000, "toLon": round(one.toLon * 1000000) / 1000000,
-					"miles": wholeNumber(one.miles ?: 15, 0, 3000, 15), "line": line
+					"miles": wholeNumber(one.miles ?: 15, 0, 3000, 15), "line": line,
+					"icon": oneOf(one.icon ?: "", "none,airport,train,ferry,city,park"), "card": cleanDetails(one).card, "pictures": cleanPictures(one.pictures ?: "")
 				});
 			}
 		}
