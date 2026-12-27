@@ -684,16 +684,14 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			if (arguments.mapId neq '') {
 				// Load the Map entity
 				MapDbObj = entityLoadByPK("Map", arguments.mapId);
-				// Load the MapRoute entity
-				MapRouteDbObj = entityLoad("MapRoute", { MapRef = MapDbObj }, "false" );
-				// And delete the map route records. According to my limited testing, is probably the most efficient way to delete bulk records.
-				cfquery(name="deleteMapRoutes", dbtype="hql") {
-					writeOutput(" DELETE MapRoute
-						WHERE MapRef = #MapDbObj.getMapId()# ");
-				}
+				// The stops it has, in the order of the trip: they get the new stops' values below, and only those left over are deleted
+				// (2026-12-27). They were all deleted and made again, and SQLite gives a new row the id of a deleted one, which the ORM
+				// session still held ("A different object with the same identifier value"): a saved route or journey couldn't be changed.
+				local.keptStops = entityLoad("MapRoute", { MapRef = MapDbObj }, "MapRouteId asc");
 			} else {
 				// Create a new Map entity
 				MapDbObj = entityNew("Map");
+				local.keptStops = [];
 			}
 			// Set the values
 			MapDbObj.setMapProviderRef(ProviderDbObj);
@@ -714,9 +712,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				routeLatitude = listGetAt(geoLocObject, 2, '_');
 				routeLongitude = listGetAt(geoLocObject, 3, '_');
 				// cfoutput#routeLocation#<br/>cfoutput
-				// If this is an enclosure, delete any previous map routes
 				transaction {
-					MapRouteDbObj = entityNew("MapRoute");
+					MapRouteDbObj = i lte arrayLen(local.keptStops) ? local.keptStops[i] : entityNew("MapRoute");
 					// Debugging:
 					// i:#i# locObject: #locObject# location: #location# latitude: #latitude# longitude: #longitude#<br/>
 					// Set the values
@@ -730,6 +727,13 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 					MapRouteDbObj.setDate(application.blog.blogNow());
 					// Save it
 					EntitySave(MapRouteDbObj);
+				}
+			}
+			// Stops the trip had and doesn't have now.
+			for (local.left = listLen(arguments.locationGeoCoordinates, ':') + 1; local.left lte arrayLen(local.keptStops); local.left++) {
+				cfquery(name="local.deleteMapRoute", dbtype="hql") {
+					writeOutput(" DELETE MapRoute WHERE MapRouteId = ");
+					cfqueryparam(value=local.keptStops[local.left].getMapRouteId(), cfsqltype="cf_sql_integer");
 				}
 			}
 			// A journey kept with this map (2026-12-25) shows only while its stops are the map's: its card is worked out again.
