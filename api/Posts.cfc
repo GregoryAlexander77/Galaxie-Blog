@@ -1486,6 +1486,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		if (arguments.TagAlias neq '') {
 			local.invokeArgs["alias"] = arguments.TagAlias;
 		}
+		if (arguments.date neq '') {
+			local.invokeArgs["date"] = arguments.date;
+		}
 		Data = application.blog.tags.getTagsForGrid(argumentCollection = local.invokeArgs);
 		
 		// Return the data as a json object.
