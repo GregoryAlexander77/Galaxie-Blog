@@ -219,15 +219,18 @@ public struct function getAdminHero(required struct post) output="false"
 }
 
 	public struct function getShareCrop(required string pictureUrl, required string folder) output="false" hint="One platform's crop of an uploaded share picture (Image.cfc createSocialMediaImages, made at upload): { url (the web address, no host), path (on disk) }, or an empty struct when it isn't there. folder is facebook, twitter, pinterest, classic, google/16_9, google/4_3 or google/1_1. The crop is kept in the folder of the same name under /enclosures/ (plus the picture's own subfolder, eg. videos/ for a video's cover), in the picture's own format first (JPG or PNG: Slack, LinkedIn and older Facebook crawlers show no WebP), then WebP." {
-		var fileName = getFileFromPath(arguments.pictureUrl);
+		// Without what follows a ? (2026-12-27): a journey's picture has ?v= and a date there, and Lucee on Windows stops with an error at a file
+		// name with a ? in it, so the post didn't open.
+		var picture = listFirst(arguments.pictureUrl, "?");
+		var fileName = getFileFromPath(picture);
 		var subFolder = "";
 		var candidates = [];
 		var name = "";
 		var webPath = "";
-		if (not len(fileName) or not findNoCase("/enclosures/", arguments.pictureUrl)) {
+		if (not len(fileName) or not findNoCase("/enclosures/", picture)) {
 			return {};
 		}
-		subFolder = reReplaceNoCase(reReplaceNoCase(arguments.pictureUrl, "^.*?/enclosures/", ""), "[^/]+$", "");
+		subFolder = reReplaceNoCase(reReplaceNoCase(picture, "^.*?/enclosures/", ""), "[^/]+$", "");
 		// A WebP picture's crops were made from the picture it was uploaded with (2026-12-03): a JPG works everywhere, so it comes first.
 		if (reFindNoCase("\.webp$", fileName)) {
 			arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".jpg"));
