@@ -857,6 +857,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					writeOutput(" ) ");
 				}
 			}
+			if (application.oracleEmptyText ?: false) { settingRows = application.emptyTextObj.fix(settingRows); }
 			addToRows(Data, settingRows, "ThemeId");
 		}
 		// We need to extract font information for the blog name and menu fonts. Only do this if there are theme records.
