@@ -67,12 +67,13 @@
 		var none = function () { failed++; return []; };
 		// Azure leaves the parks out when the rest of the name isn't typed (2026-12-27): "Bryce" found Bryceville and "Zion" found Zionsville. So
 		// it is also asked for a national park that begins with these words. Several of its places can be offices or signs in the towns around
-		// the park: the ones on the park's own road come first.
+		// the park: the ones on the park's own road are used when there are any.
 		var word = text.toLowerCase(), parks = !/^[^\d,]{4,40}$/.test(text) || /\b(park|canyon)\b/i.test(text) ? [] : results($.extend({}, more, { query: text + " national park", idxSet: "POI", limit: 10, typeahead: "false" })).then(function (found) {
-			var there = function (f) { var a = ((f.address && f.address.freeformAddress) || "").toLowerCase(); return a.indexOf(word) >= 0 && a.indexOf("park") > a.indexOf(word) ? 0 : 1; };
-			return found.filter(function (f) {
+			var there = function (f) { var a = ((f.address && f.address.freeformAddress) || "").toLowerCase(); return a.indexOf(word) >= 0 && a.indexOf("park") > a.indexOf(word); };
+			found = found.filter(function (f) {
 				return f.position && f.poi && f.poi.name.toLowerCase().indexOf(word) === 0 && /national park$/i.test(f.poi.name) && (f.poi.classifications || []).some(function (c) { return c.code === "PARK_RECREATION_AREA"; });
-			}).sort(function (a, b) { return there(a) - there(b); }).slice(0, 3);
+			});
+			return (found.some(there) ? found.filter(there) : found).slice(0, 2);
 		}).catch(function () { return []; });
 		return Promise.all([
 			results($.extend({ query: text }, places)).then(function (found) {
