@@ -384,7 +384,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 
 	remote function deleteThemeViaJsGrid(
 		required csrfToken="" hint="Pass in the csrfToken",
-		required any themeId hint="Pass in the themeSettingId"
+		required any themeId hint="Pass in the themeSettingId",
+		string themeSettingId="" // Sent by the jsGrid, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) returnformat="json" output="false" hint="Switches a theme off (Use Theme unchecked); its settings are kept." {
 
 		// Verify the csrftoken.
@@ -534,6 +535,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 		string themeIdList="",
 		string themeIdNotInList="",
 		boolean includeAllLabel="false",
+		// Sent by contentTemplateEditor.cfm, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
+		string includeAllThemes="",
 		// Unused argument needed to prevent a bug after CF2023 Update 14
 		_="" hint="This is required when there is an error on the server when Kendo UI automatically appends a '_' with a string to the URL when calling a remote method. This behavior is typical with the Kendo dropdowns, but it causes a bug that this solves with CF 2023 update 14."
 	) returnformat="json" output="false" hint="Returns a json array to populate the themes dropdown used to create a new theme." {
@@ -824,7 +827,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 
 	remote function uploadFont(
 		required csrfToken="" hint="Pass in the csrfToken",
-		string fontName=""
+		string fontName="",
+		files="" // The upload itself, which cffile reads from the form. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) output="false" returnformat="json" hint="Very similiar to the uploadImage and uploadVideo functions, but this function uploads fonts and inserts a font record into the database. If the updates were successful, it returns an empty json array." {
 		// Error params
 		param name="error" default="false" type="boolean";
@@ -1026,7 +1030,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 
 	remote function saveFontAfterUpload(
 		required csrfToken="" hint="Pass in the csrfToken",
-		required string fontIdList
+		required string fontIdList,
+		string fields="" hint="JSON, the fields of all the fonts: { font1, fileName1, fontWeight1, font2, ... }. As one argument, because Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses the call for each field that isn't one (2026-12-27)."
 	) output="false" returnformat="json" hint="This takes a list of font id's and passes what the user entered into the form to upload the font records after an upload." {
 
 		// Error params
@@ -1053,6 +1058,11 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('EditTheme');
+
+		// As if each field was sent by itself. The arguments above are never overwritten.
+		if (isJSON(arguments.fields) and isStruct(deserializeJSON(arguments.fields))) {
+			structAppend(arguments, deserializeJSON(arguments.fields), false);
+		}
 
 		// Remove any duplicates in the list that was send in
 		sanitizedFontIdList = listRemoveDuplicates(fontIdList, '_', true);
@@ -1220,7 +1230,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 	*******************************************************************************************************/
 
 	remote function uploadFavIcon(
-		required csrfToken="" hint="Pass in the csrfToken"
+		required csrfToken="" hint="Pass in the csrfToken",
+		files="" // The upload itself, which cffile reads from the form. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) output="false" returnformat="json" hint="Very similiar to the uploadImage, uploadFont and uploadVideo functions, but this function uploads FavoriteIcons to the root directory of the blog. If the updates were successful, it returns a 1 indicating success" {
 		// Error params
 		param name="error" default="false" type="boolean";

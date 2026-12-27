@@ -703,6 +703,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		pageCollectionId="",
 		// Arguments that are not sent but need to be there after the May 13th 2025 CF update
 		selectorId="",
+		// Sent by the map cursor window, and not used.
+		mapId="",
 		// The image is sent as a file argument.
 		file="",
 		// files may be send in when uploading an image gallery
@@ -1594,7 +1596,10 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		mediaId="",
 		postId="",
 		// Some images may not have a comment (ie a post)
-		commentId=""
+		commentId="",
+		// Sent by webVttFileUploader.cfm: files is the upload itself, which cffile reads from the form. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
+		mediaProcessType="",
+		files=""
 	) output="false" returnformat="json" hint="This function uploads and processes files. At the moment, it is only used for webVtt files" { // returnformat="json"
 
 		debug = false;
@@ -1742,7 +1747,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		required csrfToken="",
 		required string file="" hint="Pass in the path to the file location",
 		required fileContent="" hint="Pass in the content that will be used to generate the file",
-		required string fileType="" hint="What is the file type?"
+		required string fileType="" hint="What is the file type?",
+		string selectorId="" // Sent by webVttEditor.cfm, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) output="false" returnformat="json" hint="Saves a file on the server from the contents of a tinymce editor" {
 
 		// Verify the token

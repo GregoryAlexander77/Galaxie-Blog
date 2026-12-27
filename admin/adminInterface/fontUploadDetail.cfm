@@ -18,7 +18,7 @@
 			param name="newFontIdList" default="" type="string";
 			if (arrayLen(getUploadedFont)) {
 				cfloop(from="1", to=arrayLen(getUploadedFont), index="i") {
-					newFontIdList = ListAppend(newFontIdList, getUploadedFont[i].FontId, "_");
+					newFontIdList = ListAppend(newFontIdList, getUploadedFont[i]["FontId"], "_");
 				}
 			}
 		</cfscript>
@@ -245,8 +245,8 @@
 			jQuery.ajax({
 				type: 'post', 
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Themes.cfc?method=saveFontAfterUpload&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
-				<!--- Serialize the form. The csrfToken is also in the form. --->
-				data: $('#fontUploadDetail').serialize(),
+				<!--- The fields are font1, font2 and so on, as many as there are fonts. They go in one argument: Adobe ColdFusion refuses the ones that saveFontAfterUpload doesn't declare (2026-12-27). --->
+				data: { fontIdList: $('#fontIdList').val(), fields: JSON.stringify($('#fontUploadDetail').serializeArray().reduce(function (all, field) { all[field.name] = field.value; return all; }, {})) },
 				<!--- This is one of the few times that we will be sending back an html response. We are going to use this directly to set the content in the editor. its easier to craft the html on the server side than to manipulate the dom with a json object on the client. Normally this is always json --->
 				dataType: "html",
 				success: fontUpdateResult, // calls the result function.

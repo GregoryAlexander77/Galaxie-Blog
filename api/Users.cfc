@@ -297,7 +297,8 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		required string firstName,
 		required string lastName,
 		required string email,
-		string userName="" // Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02).
+		string userName="", // Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02).
+		string active="" // The same (2026-12-27). Not used: the user's own window has it.
 	) returnformat="json" output="false" hint="Updates the user via the jsGrid." {
 
 		param name="error" type="boolean" default="false";
@@ -504,7 +505,8 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		string roleId,
 		// The user's Windows account (2026-11-14). Only sent by an Administrator's user window while Windows sign-in is on.
 		string windowsAccount,
-		string windowsUserId=""
+		string windowsUserId="",
+		string newUser="" // Sent by the window an invited user opens, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) returnformat="json" output="false" hint="Saves data from the comment user interfaces." {
 		var windowsSubject = "";
 		var saveWindowsAccount = false;

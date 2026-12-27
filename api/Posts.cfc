@@ -408,7 +408,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		required any csrfToken="" hint="Pass in the csrfToken",
 		required numeric postId hint="Pass in the postId",
 		required boolean released hint="Is this post released?",
-		emailSubscriber="true" hint="Determines whether to email the subscribers"
+		emailSubscriber="true" hint="Determines whether to email the subscribers",
+		string blogSortDate="" // Sent by the jsGrid, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) returnformat="json" output="false" hint="Updates the post via the jsGrid." {
 			
 		response[ "promptToEmailSubscriber" ] = false;
@@ -650,7 +651,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		required string author="" hint="This will be the userId of the author",
 		required string title="",
 		required string description="",
-		string readAccess="" hint="Who can read it: empty = everyone, members, or groups:,1,4,. Checked as in savePost, so a mistake never opens a post."
+		string readAccess="" hint="Who can read it: empty = everyone, members, or groups:,1,4,. Checked as in savePost, so a mistake never opens a post.",
+		string action="" // Sent by the New Post window, and not used. Adobe ColdFusion (2025 Update 2, 2023 Update 14 and later) refuses an argument that isn't declared (2026-12-27).
 	) returnformat="json" output="false" hint="Saves data from the admin user interfaces." {
 		
 		param name="error" type="boolean" default="false";
