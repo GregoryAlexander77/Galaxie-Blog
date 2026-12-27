@@ -260,7 +260,7 @@
 
 	// A small window over the map window (2026-12-26, owner: "these two buttons should open a new kendo window. once the user saves ... it
 	// should automatically close"). What is in it is a draft until Save: o.save() keeps it, and Cancel, Esc or the X leave everything as it
-	// was. o: { title, body, save, changed }. Gives back { busy(yes), center() }: busy while a picture is on its way.
+	// was. o: { title, body, save, changed, more }; more is another button, at the end of the row. Gives back { busy(yes), center(), shut() }: busy while a picture is on its way.
 	function sheet(o) {
 		var root = $('<div class="gpSheet"></div>'), save = button("Save", "", "", function () { o.save(); shut(); }).addClass("k-primary"), w;
 		function shut() {
@@ -271,7 +271,7 @@
 			if (o.closed) { o.closed(); }
 		}
 		// Only something to read: one button, and nothing to save.
-		root.append(o.body, $('<div class="gpFoot"></div>').append(o.save ? [save, button("Cancel", "", "", function () { w.close(); })] : button("OK", "", "", shut).addClass("k-primary")));
+		root.append(o.body, $('<div class="gpFoot"></div>').append(o.save ? [save, button("Cancel", "", "", function () { w.close(); })] : button("OK", "", "", shut).addClass("k-primary")).append(o.more || null));
 		w = root.appendTo(document.body).kendoWindow({
 			title: o.title, modal: true, width: Math.min(o.width || 620, $(window).width() - 20), maxHeight: Math.floor($(window).height() * 0.92) - 45, resizable: false, actions: ["Close"], animation: false,
 			close: function (e) {
@@ -280,7 +280,7 @@
 			}
 		}).data("kendoWindow");
 		w.center();
-		return { busy: function (yes) { save.prop("disabled", yes); }, center: function () { w.center(); } };
+		return { busy: function (yes) { save.prop("disabled", yes); }, center: function () { w.center(); }, shut: shut };
 	}
 
 	// What a stop is, under its name in both windows.
@@ -306,9 +306,11 @@
 		}
 		return row;
 	}
+	// A button with something behind it is green and has a check mark (2026-12-27, owner: "i have no indication that a card has been placed").
+	function filled(b, has) { return has ? b.addClass("gpHas").append(icon("check").addClass("gpCheck")) : b; }
 	function cardButton(p, o, again) {
 		var has = galaxieStops.hasCard(p);
-		return button(has ? "Place card" : "Add a place card", "address-card", "", function () { cardWindow(p, o, again); }).addClass("gpCardButton").toggleClass("gpHas", has);
+		return filled(button(has ? "Place card" : "Add a place card", "address-card", "", function () { cardWindow(p, o, again); }).addClass("gpCardButton"), has);
 	}
 	var FROM = "The words are from Wikipedia. Its name and license are shown under them.";
 	// Whether four words in a row of one text are in the other.
@@ -342,12 +344,14 @@
 		function ask() {
 			var go = function () {
 				var self = box.find(".gpSuggest").prop("disabled", true);
+				var words = c.text, picture = c.picture;
 				say.text("Looking for " + p.name + "\u2026");
 				suggest(p).then(function (found) {
 					if (!found) { self.prop("disabled", false); say.text("Nothing found for this name. You can write your own."); return; }
-					c = { text: found.text, picture: found.picture || c.picture, credit: found.picture ? found.credit : c.credit, pictureLink: found.picture ? found.pictureLink : c.pictureLink, source: found.source };
-					given = c.text; from = c.source;
-					draw(); say.text(FROM); over.center();
+					// What was written or added while Wikipedia was asked is kept.
+					if (c.picture === picture && found.picture) { c.picture = found.picture; c.credit = found.credit; c.pictureLink = found.pictureLink; }
+					if (c.text === words) { c.text = given = found.text; c.source = from = found.source; }
+					draw(); say.text(c.source ? FROM : ""); over.center();
 				}).catch(function (error) { console.log("The card: " + error); self.prop("disabled", false); say.text("Wikipedia didn't answer. Please try again, or write your own."); });
 			};
 			if (!$.trim(p.name)) { say.text("Give the stop a name first."); return; }
@@ -359,6 +363,10 @@
 			title: "Place card" + (p.name ? ": " + $("<i>").text(p.name).html() : ""), body: $("<div></div>").append(box, say, file),
 			changed: function () { return JSON.stringify(c) !== was; },
 			save: function () { p.card = c; o.changed(p); },
+			// (2026-12-27, owner: "we can't delete a card".)
+			more: galaxieStops.hasCard(p) ? button("Delete the card", "trash-can", "", function () {
+				galaxieConfirm("Delete this card?", "Its words and its picture are removed. The place itself stays.", function () { p.card = null; o.changed(p); over.shut(); });
+			}).addClass("gpDelete") : null,
 			closed: function () { again(".gpCardButton"); }
 		});
 		// A new card starts with what Wikipedia says; a photo stop's is for its photo.
@@ -409,7 +417,7 @@
 				function again(focus) { var box = list.closest(".gpScroll"), top = box.scrollTop(); (o.draw || draw)(); box.scrollTop(top); list.children().eq(points.indexOf(p)).find(focus).filter(":visible").first().trigger("focus"); }
 				if (o.more) { o.more(li, p, number, row); }
 				row.append(cardButton(p, o, again));
-				if (o.pictures) { row.append(button(p.pictures.length ? "Pictures (" + p.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { o.pictures(p); }).addClass("gpPicturesButton").toggleClass("gpHas", p.pictures.length > 0)); }
+				if (o.pictures) { row.append(filled(button(p.pictures.length ? "Pictures (" + p.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { o.pictures(p); }).addClass("gpPicturesButton"), p.pictures.length > 0)); }
 			});
 		}
 		if ($.fn.kendoSortable && !o.side) {
@@ -540,5 +548,5 @@
 		map.setCamera({ bounds: atlas.data.BoundingBox.fromPositions(places.map(function (p) { return [Number(p.lon), Number(p.lat)]; })), padding: 50, maxZoom: 11, type: "ease", duration: 600 });
 	}
 
-	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, cardButton: cardButton, bestPlace: bestPlace, units: units, window: openWindow, sheet: sheet, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
+	window.galaxiePlaces = { settings: settings, upload: upload, icon: icon, search: search, stops: stops, button: button, cardButton: cardButton, filled: filled, bestPlace: bestPlace, units: units, window: openWindow, sheet: sheet, pinElement: pinElement, azureMap: azureMap, azurePins: azurePins, azureAsk: azureAsk, azureFit: azureFit, azureClose: azureClose };
 })();

@@ -555,7 +555,7 @@
 			place = Object.create(c, { lat: { value: c.toLat }, lon: { value: c.toLon }, card: { value: c.card, writable: true } });
 			$('<span class="jeTogether"></span>').appendTo(row).append(
 				galaxiePlaces.cardButton(place, { changed: function () { c.card = place.card; changed = true; } }, function (focus) { drawConnectors(); $("#jeConnectors > li").eq(i).find(focus).trigger("focus"); }),
-				button((c.pictures || []).length ? "Pictures (" + c.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { c.pictures = c.pictures || []; picturesWindow(c); }).addClass("gpPicturesButton").toggleClass("gpHas", !!(c.pictures || []).length));
+				galaxiePlaces.filled(button((c.pictures || []).length ? "Pictures (" + c.pictures.length + ")" : "Add pictures", "camera-retro", "", function () { c.pictures = c.pictures || []; picturesWindow(c); }).addClass("gpPicturesButton"), !!(c.pictures || []).length));
 			list.val(c.miles).kendoDropDownList({ autoWidth: true, change: function () {
 				c.miles = +this.value(); changed = true;
 				if (roadOf(c)) { show(c); drawSigns(); seeSign(c); } else { findConnector(c); }

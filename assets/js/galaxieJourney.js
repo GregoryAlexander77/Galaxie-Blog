@@ -97,14 +97,17 @@
 			return Math.max(0.3, (moved[b] - moved[a]) / ((b - a) * step));
 		};
 	}
-	// What comes up at a stop: its place card first (2026-12-26, owner), then its pictures. The blogger's own first picture goes on the card,
-	// and isn't shown again by itself unless it has a caption. The card stays long enough to read.
+	// The blogger's own picture that a card shows: the first one, when the card has no picture. A card's own picture stays on it (2026-12-27,
+	// owner: "adding a picture does not do anything"): the first picture took its place, and a new picture on the card was never seen.
+	function onCard(point) { return point.card && point.card.picture ? null : (point.pictures || [])[0]; }
+	// What comes up at a stop: its place card first (2026-12-26, owner), then its pictures. The one on the card isn't shown again by itself
+	// unless it has a caption. The card stays long enough to read.
 	function slides(point) {
-		var own = point.pictures || [], out = own.map(function (p) { return { src: p.src, caption: p.caption, credit: p.credit, stop: String(point.name), seconds: J.photoSeconds }; }), text;
+		var own = onCard(point), out = (point.pictures || []).map(function (p) { return { src: p.src, caption: p.caption, credit: p.credit, stop: String(point.name), seconds: J.photoSeconds }; }), text;
 		if (!window.galaxieStops.hasCard(point)) { return out; }
 		text = String(point.card.text || "");
-		if (own.length && !own[0].caption) { out.shift(); }
-		out.unshift({ src: own.length ? own[0].src : point.card.picture || "", place: point, own: own[0], stop: String(point.name), seconds: Math.max(J.photoSeconds, Math.min(14, 1.5 + text.split(/\s+/).length / 3.6)) });
+		if (own && !own.caption) { out.shift(); }
+		out.unshift({ src: own ? own.src : point.card.picture || "", place: point, own: own, stop: String(point.name), seconds: Math.max(J.photoSeconds, Math.min(14, 1.5 + text.split(/\s+/).length / 3.6)) });
 		return out;
 	}
 	// The trip as the blogger made it, once.
@@ -135,7 +138,7 @@
 			if (!point.line) { return; }
 			var line = [[+point.fromLon, +point.fromLat]].concat(decode(point.line));
 			detours.push({ id: "d" + n, n: n, side: true, at: along(+point.fromLon, +point.fromLat), line: line, miles: +point.miles || 0, minutes: +point.minutes || 0, place: line[line.length - 1],
-				name: String(point.name), score: 0, traffic: 0, pictures: slides(point), own: (point.pictures || [])[0], kind: point.kind, services: point.services, card: point.card });
+				name: String(point.name), score: 0, traffic: 0, pictures: slides(point), own: onCard(point), kind: point.kind, services: point.services, card: point.card });
 		});
 		detours.forEach(function (j) { j.to = j.at; });
 		detours.sort(function (a, b) { return a.at - b.at; });
@@ -428,12 +431,12 @@
 	// What is down the road a connector points to (2026-12-27, owner): its place card and all of its pictures. The trip waits, and goes on after.
 	function openSign(c, from) {
 		if (!box.classList.contains("on")) { return; }
-		var x = make("button", "gs-close", "\u00d7"), was = panel ? resume : running, credit = function (p) { return p.credit ? fill(words.photo, { name: p.credit }) : ""; }, all = c.pictures || [], own = all[0], card;
+		var x = make("button", "gs-close", "\u00d7"), was = panel ? resume : running, credit = function (p) { return p.credit ? fill(words.photo, { name: p.credit }) : ""; }, all = c.pictures || [], own = onCard(c), card;
 		closeDetour(true); closeOffer(); resume = was; run(false);
 		panel = make("div", "gj-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", fill(words.to, { name: c.name }));
 		card = window.galaxieStops.card(c, words, own && { src: own.src, caption: own.caption, credit: credit(own) });
 		if (own && own.caption) { card.querySelector("h3").insertAdjacentElement("afterend", make("p", "gs-text", own.caption)); }
-		all.slice(1).forEach(function (p) {
+		all.slice(own ? 1 : 0).forEach(function (p) {
 			var f = make("figure"), i = make("img"), text = [p.caption, credit(p)].filter(Boolean).join(" \u00b7 ");
 			i.src = p.src; i.alt = p.caption || c.name; f.appendChild(i);
 			if (text) { f.appendChild(make("figcaption", "", text)); }
