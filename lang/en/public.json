@@ -182,6 +182,7 @@
 	"js.subscribedThread": "You are now subscribed to this thread.",
 	"js.emailSent": "Email Sent",
 	"js.messageSent": "Your message was sent.",
+	"js.notConfirmed": "We couldn't confirm that this was sent. Please check your connection and try again.",
 	"js.thanksSubscribing": "Thank you for subscribing!",
 	"js.checkEmailTitle": "Please check your email",
 	"js.checkEmail": "Please check your email to verify your subscription.",

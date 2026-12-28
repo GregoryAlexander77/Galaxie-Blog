@@ -182,6 +182,7 @@
 	"js.subscribedThread": "Sie haben diese Diskussion jetzt abonniert.",
 	"js.emailSent": "E-Mail gesendet",
 	"js.messageSent": "Ihre Nachricht wurde gesendet.",
+	"js.notConfirmed": "Wir konnten nicht bestätigen, dass dies gesendet wurde. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
 	"js.thanksSubscribing": "Vielen Dank für Ihr Abonnement!",
 	"js.checkEmailTitle": "Bitte prüfen Sie Ihre E-Mails",
 	"js.checkEmail": "Bitte prüfen Sie Ihre E-Mails, um Ihr Abonnement zu bestätigen.",

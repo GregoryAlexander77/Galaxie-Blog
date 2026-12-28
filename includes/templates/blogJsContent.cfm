@@ -2128,7 +2128,13 @@
 
 		// Post Comment ------------------------------------------------------------------------------------------------
 		// Invoked via the addCommentSubscribe.cfm window after Kendo validation occurs.
+		var postCommentSubscribeSending = false;
 		function postCommentSubscribe(postId, uiInterface){
+			// One send at a time (2026-12-28): a second click while the first is on its way would send it again, or say the captcha is wrong.
+			if (postCommentSubscribeSending){
+				return false;
+			}
+			postCommentSubscribeSending = true;
 			// alert('postCommentSubscribe interface:' + uiInterface);
 			// Note: the subscribe functionality uses the same logic as postComment with an empty comment and a comment only flag.
 			// Get the value of the forms
@@ -2192,19 +2198,36 @@
 						//alert('success');
 						postCommentSubscribeResponse(data, uiInterface);
 					}, 250);//..setTimeout(function () {
-				}//..success: function(data) {
+				},//..success: function(data) {
+				// No answer, or an error on the server (2026-12-28): say so. It used to end in silence.
+				error: function() {
+					setTimeout(function () {
+						postCommentSubscribeSending = false;
+						kendo.ui.ExtWaitDialog.hide();
+						newCaptchaAfterError();
+						$.when(kendo.ui.ExtAlertDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('js.errorsFound'))#"</cfoutput>, message: <cfoutput>"#encodeForJavaScript(application.blog.t('js.notConfirmed'))#"</cfoutput>, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px" }));
+					}, 250);
+				},//..error: function() {
+				timeout: 60000
 			});//..$.ajax({
 
 			// Open the please wait window. Note: the ExtWaitDialog's are based upon an open source project and not a part of the Kendo official library. I prefer this design over Kendo's dialog offerings. I have extended this library with some of my own designs.
 			$.when(kendo.ui.ExtWaitDialog.show({ title: <cfoutput>"#encodeForJavaScript(application.blog.t('search.wait'))#"</cfoutput>, message: pleaseWaitMessage, icon: "k-ext-information" }));
-			// Use a quick set timeout in order for the data to load.
-			setTimeout(function() {
-				// Close the wait window that was launched in the calling function.
-				kendo.ui.ExtWaitDialog.hide();
-			}, 2000);
+			// The wait window stays until the server answers (2026-12-28). It used to close after 2 seconds whatever happened: that also closed
+			// the "sent" message early, and a slower answer left nothing on the screen.
 			// Return false in order to prevent any potential redirection.
 			return false;
 		}//..function postCommentSubscribe(postId, uiInterface){
+
+		// The server uses a captcha once, so after an error the visitor gets a new one, checked from the start (2026-12-28).
+		function newCaptchaAfterError(){
+			if ($("#captchaText").length && typeof captchaTextDs !== "undefined"){
+				sessionStorage.setItem("postButtonClicked", "false");
+				sessionStorage.setItem("captchaValidated", "");
+				sessionStorage.setItem("captchaValidatedValue", "");
+				captchaTextDs.read();
+			}
+		}
 
 		function postCommentSubscribeResponse(response, uiInterface){
 			// alert('postCommentSubscribeResponse interface: ' + uiInterface);
@@ -2233,6 +2256,11 @@
 
 			// Catch errors
 			if (!success){
+				postCommentSubscribeSending = false;
+				kendo.ui.ExtWaitDialog.hide();
+				if (response.validCaptcha === false){
+					newCaptchaAfterError();
+				}
 				// Set the error message
 				var errorMessage = <cfoutput>"#encodeForJavaScript(application.blog.t('js.errorsFound'))#"</cfoutput>;
 				if (!validName){
@@ -2317,7 +2345,8 @@
 					kendo.ui.ExtWaitDialog.hide();
 					// Close the window
 					closeAddCommentSubscribeWindow(windowName);
-				}, 2000);
+					postCommentSubscribeSending = false;
+				}, 3000);
 			}
 		}//..function postCommentSubscribeResponse(response, uiInterface){
 						  

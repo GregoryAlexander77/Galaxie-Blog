@@ -182,6 +182,7 @@
 	"js.subscribedThread": "Ahora estás suscrito a esta conversación.",
 	"js.emailSent": "Correo enviado",
 	"js.messageSent": "Tu mensaje se ha enviado.",
+	"js.notConfirmed": "No pudimos confirmar el envío. Comprueba tu conexión e inténtalo de nuevo.",
 	"js.thanksSubscribing": "¡Gracias por suscribirte!",
 	"js.checkEmailTitle": "Revisa tu correo",
 	"js.checkEmail": "Revisa tu correo para confirmar tu suscripción.",

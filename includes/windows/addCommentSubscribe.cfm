@@ -31,6 +31,11 @@
 	if (URL.uiElement eq 'addComment' and URL.Id eq '') {
 		abort;
 	}
+	/* Text for the captcha's Kendo template (2026-12-28). Kendo reads # as the start of its own code, and encodeForHtmlAttribute writes a
+	space as &#x20;: the template failed, the captcha never showed, and the submit button did nothing. \# is a plain # to Kendo. */
+	kendoTemplateText = function(required string text) {
+		return replace(arguments.text, "##", "\##", "all");
+	};
 	postId = "";
 	title = "";
 	allowComment = true;
@@ -557,26 +562,26 @@ This section has been completely redesigned by Gregory --->
 					<!---Create a Kendo template. We will use this to refresh the captcha hash and image on the page.--->
 					<script type="text/x-kendo-template" id="captchaTemplate">
 						<tr class='k-alt'>
-							<td><label for="captchaText"><cfoutput>#application.blog.t("form.captchaLabel")#</cfoutput></label></td>
+							<td><label for="captchaText"><cfoutput>#kendoTemplateText(application.blog.t("form.captchaLabel"))#</cfoutput></label></td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
 							<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 							<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
-								placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
-								data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaRequired"))#</cfoutput>" 
-								data-captcha-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaMismatch"))#</cfoutput>" />
+								placeholder="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder")))#</cfoutput>" required 
+								data-required-msg="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaRequired")))#</cfoutput>" 
+								data-captcha-msg="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaMismatch")))#</cfoutput>" />
 							</td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
-								<img src="#: captchaImageUrl #" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.captchaAlt"))#</cfoutput>" align="left" vspace="5" border="1" />
+								<img src="#: captchaImageUrl #" alt="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("person.captchaAlt")))#</cfoutput>" align="left" vspace="5" border="1" />
 							</td>
 						</tr>
 						<tr class='k-alt'>
 							<td>
 								<button type="button" class="k-button" onClick="reloadCaptcha()">
-									<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#application.blog.t("form.newCaptcha")#</cfoutput>
+									<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#kendoTemplateText(application.blog.t("form.newCaptcha"))#</cfoutput>
 								</button>
 							</td>
 						</tr>	
@@ -714,21 +719,21 @@ This section has been completely redesigned by Gregory --->
 					<!---Create a Kendo template. We will use this to refresh the captcha hash and image on the page.--->
 					<script type="text/x-kendo-template" id="captchaTemplate">
 					 <tr height="35px" class='k-alt'>
-						<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="captchaText"><cfoutput>#application.blog.t("form.captchaLabel")#</cfoutput></label></td>
+						<td align="right" width="<cfoutput>#firstCellWidth#</cfoutput>"><label for="captchaText"><cfoutput>#kendoTemplateText(application.blog.t("form.captchaLabel"))#</cfoutput></label></td>
 						<td width="5px"></td>
 						<td align="left" width="*">
 						<input type="hidden" id="captchaHash" name="captchaHash" value="#: captchaHash #" />
 						<input type="text" name="captchaText" id="captchaText" size="6" class="k-textbox" style="width: 250px" 
-							placeholder="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder"))#</cfoutput>" required 
-							data-required-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaRequired"))#</cfoutput>" 
-							data-captcha-msg="<cfoutput>#encodeForHtmlAttribute(application.blog.t("form.captchaMismatch"))#</cfoutput>" />
+							placeholder="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaPlaceholder")))#</cfoutput>" required 
+							data-required-msg="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaRequired")))#</cfoutput>" 
+							data-captcha-msg="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("form.captchaMismatch")))#</cfoutput>" />
 						</td>
 					</tr>
 					<tr class='k-alt'>
 						<td align="right"></td>
 						<td></td>
 						<td align="left">
-							<img src="#: captchaImageUrl #" alt="<cfoutput>#encodeForHtmlAttribute(application.blog.t("person.captchaAlt"))#</cfoutput>" align="left" vspace="5" border="1" />
+							<img src="#: captchaImageUrl #" alt="<cfoutput>#kendoTemplateText(encodeForHtmlAttribute(application.blog.t("person.captchaAlt")))#</cfoutput>" align="left" vspace="5" border="1" />
 						</td> 
 					</tr>
 					<tr class='k-alt'>
@@ -736,7 +741,7 @@ This section has been completely redesigned by Gregory --->
 						<td></td>
 						<td>
 							<button type="button" class="k-button" onClick="reloadCaptcha()">
-								<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#application.blog.t("form.newCaptcha")#</cfoutput>
+								<i class="fas fa-redo" style="alignment-baseline:middle;"></i>&nbsp;&nbsp;<cfoutput>#kendoTemplateText(application.blog.t("form.newCaptcha"))#</cfoutput>
 							</button>
 						</td>
 					</tr>
