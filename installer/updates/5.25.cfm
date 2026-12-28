@@ -34,6 +34,7 @@
 	}
 	application.blog.flushGalaxieCache(type = "all");
 	// 3. The old copies. common/cfc/Application.cfc stays (it keeps anything left there from being requested), and so do
+	// common/cfc/DatabaseOrmTypes.cfc (a 5.2 blog on the same Lucee server can look for it here while it starts, 2026-12-28),
 	// common/services (its pages forward to api/ for addresses saved outside the blog) and org/camden/blog/blog.ini.cfm with
 	// the Application.cfm next to it (an older version's settings; removeFiles never removes them).
 	removeFiles([
@@ -42,7 +43,6 @@
 	"common/cfc/BlogPackage.cfc",
 	"common/cfc/Bookings.cfc",
 	"common/cfc/CommentReactions.cfc",
-	"common/cfc/DatabaseOrmTypes.cfc",
 	"common/cfc/DatabaseUpdater.cfc",
 	"common/cfc/DateTime.cfc",
 	"common/cfc/DefaultContent.cfc",
