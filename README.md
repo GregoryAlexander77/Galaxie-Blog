@@ -11,7 +11,7 @@ Where Galaxie goes next: see the [roadmap](ROADMAP.md), or the full version at h
 ## Installation
 
 You must have a ColdFusion installed on a server.
-Your web server must have ColdFusion installed. Galaxie Blog 5.0 has been tested on Adobe ColdFusion 2023 and 2025, and on Lucee 6 and 7. Earlier versions were tested on ColdFusion 2016, 2018 and 2021.
+Your web server must have ColdFusion installed. Galaxie Blog 5.35 has been tested on Adobe ColdFusion 2025 and on Lucee 7.1. Earlier 5.x versions were also tested on ColdFusion 2023 and Lucee 6, and older ones on ColdFusion 2016, 2018 and 2021.
 
 Theoretically, the blog may support any ColdFusion edition starting from ColdFusion 9. However, your mileage may vary.
 We have successfully tested using Apache, TomCat and IIS.
@@ -27,27 +27,21 @@ Many ISPs offer ColdFusion servers for as low as 12 dollars a month. I use Media
 
 3. Create the database to install Galaxie Blog in.
 
-The blog uses Hibernate ORM and was designed to support the following databases; however, we have only tested the blog using SQL Server and MySQL/MariaDB:
+Galaxie Blog 5.35 is tested on ColdFusion 2025 and Lucee with each of these:
 - Microsoft SQL Server
-- DB2
-- DB2AS400
-- DB2OS390
-- Derby
-- Informix
-- MySQL
-- MySQLwithInnoDB
-- MySQLwithMyISAM
-- Oracle8i
-- Oracle9i
-- Oracle10g
+- MySQL and MariaDB
 - PostgreSQL
-- Sybase
-- SybaseAnywhere
+- Oracle
+- IBM Db2 11.5 or later (make the database with 32 K pages: `CREATE DATABASE GALAXIE PAGESIZE 32 K`; on Adobe ColdFusion, also add `progressiveStreaming=2` to the datasource's address)
+- SQLite and Apache Derby, which need no database server. Keep the database outside your web folder.
+
+Oracle, Db2, SQLite and Derby may need a driver (a .jar file) that your server doesn't come with. See [Which Database?](https://galaxieblog.org/installing-galaxie-blog-466#databases).
 
 Create a **new, empty** database for the blog. The installer only installs into an empty database: it checks the datasource that you enter and stops if the database already contains a Galaxie Blog, so that it can never overwrite an existing blog. Use a database name made of letters and numbers (no dots).
 
 4. Create a datasource for the new database in the ColdFusion (or Lucee) administrator, and make sure that it verifies. The installer asks for its name and checks that it exists and connects before going on.
 - **Adobe ColdFusion: allow Create, Drop and Alter.** Open the datasource, press **Show Advanced Settings**, and under **Allowed SQL** check **Create**, **Drop** and **Alter** (leave the others as they are). Newer ColdFusion versions can leave them off, and then the install stops part way with *Executing the SQL statement is not allowed*, and the blog afterwards shows *This site is being updated*. Galaxie creates a few tables itself, and later updates add and change columns.
+- **Adobe ColdFusion and SQL Server:** under **Show Advanced Settings**, also check **Enable High ASCII characters and Unicode for data sources configured for non-Latin characters**. Without it, text such as Arabic, Chinese or Russian turns into question marks.
 - **Adobe ColdFusion 2025 and MySQL/MariaDB:** ColdFusion 2025 no longer includes the MySQL driver. Download MySQL Connector/J (https://www.adobe.com/go/mysql_connector), put the jar in ColdFusion's `cfusion\lib` folder, and restart ColdFusion before you make the datasource.
 5. Make sure the web server serves WebP pictures and web fonts
 Galaxie Blog uses WebP pictures (the sample logos, theme pictures and the copies it makes of your uploads) and web fonts. The web server needs a mime type for each of these; without one, IIS answers *404.3* and the pictures show as broken and some text doesn't display. Most web servers already have them; older IIS installs may not.
@@ -80,6 +74,26 @@ Be sure to write down your chosen user name and password. You will need to retai
 7. Once installed, you should see your new blog with a 'No Entries' message on the front page. You will not see any blog posts until you make them using the administrative site; see below.
 8. Check the blog's email address. The Site Wizard's first screen fills it in with your own email; if you skipped it, open Blog Settings and fill in the Blog Email Address. The blog sends no email until it is filled in (member sign-in links, comment notices, subscriber email and error summaries). If you leave the Mail Server empty, the blog uses the mail server set in the ColdFusion or Lucee administrator.
     
+## What's new in 5.35, the Snow Dog Edition
+
+A major update. **Before you update, read the 5.35 notes in [UPGRADING.md](UPGRADING.md):** the settings file and many other files have moved, the server needs a restart, and Editors can publish posts.
+
+- **Journeys.** A road trip that plays in a post's hero: a car drives the real road on a map, with your pictures, place cards, optional detours, other roads to choose from, elevation and the weather at each stop. You don't need an Azure Maps key to make one. Satellite pictures cover the United States; elsewhere, use the street map. Galaxie's own backup doesn't include maps, journeys or carousels yet, so back up your database and the `enclosures` folder too.
+- **Statistics.** Charts of what people read, where they come from and when, built in, so you don't need Google Analytics. Click a point to see what's behind it.
+- **Roles.** See what each role can do, change a role, or make your own.
+- **More than one language.** English, French, Spanish and German come with Galaxie, and you can add others. Each post can have a translation with its own address. Native speakers haven't checked the French, Spanish and German yet.
+- **More databases.** PostgreSQL, Oracle, IBM Db2, SQLite and Apache Derby, as well as SQL Server, MySQL and MariaDB. On SQL Server, text in every script is saved as you typed it.
+- **BoxLang, new in this version.** Galaxie now runs on BoxLang too. It has been tested there far less than on ColdFusion and Lucee, so try it on a test site first. Give the blog a database user that can see only that blog's database, or the tables aren't made.
+- **Files and documents.** A file manager in the administrative site, and documents your readers can download, for everyone or only for some groups.
+- **Social media.** Share a new post on Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram. People on Mastodon and similar sites can follow your blog.
+- **An API, webhooks and plugins,** so other programs can work with your blog and you can add to it without changing its files.
+- **Several sites in one place.** The Sites window shows all your Galaxie blogs and emails you when one goes down.
+- **Your Azure Maps key stays on your server.** Earlier versions showed it in your pages, so replace the key after you update.
+- **CommandBox.** Start Galaxie with one command, and update it with `galaxie update`. See [COMMANDBOX.md](COMMANDBOX.md).
+- **Code in script.** Most of Galaxie is now cfscript, in smaller components and a cleaner folder layout.
+
+The full list is in the [Release Notes: 5.35](https://galaxieblog.org/release-notes-535).
+
 ## What's new in 5.2, the Watch Dog Edition
 
 A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you email new posts to subscribers, read the note about confirmed subscribers there.**
@@ -136,7 +150,7 @@ A small update to 5.01. Update as usual (see [UPGRADING.md](UPGRADING.md)).
 
 A small update to 5.0, mostly fixes. Update from 5.0 as usual (see [UPGRADING.md](UPGRADING.md)), then **run the card tool once** (below).
 
-- **Card pictures are small again.** Cards on the home page and in collections no longer load the full-size upload: each picture gets a 640px card copy in `/enclosures/cards/` (WebP where the server can write it, JPG on ColdFusion 2023). New uploads get theirs by themselves. For the pictures you already have, sign in and open `/common/cfc/TestUtility.cfc?method=makeCardImages&confirm=true` once (run it again if it says there are more), then reinit.
+- **Card pictures are small again.** Cards on the home page and in collections no longer load the full-size upload: each picture gets a 640px card copy in `/enclosures/cards/` (WebP where the server can write it, JPG on ColdFusion 2023). New uploads get theirs by themselves. For the pictures you already have, sign in and open `/common/cfc/TestUtility.cfc?method=makeCardImages&confirm=true` (`/tools/TestUtility.cfc` from 5.35) once (run it again if it says there are more), then reinit.
 - **Share pictures** (Facebook, LinkedIn, X) use the JPG or PNG copy before the WebP one, and say their size.
 - **Export to Excel** on the Error Log, Visitor Log, Subscribers and Comments grids.
 - **Popular Blogs** stays hidden until your blog has enough posts (20 by default, Blog Options).
