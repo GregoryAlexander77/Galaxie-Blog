@@ -732,7 +732,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			// Stops the trip had and doesn't have now.
 			for (local.left = listLen(arguments.locationGeoCoordinates, ':') + 1; local.left lte arrayLen(local.keptStops); local.left++) {
 				cfquery(name="local.deleteMapRoute", dbtype="hql") {
-					writeOutput(" DELETE MapRoute WHERE MapRouteId = ");
+					writeOutput(" DELETE FROM MapRoute as MapRoute WHERE MapRoute.MapRouteId = ");
 					cfqueryparam(value=local.keptStops[local.left].getMapRouteId(), cfsqltype="cf_sql_integer");
 				}
 			}
