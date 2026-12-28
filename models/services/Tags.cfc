@@ -513,7 +513,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				TagDbObj.setTagName(arguments.tag);
 				TagDbObj.setTagAlias(newAlias);
 				TagDbObj.setDate(variables.blog.blogNow());
-				TagDbObj.setBlogRef(application.BlogDbObj);
+				// The blog's row loaded in this request (2026-12-28): BoxLang can't save with the one that the application keeps.
+				TagDbObj.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 				// Save it
 				EntitySave(TagDbObj);
 			}

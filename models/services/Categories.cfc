@@ -652,7 +652,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 				CategoryDbObj.setCategoryName(arguments.category);
 				CategoryDbObj.setCategoryAlias(newAlias);
 				CategoryDbObj.setDate(variables.blog.blogNow());
-				CategoryDbObj.setBlogRef(application.BlogDbObj);
+				// The blog's row loaded in this request (2026-12-28): BoxLang can't save with the one that the application keeps.
+				CategoryDbObj.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 				// Save it
 				EntitySave(CategoryDbObj);
 			}

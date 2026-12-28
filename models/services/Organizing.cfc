@@ -49,7 +49,8 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		}
 		transaction {
 			row = entityNew(entityName(arguments.kind));
-			row.setBlogRef(application.BlogDbObj);
+			// The blog's row loaded in this request (2026-12-28): BoxLang can't save with the one that the application keeps.
+			row.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 			if (arguments.kind eq "category") {
 				row.setCategoryUuid(createUUID());
 				row.setParentCategoryRef(0);

@@ -15,7 +15,8 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 		transaction {
 			if (arguments.pageCollectionId eq 0) {
 				pc = entityNew("PageCollection");
-				pc.setBlogRef(application.BlogDbObj);
+				// The blog's row loaded in this request (2026-12-28): BoxLang can't save with the one that the application keeps.
+				pc.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 				// Never an alias a page or another collection already has (2026-12-08, see makeUniqueAlias).
 				pc.setCollectionAlias(variables.blog.makeUniqueAlias(variables.blog.makeAddress(arguments.title), "collection"));
 				pc.setThemeRef(0);
