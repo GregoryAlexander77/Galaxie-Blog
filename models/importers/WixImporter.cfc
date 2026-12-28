@@ -467,9 +467,7 @@ component displayName="WixImporter" output="false" hint="Reads a Wix blog throug
 			return isoNow();
 		}
 		utc = parseDateTime(replace(v, "T", " "));
-		// The blog's clock is ahead of (or behind) UTC by this much.
-		utc = dateAdd("n", round(dateDiff("s", parseDateTime(dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd HH:nn:ss")), application.blog.blogNow()) / 60), utc);
-		return dateTimeFormat(utc, "yyyy-mm-dd'T'HH:nn:ss");
+		return application.blog.utcToBlogTime(utc);
 	}
 
 	private string function mimeOf(

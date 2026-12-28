@@ -612,8 +612,7 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 			offset = zones[zone];
 		}
 		d = dateAdd("n", -offset, d);
-		d = dateAdd("n", round(dateDiff("s", parseDateTime(dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd HH:nn:ss")), application.blog.blogNow()) / 60), d);
-		return dateTimeFormat(d, "yyyy-mm-dd'T'HH:nn:ss");
+		return application.blog.utcToBlogTime(d);
 	}
 
 	private string function mimeOf(

@@ -1451,6 +1451,16 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return dateAdd("s", -getBlogServerOffsetSeconds(arguments.dateTime), arguments.dateTime);
 	}
 
+	public string function utcToBlogTime(required date utc hint="A date and time in UTC") output="false" hint="What time it was for the blog at that moment, as yyyy-mm-ddTHH:nn:ss (2026-12-28). It uses the blog's offset of that date: a summer date read in winter keeps its hour." {
+		var blogZoneId = getBlogTimeZoneId();
+		var zone = len(blogZoneId) ? createObject("java", "java.util.TimeZone").getTimeZone(blogZoneId) : getServerJavaTimeZone();
+		var moment = createObject("java", "java.time.LocalDateTime").parse(dateTimeFormat(arguments.utc, "yyyy-mm-dd'T'HH:nn:ss"));
+		var epochSeconds = moment.toEpochSecond(createObject("java", "java.time.ZoneOffset").UTC);
+		var offsetSeconds = zone.getOffset(javacast("long", epochSeconds * 1000)) / 1000;
+		// With the seconds always there: LocalDateTime leaves them out when they are 0.
+		return left(moment.plusSeconds(javacast("long", offsetSeconds)).toString() & ":00", 19);
+	}
+
 	// File and paths
 	public string function getRootUrl() output="false" hint="Simple helper function to get root url." {
 		var theURL = replace(instance.blogUrl, "index.cfm", "");
