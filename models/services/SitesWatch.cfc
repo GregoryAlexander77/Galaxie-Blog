@@ -80,10 +80,10 @@ component output="false" hint="Watches many Galaxie sites from one blog: the Sit
 		var address = reReplace(trim(arguments.url), "/+$", "");
 		var homeAddress = trim(arguments.home);
 		if (not reFind("^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$", siteName)) {
-			return { "success": false, "message": "Give the site a short name: letters, digits, dots, dashes and underscores, such as savewoodcreek." };
+			return { "success": false, "message": "Give the site a short name: letters, digits, dots, dashes and underscores, such as myblog." };
 		}
 		if (not reFindNoCase("^https?://[^\s/?##]+(/[^\s?##]*)?$", address)) {
-			return { "success": false, "message": "The blog's address should start with https://, such as https://www.savewoodcreek.org/blog." };
+			return { "success": false, "message": "The blog's address should start with https://, such as https://www.example.com/blog." };
 		}
 		if (len(homeAddress) and not reFindNoCase("^https?://[^\s/?##]+(/[^\s?##]*)?$", homeAddress)) {
 			return { "success": false, "message": "The front page's address should start with https://, or be left empty for the blog's own." };

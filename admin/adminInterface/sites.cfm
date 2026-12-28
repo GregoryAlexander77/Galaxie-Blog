@@ -61,9 +61,9 @@ which writes sitesPage=yes in config/galaxie.ini.cfm; an empty list shows the fi
 
 	<div class="swForm">
 		<input type="hidden" class="swId" value="">
-		<label>Name<br><input type="text" class="k-textbox swName" maxlength="60" placeholder="savewoodcreek"><br><span class="swDim">A short name: letters, digits, dots, dashes and underscores.</span></label>
-		<label>The blog's address<br><input type="text" class="k-textbox swUrl" maxlength="300" placeholder="https://www.savewoodcreek.org/blog"></label>
-		<label>Front page <span class="swDim">(only when the blog is part of a bigger site: the address of that site's front page, which is then the page that's checked)</span><br><input type="text" class="k-textbox swHome" maxlength="300" placeholder="https://www.savewoodcreek.org/"></label>
+		<label>Name<br><input type="text" class="k-textbox swName" maxlength="60" placeholder="myblog"><br><span class="swDim">A short name: letters, digits, dots, dashes and underscores.</span></label>
+		<label>The blog's address<br><input type="text" class="k-textbox swUrl" maxlength="300" placeholder="https://www.example.com/blog"></label>
+		<label>Front page <span class="swDim">(only when the blog is part of a bigger site: the address of that site's front page, which is then the page that's checked)</span><br><input type="text" class="k-textbox swHome" maxlength="300" placeholder="https://www.example.com/"></label>
 		<label>Server <span class="swDim">(any name you like for the server it's on, the same for every site there)</span><br><input type="text" class="k-textbox swServer" maxlength="60" placeholder="GA"></label>
 		<div class="swField"><label for="swChannel">Channel</label><select id="swChannel" class="swChannel" style="width: 100%; max-width: 34em;"><option value="early">early: takes a build first</option><option value="live" selected>live: takes promoted builds</option><option value="hold">hold: not updated for now</option></select></div>
 		<label>Sites token <span class="swDim swTokenNote">(optional: shows its build, errors and memory. Make it on that site: Admin, Integrations, a new API token with only Site status)</span><br><input type="text" class="k-textbox swToken" maxlength="200" autocomplete="off" spellcheck="false"></label>
