@@ -15132,6 +15132,27 @@
 		<cfargument name="newRole" type="string" default="" required="false">
 		<cfargument name="newRoleDesc" type="string"  default="" required="false">
 		<cfargument name="capabilities" type="string" default="" required="false">
+		<!--- Local to this function (5.21): every request shares this component, and two at the same time overwrote each other's values. --->
+		<cfset var BlogDbObj = "">
+		<cfset var UserDbObj = "">
+		<cfset var currentHashedPassword = "">
+		<cfset var RoleDbObj = "">
+		<cfset var roleUuid = "">
+		<cfset var getUserRole = "">
+		<cfset var UserRoleDbObj = "">
+		<cfset var RoleCapabilityDbObj = "">
+		<cfset var CapabilityDbObj = "">
+		<cfset var kendoTheme = "">
+		<cfset var logoPath = "">
+		<cfset var emailTitle = "">
+		<cfset var emailTitleLink = "">
+		<cfset var emailDesc = "">
+		<cfset var callToActionText = "">
+		<cfset var callToActionLink = "">
+		<cfset var getUserIdAndPassword = "">
+		<cfset var i = "">
+		<cfset var mainBody = "">
+		<cfset var emailBody = "">
 		
 		<cfset var salt = application.blog.generateSalt()>
 		<cfset var uuid = createUUID()>
@@ -15365,6 +15386,8 @@
 			hint="Updates the current user's password.">
 		<cfargument name="userName" type="string" required="false" default="" />
 		<cfargument name="password" type="string" required="true" />
+		<!--- Local to this function (5.21): every request shares this component, and two at the same time overwrote each other's values. --->
+		<cfset var UsersDbObj = "">
 		
 		<cfset var Data = "[]" />
 		<cfset var salt = application.blog.generateSalt()>
@@ -15720,6 +15743,8 @@
 		
 		<cfargument name="userCapabilities" type="string" required="true" hint="Typically the session capabilities is passed in.">
 		<cfargument name="authorizedCapability" type="string" required="true" hint="What capability do you want to test.">
+		<!--- Local to this function (5.21): every request shares this component, and two at the same time overwrote each other's values. --->
+		<cfset var capabilityAuth = "">
 		
 			
 		<cfif arguments.userCapabilities contains arguments.authorizedCapability>
