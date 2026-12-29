@@ -82,7 +82,7 @@ Be sure to write down your chosen user name and password. You will need to retai
     
 ## 5.21, a security update
 
-Fixes a weakness in signing in that is in 5.2 and older versions. If two people signed in at the same instant, one of them could be let in as the other. It takes an account on the blog and exact timing, but please update soon. On 5.2, only one file changed, `org/camden/blog/blog.cfc`. See [UPGRADING.md](UPGRADING.md).
+Fixes weaknesses in signing in and in saving users that are in 5.2 and older versions. If two people signed in at the same instant, one of them could be let in as the other. If two people saved a user or their own profile at the same moment, one person's user name, email or password could land on the other's account. It takes an account on the blog and exact timing, but please update soon. On 5.2, only one file has to be replaced, `org/camden/blog/blog.cfc`. See [UPGRADING.md](UPGRADING.md).
 
 ## What's new in 5.2, the Watch Dog Edition
 

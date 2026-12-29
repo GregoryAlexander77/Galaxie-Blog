@@ -6,3 +6,6 @@ common/libs/** linguist-vendored
 
 # Shell scripts run inside Linux containers: always Unix line endings, even when checked out on Windows (2026-11-01).
 *.sh text eol=lf
+
+# GitHub's own files stay out of the release zip.
+.github export-ignore
