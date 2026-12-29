@@ -80,6 +80,10 @@ Be sure to write down your chosen user name and password. You will need to retai
 7. Once installed, you should see your new blog with a 'No Entries' message on the front page. You will not see any blog posts until you make them using the administrative site; see below.
 8. Check the blog's email address. The Site Wizard's first screen fills it in with your own email; if you skipped it, open Blog Settings and fill in the Blog Email Address. The blog sends no email until it is filled in (member sign-in links, comment notices, subscriber email and error summaries). If you leave the Mail Server empty, the blog uses the mail server set in the ColdFusion or Lucee administrator.
     
+## 5.21, a security update
+
+Fixes a weakness in signing in that is in 5.2 and older versions. If two people signed in at the same instant, one of them could be let in as the other. It takes an account on the blog and exact timing, but please update soon. On 5.2, only one file changed, `org/camden/blog/blog.cfc`. See [UPGRADING.md](UPGRADING.md).
+
 ## What's new in 5.2, the Watch Dog Edition
 
 A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you email new posts to subscribers, read the note about confirmed subscribers there.**

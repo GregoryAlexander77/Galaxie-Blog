@@ -17,9 +17,9 @@
 	//******************************************************************************************--->
 		
 	<!--- Current blog version (This is hardcoded, for now...) --->
-	<cfset version = "5.2" />
-	<cfset versionName = "5.2 (Watch Dog)" />
-	<cfset versionDate =  "December 7th 2026">
+	<cfset version = "5.21" />
+	<cfset versionName = "5.21 (Watch Dog)" />
+	<cfset versionDate =  "December 2026">
 
 	<!--- Require version 9 or higher as we are using ORM --->
 	<cfset majorVersion = listFirst(server.coldfusion.productversion)>
@@ -814,6 +814,15 @@
 		<cfargument name="ipAddress" type="string" required="false" default="">
 		<cfargument name="remoteAgent" type="string" required="false" default="">
 
+		<!--- Local to this function (5.21). These were in the component's variables scope, which every request shares, so two requests at the same time overwrote each other's values. --->
+		<cfset var Data = "">
+		<cfset var thisPassword = "">
+		<cfset var thisSalt = "">
+		<cfset var thisUserId = "">
+		<cfset var UsersDbObj = "">
+		<cfset var adminLog = "">
+		<cfset var sucess = "">
+
 		<cfset var authenticated = false>
 			
 		<cfquery name="Data" dbtype="hql">
@@ -888,6 +897,13 @@
 		<cfargument name="userId" type="string" required="false" default="">
 		<cfargument name="ipAddress" type="string" required="false" default="">
 		<cfargument name="httpUserAgent" type="string" required="false" default="">
+
+		<!--- Local to this function (5.21). These were in the component's variables scope, which every request shares, so two requests at the same time overwrote each other's values. --->
+		<cfset var BlogDbObj = "">
+		<cfset var UserDbObj = "">
+		<cfset var AnonymousUserDbObj = "">
+		<cfset var AdminLogDbObj = "">
+		<cfset var AdminLogId = "">
 			
 		<!--- Save the admin log. This will always create a new record --->
 		<!--- Load the blog entity. --->
@@ -911,7 +927,7 @@
 			<cfif len(arguments.userId)>
 				<cfset AdminLogDbObj.setUserRef(UserDbObj)>
 			</cfif>
-			<cfif isDefined("AnonymousUserDbObj")>
+			<cfif isDefined("AnonymousUserDbObj") and isObject(AnonymousUserDbObj)>
 				<cfset AdminLogDbObj.setAnonymousUserRef(AnonymousUserDbObj)>
 			</cfif>
 			<cfset AdminLogDbObj.setDate(blogNow())>
@@ -930,6 +946,9 @@
 		<cfargument name="userId" type="string" required="true" default="">
 		<cfargument name="ipAddress" type="string" required="true" default="">
 		<cfargument name="httpUserAgent" type="string" required="true" default="">
+
+		<!--- Local to this function (5.21). These were in the component's variables scope, which every request shares, so two requests at the same time overwrote each other's values. --->
+		<cfset var AnonymousUserDbObj = "">
 			
 		<!--- Save the anonymousUser with the userId --->
 		<!--- Save the annonymous user. This will return an anonymous user object. The anonymous user table stores the userId, ipAddress and user agent --->
@@ -14890,6 +14909,10 @@
 	<cffunction name="getUserIdByUserName" access="public" returnType="numeric" output="false"
 			hint="Get userId by the username. Will return a 0 if nothing was found.">
 		<cfargument name="userName" type="string" required="true">
+
+		<!--- Local to this function (5.21). These were in the component's variables scope, which every request shares, so two requests at the same time overwrote each other's values. --->
+		<cfset var Data = "">
+		<cfset var userId = "">
 			
 		<!--- Get the user Id. We have multiple user entities to load and it is more efficient to load them by the Id --->
 		<cfquery name="Data" dbtype="hql" ormoptions="#{maxresults=1}#">		
